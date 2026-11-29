@@ -1,73 +1,107 @@
 # Review Platform
 
-Next.js + Tailwind web app, Prisma/MySQL, S3-compatible storage and a BullMQ background worker. Architecture is in [`docs/`](docs/README.md) (start with ADR-0001).
+A full-stack, responsive **Social Product Review & Brand Discovery Platform** built with **Next.js 15 (App Router)**, **React 19**, **Tailwind CSS v4**, **Prisma + MySQL 8**, **Cloudinary** (auto-optimized photos & video reels), **Nodemailer SMTP**, and a **BullMQ / Outbox Worker**.
 
-## Layout
+Architecture decisions and security specs live in [`docs/`](docs/README.md) (start with ADR-0001).
 
+---
+
+## Key Capabilities
+
+- **Social Feed & Creator Studio (`/`, `/create`, `/p/[id]`)**
+  - 3-column desktop social layout + fixed glassmorphic mobile bottom dock.
+  - Split-screen **Create Studio** for standalone **Photo Posts**, **Video Reels**, **Catalog Reviews**, and **External Purchase Reviews** (Amazon, Daraz, Shopify, local stores).
+  - Real-time **Likes**, **Comments** (with delete & live sync), **Follow / Unfollow**, **Bookmarks (`/bookmarks`)**, and **Share**.
+- **Public Profiles (`/u/[handle]`)**
+  - Instagram-style header with **Cover Photo** & **Profile Avatar** upload (Cloudinary WebP optimized), interactive **Followers / Following** modal, and separate **Posts**, **Reels**, **Reviews**, and **Saved** tabs.
+- **Universal Live Search (`Ctrl+K`, `/search`)**
+  - Instant search across **Accounts**, **Posts & Reels**, **Products**, and **Reviews** with category tabs and recent search history.
+- **Real-Time Notifications (`/account/notifications`)**
+  - Live header unread badge + toast alerts for Likes, Comments, and Followers, with role-relevant alert preferences.
+- **Dedicated Seller Business Hub (`/seller/[id]`, `/sellers/new`, `/sellers/[slug]`)**
+  - Separate 2-column Business Portal: **Overview & Analytics**, **Products & Outbound Buy Links** (Amazon, Walmart, Shopify, Daraz, Official Store) with **Click Tracking (`/api/products/[id]/go`)**, **Customer Reviews Inbox**, **Team & Access**, and **Brand Verification**.
+- **Trust, Moderation & Security (`/admin/*`, `/account/security/2fa/setup`)**
+  - AI + human moderation queues, Verified Purchase Proof OCR/forgery/pHash pipeline, Email verification via Nodemailer SMTP, and optional **Authenticator App (TOTP)** + **Email 2FA** + active session revocation.
+
+---
+
+## Project Structure
+
+```text
+review-platform/
+├── apps/
+│   ├── web/                          # Next.js 15 App Router web application
+│   │   ├── public/images/            # Self-hosted editorial auth imagery
+│   │   └── src/
+│   │       ├── app/                  # App Router pages & REST API route handlers
+│   │       │   ├── api/              # Auth, posts, likes, comments, bookmarks, search, sellers, admin
+│   │       │   ├── account/          # Profile settings, notifications, security/2FA, submissions
+│   │       │   ├── admin/            # Staff moderation, proofs, appeals, approvals, enforcement
+│   │       │   ├── bookmarks/        # Saved posts collection
+│   │       │   ├── create/           # Split-screen Photo / Reel / Review studio
+│   │       │   ├── p/[id]/           # Single post & reel detail view
+│   │       │   ├── products/         # Product catalog, comparison & product detail pages
+│   │       │   ├── search/           # Universal search results page
+│   │       │   ├── seller/           # Dedicated Seller Business Hub & Brand Verification
+│   │       │   ├── sellers/          # Brand onboarding & public brand storefronts
+│   │       │   └── u/[handle]/       # Public user profile (Posts / Reels / Reviews)
+│   │       ├── components/
+│   │       │   ├── account/          # Security, 2FA, step-up & erasure controls
+│   │       │   ├── admin/            # Moderation console & queues
+│   │       │   ├── appeals/          # Appeals, approvals & enforcement UI
+│   │       │   ├── create/           # Split-screen CreatePostComposer
+│   │       │   ├── home/             # 3-column HomeGate, SocialFeed, PostActions
+│   │       │   ├── notifications/    # Instagram-style NotificationCenter
+│   │       │   ├── profile/          # ProfileEditor, Cover/Avatar upload, StatsBar, FollowButton
+│   │       │   ├── seller/           # SellerProductsPanel, ClaimWizard, TeamPanel, CreateSellerForm
+│   │       │   └── ui/               # Reusable accessible primitives (Avatar, Badge, EmptyState, ...)
+│   │       └── server/               # Server-side auth, role guards, DB services & security headers
+│   └── worker/                       # Background worker (BullMQ processors, proof pipeline, mail-relay)
+├── packages/
+│   ├── core/                         # Pure domain logic: Cloudinary, Nodemailer, AI, trust, moderation, Zod
+│   └── db/                           # Prisma schema, 25 MySQL 8 migrations, admin bootstrap script
+├── design/                           # Semantic CSS tokens, Tailwind theme preset & contrast checks
+├── infra/                            # Dockerfiles, Caddy, ClamAV, MinIO, Redis & AppArmor configs
+├── scripts/                          # Bundle budgets, smoke checks, preflight & OPS-003 verification
+└── docs/                             # Architecture Decision Records (ADRs), QA & security specs
 ```
-apps/web      Next.js (App Router) UI, Server Actions, route handlers; /api/health
-apps/worker   Outbox relay + BullMQ processors (moderation, media stubs)
-packages/db   Prisma schema (scaffold: outbox only) + client singleton
-packages/core Shared zod schemas: env, queue names, job payloads
-design/       Tokens, Tailwind preset, wireframes (M1.4)
-```
 
-## Run locally (one command)
+---
 
-Requires Node 20+, Docker (with Compose v2) and Corepack (ships with Node).
+## Local Quick-Start
+
+Requires **Node 20+**, **pnpm 9+**, and **MySQL 8**.
 
 ```bash
-corepack enable && pnpm start:local
+# 1. Copy environment template and fill in MySQL, SMTP, Cloudinary, and random auth secrets
+cp .env.example .env
+cp .env apps/web/.env.local
+
+# 2. Install dependencies, apply all 25 MySQL migrations & generate Prisma client
+pnpm install
+pnpm --filter @rp/db exec prisma migrate deploy
+pnpm db:generate
+
+# 3. (Optional) Create a real Super Admin account
+pnpm --filter @rp/db exec tsx prisma/create-admin.ts
+
+# 4. Run web app (http://localhost:3000) & Nodemailer email verification relay
+pnpm --filter @rp/web dev
+pnpm mail:relay
 ```
 
-This copies `.env.example` to `.env` (if missing), installs deps, starts MySQL 8, Redis 7 and MinIO (buckets `rp-ingest`, `rp-private`, `rp-public`), applies the Prisma schema, then runs web (http://localhost:3000) and worker in watch mode. MinIO console: http://localhost:9001. Stop infra with `pnpm infra:down`.
+> `.env` and `apps/web/.env.local` are git-ignored. Never commit real credentials or secrets.
 
-`.env` is git-ignored. The values in `.env.example` are throwaway local defaults, never real secrets.
+---
 
-## Preview on :5101
-
-The preview is served from a **dedicated detached worktree of `main`** (default `../review-platform-preview`), never from the agent workspace, so task branches, `next dev` and test runs cannot break it. It is a clean production build (`next build` into a staging dir, then swapped in) served with `next start`.
+## Quality & Security Gate
 
 ```bash
-scripts/preview-up.sh                    # run after every merge to main: sync worktree, clean build, restart, smoke check
-node scripts/preview-smoke.mjs [url]     # standalone smoke check (default http://127.0.0.1:5101; paths /, /products, /login)
+pnpm lint                                             # ESLint across all packages
+pnpm --filter @rp/core typecheck                      # Core TypeScript check
+pnpm --filter @rp/web exec tsc -p .                   # Web TypeScript check
+pnpm --filter @rp/web build                           # Production Next.js build
+node scripts/bundle-budget.mjs                        # Route JS & CSS size budgets
+node scripts/ops003-no-test-hooks.mjs apps/web/.next  # Zero test hooks in production output
+node scripts/preview-smoke.mjs http://127.0.0.1:3000  # Live HTTP 200 smoke check
 ```
-
-The smoke check fetches each page, extracts every `/_next/static` CSS/JS URL from the HTML and exits non-zero on any non-200 (or a page with no stylesheet).
-Env vars (names only): `PREVIEW_DIR`, `PREVIEW_PORT` (5101), `PREVIEW_REF` (main), `PREVIEW_ENV_FILE` (optional env file to copy into the preview checkout).
-`pnpm dev` uses `NEXT_DIST_DIR=.next-dev`; the preview uses `.next`. Never run `next dev` with the preview's dist dir.
-
-## Quality gate
-
-```bash
-pnpm qa      # eslint, tsc (all packages), vitest, prisma validate, design token drift + WCAG contrast
-pnpm build
-```
-
-CI (`.github/workflows/ci.yml`) runs the same `pnpm qa` and `pnpm build` on every push to `main`/`task/**` and on PRs, plus `docker compose config` validation. Tests today need no running services. The Phase 1 test strategy and case catalogue are in [`docs/qa/`](docs/qa/test-strategy.md). The review-flow E2E suite (Playwright, job `e2e` in CI, run against a seeded stack) is in [`apps/web/e2e/`](apps/web/e2e/README.md), with quarantined tests listed in [`QUARANTINE.md`](apps/web/e2e/QUARANTINE.md). `pnpm coverage` reports coverage for the backend services. Integration tests are still to come.
-
-## Adding a queue/job
-
-1. Add the name and zod payload to `packages/core/src/queues.ts`.
-2. Register a processor in `apps/worker/src/processors.ts` (must be idempotent).
-3. Map the outbox event type in `apps/worker/src/outbox.ts` `routes`.
-
-## Database, auth and API (M2-1)
-
-```bash
-pnpm infra:up
-pnpm --filter @rp/db migrate:deploy   # applies packages/db/prisma/migrations
-pnpm --filter @rp/db seed             # idempotent demo data (admin@example.com, user@example.com)
-```
-
-| Endpoint | Auth | Notes |
-|---|---|---|
-| `POST /api/auth/register` | – | email, password (10-128), handle, displayName. Always `202 {"status":"verification_sent"}` for new and existing emails (SEC-05); a handle clash is 409 |
-| `POST /api/auth/verify-email` | – | `{token}`; single use, 24 h; every failure is `400 invalid_or_expired` |
-| `POST /api/auth/verify-email/resend` | user | 202; max 3/h, 10/day |
-| `/api/auth/*` | – | Auth.js (credentials, JWT sessions; role `user`/`admin`) |
-| `GET /api/products` | – | `?page&pageSize&category&q`, ACTIVE only |
-| `GET /api/products/:idOrSlug` | – | |
-| `GET /api/products/:id/reviews` | – | PUBLISHED only, paginated |
-| `POST /api/products/:id/reviews` | user | `{rating 1-5, title, body}`; starts `PENDING` |
-| `PATCH/DELETE /api/reviews/:id` | author | only while `PENDING` (delete is soft) |

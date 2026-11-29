@@ -6,7 +6,7 @@ import { axe, toHaveNoViolations } from "jest-axe";
 import { NOTIFICATION_TYPES } from "@rp/core";
 import { describe, expect, it, vi } from "vitest";
 import { en } from "@/i18n/en";
-import { typeLabel } from "./NotificationCenter";
+import { typeLabel } from "../notifications/NotificationCenter";
 import { AccountErasure, eraseConfirmed, eraseErrorKey } from "../account/AccountErasure";
 import { ApiError } from "@/lib/upload";
 import { putFollow } from "@/server/social";

@@ -1,4 +1,4 @@
-import { StaffApprovals } from "@/components/m6/StaffApprovals";
+import { StaffApprovals } from "@/components/appeals/StaffApprovals";
 import { pageStaff } from "@/server/page-auth";
 import { t } from "@/i18n/en";
 

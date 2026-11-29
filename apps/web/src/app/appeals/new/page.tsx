@@ -3,8 +3,8 @@ import { t } from "@/i18n/en";
 import { clock } from "@/server/m6-routes";
 import { getDecisionNotice } from "@/server/m6-ui";
 import { pageUser } from "@/server/page-auth";
-import { AppealForm } from "@/components/m6/AppealForm";
-import { dateText } from "@/components/m6/format";
+import { AppealForm } from "@/components/appeals/AppealForm";
+import { dateText } from "@/components/appeals/format";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: `${t("appeal.new.h1")} · ${t("app.name")}` };

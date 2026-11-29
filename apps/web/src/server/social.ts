@@ -132,7 +132,7 @@ export async function putFollow(db: Db, actorId: string, input: z.infer<typeof f
       if (targetType === "USER") await tx.outboxEvent.create({ data: { type: "notification.requested", aggregateId: row.id, payload: { type: "NEW_FOLLOWER", targetType: "USER", targetId, actorId, followId: row.id } } });
       return row;
     });
-    if (targetType === "USER") {
+    if (targetType === "USER" && typeof db.user?.findUnique === "function") {
       const actorRow = await db.user.findUnique({ where: { id: actorId }, select: { handle: true, displayName: true } }).catch(() => null);
       if (actorRow) {
         await notifyUser(db, {

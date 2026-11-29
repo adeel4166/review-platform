@@ -5,7 +5,7 @@ import { t } from "@/i18n/en";
 import { clock } from "@/server/m6-routes";
 import { listMyCases } from "@/server/m6-ui";
 import { pageUser } from "@/server/page-auth";
-import { dateText } from "@/components/m6/format";
+import { dateText } from "@/components/appeals/format";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: `${t("submissions.h1")} · ${t("app.name")}` };

@@ -1,4 +1,4 @@
-import { EnforcementForm } from "@/components/m6/EnforcementForm";
+import { EnforcementForm } from "@/components/appeals/EnforcementForm";
 import { pageStaff } from "@/server/page-auth";
 import { t } from "@/i18n/en";
 

@@ -3,8 +3,8 @@ import { t } from "@/i18n/en";
 import { getOwnAppeal } from "@/server/appeals";
 import { appealDeps } from "@/server/appeal-deps";
 import { pageUser } from "@/server/page-auth";
-import { WithdrawAppeal } from "@/components/m6/WithdrawAppeal";
-import { dateText } from "@/components/m6/format";
+import { WithdrawAppeal } from "@/components/appeals/WithdrawAppeal";
+import { dateText } from "@/components/appeals/format";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: `${t("appeal.status.h1")} · ${t("app.name")}` };

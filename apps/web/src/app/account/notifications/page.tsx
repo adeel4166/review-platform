@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { NotificationCenter } from "@/components/m6/NotificationCenter";
+import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { db } from "@/server/db";
 import { pageUser } from "@/server/page-auth";
 import { t } from "@/i18n/en";

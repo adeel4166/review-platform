@@ -4,7 +4,7 @@ import { db } from "@/server/db";
 import { t } from "@/i18n/en";
 import { getOwnProfile } from "@/server/social";
 import { pageUser } from "@/server/page-auth";
-import { ProfileEditor } from "@/components/m6/ProfileEditor";
+import { ProfileEditor } from "@/components/profile/ProfileEditor";
 import { TrustBand } from "@/components/TrustBand";
 import { Avatar } from "@/components/ui/Avatar";
 import { SignOutButton } from "@/components/SignOutButton";

@@ -4,7 +4,7 @@ import { t, type MessageKey } from "@/i18n/en";
 import { clock } from "@/server/m6-routes";
 import { getDecisionNotice } from "@/server/m6-ui";
 import { pageUser } from "@/server/page-auth";
-import { dateText, daysLeft } from "@/components/m6/format";
+import { dateText, daysLeft } from "@/components/appeals/format";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: `${t("notice.meta")} · ${t("app.name")}` };
