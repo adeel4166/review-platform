@@ -118,6 +118,8 @@ model User {
   handle                String                 @unique @db.VarChar(32)
   displayName           String                 @db.VarChar(64)
   bio                   String?                @db.Text
+  avatarKey             String?                @db.VarChar(255)
+  coverKey              String?                @db.VarChar(255)
   locale                String?                @db.VarChar(16)
   timeZone              String?                @db.VarChar(64)
   status                UserStatus             @default(ACTIVE)
@@ -172,6 +174,10 @@ model User {
   proofsReviewed       PurchaseProof[]             @relation("ProofReviewedBy")
   proofFiles           PurchaseProofFile[]         @relation("ProofFileOwner")
   productImagesCreated ProductImage[]              @relation("ProductImageCreatedBy")
+  socialPosts          SocialPost[]                @relation("SocialPostAuthor")
+  socialPostLikes      SocialPostLike[]            @relation("SocialPostLikeUser")
+  socialPostComments   SocialPostComment[]         @relation("SocialPostCommentAuthor")
+  socialPostBookmarks  SocialPostBookmark[]        @relation("SocialPostBookmarkUser")
 
   @@index([status])
   @@map("users")
@@ -215,6 +221,10 @@ model Product {
   name          String        @db.VarChar(200)
   brandName     String?       @db.VarChar(120)
   description   String?       @db.Text
+  purchaseUrl   String?       @db.VarChar(500)
+  storePlatform String?       @db.VarChar(40)
+  priceLabel    String?       @db.VarChar(40)
+  outboundClicks Int          @default(0)
   categoryId    String
   gtin          String?       @unique @db.VarChar(14)
   mpn           String?       @db.VarChar(64)
@@ -1168,6 +1178,8 @@ enum NotificationType {
   REVIEW_VOTED_HELPFUL
   SELLER_REPLIED
   NEW_FOLLOWER
+  POST_LIKED
+  POST_COMMENTED
   FOLLOWED_PRODUCT_REVIEWED
   REPORT_RESOLVED
   CLAIM_VERIFIED
@@ -1763,4 +1775,77 @@ model ProductReviewSummary {
 
   @@unique([productId, language])
   @@map("product_review_summaries")
+}
+
+enum SocialPostKind {
+  PHOTO
+  REEL
+}
+
+/// Standalone Instagram-style photo posts and video reels shared by users on their profile and feed.
+model SocialPost {
+  id            String         @id @default(cuid())
+  authorId      String
+  kind          SocialPostKind @default(PHOTO)
+  caption       String         @db.Text
+  mediaKey      String         @db.VarChar(255)
+  mediaMime     String         @db.VarChar(127)
+  sizeBytes     Int
+  width         Int?
+  height        Int?
+  likesCount    Int            @default(0)
+  commentsCount Int            @default(0)
+  status        ContentStatus  @default(PUBLISHED)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  author    User                 @relation("SocialPostAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  likes     SocialPostLike[]
+  comments  SocialPostComment[]
+  bookmarks SocialPostBookmark[]
+
+  @@index([authorId, status, createdAt(sort: Desc)])
+  @@index([status, createdAt(sort: Desc)])
+  @@map("social_posts")
+}
+
+model SocialPostLike {
+  postId    String
+  userId    String
+  createdAt DateTime @default(now())
+
+  post SocialPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User       @relation("SocialPostLikeUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([postId, userId])
+  @@index([userId])
+  @@map("social_post_likes")
+}
+
+model SocialPostComment {
+  id        String   @id @default(cuid())
+  postId    String
+  authorId  String
+  body      String   @db.VarChar(1000)
+  createdAt DateTime @default(now())
+
+  post   SocialPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author User       @relation("SocialPostCommentAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([postId, createdAt])
+  @@index([authorId])
+  @@map("social_post_comments")
+}
+
+model SocialPostBookmark {
+  postId    String
+  userId    String
+  createdAt DateTime @default(now())
+
+  post SocialPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User       @relation("SocialPostBookmarkUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([postId, userId])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("social_post_bookmarks")
 }

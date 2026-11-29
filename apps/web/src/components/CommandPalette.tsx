@@ -1,92 +1,460 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { t } from "@/i18n/en";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "./ui/primitives/command";
-import { DialogContent, DialogDescription, DialogRoot, DialogTitle } from "./ui/primitives/dialog";
-import { ProductThumb, type ProductImageData } from "./ui/ProductCard";
+import { ArrowRight, Clock, Film, Image as ImageIcon, Package, Search, Star, TrendingUp, Users, X } from "lucide-react";
+import { Avatar } from "./ui/Avatar";
 
-interface Hit { id: string; slug: string; name: string; category: { name: string }; ratingAverage: unknown; ratingCount: number; primaryImage?: ProductImageData | null }
-type State = { kind: "idle" } | { kind: "loading" } | { kind: "error" } | { kind: "done"; items: Hit[] };
+type SearchTab = "all" | "people" | "posts" | "products" | "reviews";
 
-const DEBOUNCE_MS = 200;
-const MIN_CHARS = 2;
+interface SearchPerson {
+  id: string;
+  handle: string;
+  displayName: string;
+  avatarUrl: string | null;
+  postsCount: number;
+  reviewsCount: number;
+}
+interface SearchPost {
+  id: string;
+  kind: "PHOTO" | "REEL";
+  caption: string;
+  thumbUrl: string | null;
+  likesCount: number;
+  commentsCount: number;
+  authorHandle: string;
+}
+interface SearchProduct {
+  id: string;
+  slug: string;
+  name: string;
+  brandName: string | null;
+  category: string;
+  ratingAverage: number;
+  reviewCount: number;
+}
+interface SearchReview {
+  id: string;
+  title: string;
+  rating: number;
+  authorHandle: string;
+  productSlug: string;
+  productName: string;
+}
+interface SearchPayload {
+  q: string;
+  suggestedPeople?: SearchPerson[];
+  categories?: { slug: string; name: string }[];
+  people: SearchPerson[];
+  posts: SearchPost[];
+  products: SearchProduct[];
+  reviews: SearchReview[];
+}
 
-/** Global command palette (shadcn Command over cmdk) backed by GET /api/products?q=. Server-side search, so cmdk's own filter is off. */
+const RECENT_KEY = "rp_recent_searches_v1";
+
+function loadRecents(): string[] {
+  try {
+    const raw = localStorage.getItem(RECENT_KEY);
+    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string").slice(0, 6) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveRecent(term: string): string[] {
+  const clean = term.trim();
+  if (!clean) return loadRecents();
+  const next = [clean, ...loadRecents().filter((t) => t.toLowerCase() !== clean.toLowerCase())].slice(0, 6);
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+  return next;
+}
+
+/**
+ * Premium Instagram-style Universal Live Search Modal (Ctrl/Cmd+K or Header Search icon).
+ * Searches Accounts, Posts & Reels, Products, and Reviews in real time with recent history & category tabs.
+ */
 export default function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const router = useRouter();
-  const [q, setQ] = useState("");
-  const [state, setState] = useState<State>({ kind: "idle" });
-  const seq = useRef(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState("");
+  const [tab, setTab] = useState<SearchTab>("all");
+  const [recents, setRecents] = useState<string[]>([]);
+  const [data, setData] = useState<SearchPayload | null>(null);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    const term = q.trim();
-    if (term.length < MIN_CHARS) { seq.current++; setState({ kind: "idle" }); return; }
-    const ctrl = new AbortController();
-    const id = ++seq.current;
-    setState({ kind: "loading" });
-    const timer = setTimeout(async () => {
-      try {
-        const res = await fetch(`/api/products?${new URLSearchParams({ q: term, pageSize: "6" })}`, { signal: ctrl.signal });
-        if (!res.ok) throw new Error(String(res.status));
-        const body = (await res.json()) as { items: Hit[] };
-        if (id === seq.current) setState({ kind: "done", items: body.items });
-      } catch (e) {
-        if ((e as Error).name !== "AbortError" && id === seq.current) setState({ kind: "error" });
-      }
-    }, DEBOUNCE_MS);
-    return () => { clearTimeout(timer); ctrl.abort(); };
-  }, [q]);
+    if (!open) return;
+    setRecents(loadRecents());
+    const t = setTimeout(() => inputRef.current?.focus(), 20);
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onOpenChange(false); };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open, onOpenChange]);
 
-  const go = (href: string) => { onOpenChange(false); setQ(""); router.push(href); };
-  const items = state.kind === "done" ? state.items : [];
-  const term = q.trim();
-  const status = state.kind === "loading" ? t("palette.searching")
-    : state.kind === "error" ? t("palette.error")
-    : state.kind === "done" ? (items.length ? t("palette.results", { count: items.length }) : t("palette.noResults"))
-    : "";
+  useEffect(() => {
+    if (!open) return;
+    const ctrl = new AbortController();
+    const delay = query.trim() ? 160 : 0;
+    const timer = setTimeout(async () => {
+      setLoading(true);
+      try {
+        const res = await fetch(`/api/search?q=${encodeURIComponent(query.trim())}&tab=${tab}`, {
+          signal: ctrl.signal,
+          cache: "no-store",
+        });
+        if (res.ok) setData((await res.json()) as SearchPayload);
+      } catch {
+        // ignore abort/network
+      } finally {
+        if (!ctrl.signal.aborted) setLoading(false);
+      }
+    }, delay);
+    return () => {
+      clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [open, query, tab]);
+
+  if (!open) return null;
+
+  function go(href: string, term?: string) {
+    if (term) setRecents(saveRecent(term));
+    onOpenChange(false);
+    router.push(href);
+  }
+
+  function removeRecent(term: string) {
+    const next = recents.filter((r) => r !== term);
+    setRecents(next);
+    try { localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+  }
+
+  function clearRecents() {
+    setRecents([]);
+    try { localStorage.removeItem(RECENT_KEY); } catch { /* ignore */ }
+  }
+
+  function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const q = query.trim();
+    if (!q) return;
+    go(`/search?q=${encodeURIComponent(q)}${tab !== "all" ? `&tab=${tab}` : ""}`, q);
+  }
+
+  const trimmed = query.trim();
+  const hasResults = !!data && (data.people.length + data.posts.length + data.products.length + data.reviews.length > 0);
 
   return (
-    <DialogRoot open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) setQ(""); }}>
-      <DialogContent closeLabel={t("palette.close")} className="top-[20%] max-w-xl -translate-y-0 p-0" data-testid="command-palette">
-        <DialogTitle className="sr-only">{t("palette.title")}</DialogTitle>
-        <DialogDescription className="sr-only">{t("palette.description")}</DialogDescription>
-        <Command shouldFilter={false} label={t("palette.title")} className="border-0 bg-transparent">
-          <CommandInput value={q} onValueChange={setQ} placeholder={t("palette.placeholder")} maxLength={100} className="pr-10" />
-          <p role="status" aria-live="polite" className="sr-only" data-testid="palette-status">{status}</p>
-          <CommandList>
-            {state.kind === "idle" && <p className="p-4 text-center text-sm text-text-muted">{t("palette.hint")}</p>}
-            {state.kind === "loading" && <p aria-hidden="true" className="p-4 text-center text-sm text-text-muted">{t("palette.searching")}</p>}
-            {state.kind === "error" && <p className="p-4 text-center text-sm text-danger">{t("palette.error")}</p>}
-            {state.kind === "done" && items.length === 0 && <CommandEmpty>{t("palette.empty", { q: term })}</CommandEmpty>}
-            {items.length > 0 && (
-              <CommandGroup heading={t("palette.group")}>
-                {items.map((p) => {
-                  const avg = Number(p.ratingAverage);
-                  return (
-                    <CommandItem key={p.id} value={p.id} onSelect={() => go(`/products/${p.slug}`)} className="gap-3 py-1.5">
-                      <span className="w-10 shrink-0"><ProductThumb name={p.name} image={p.primaryImage} sizes="40px" /></span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium">{p.name}</span>
-                        <span className="block truncate text-sm text-text-muted">{p.category.name}</span>
-                      </span>
-                      <span className="shrink-0 text-sm tabular-nums text-text-muted">
-                        {p.ratingCount > 0 ? <><span aria-hidden="true" className="text-star">★</span> {avg.toFixed(1)}<span className="sr-only">{t("palette.ratingMeta", { rating: avg.toFixed(1), count: p.ratingCount })}</span></> : t("palette.noRatings")}
-                      </span>
-                    </CommandItem>
-                  );
-                })}
-              </CommandGroup>
-            )}
-            {items.length > 0 && (
-              <CommandGroup>
-                <CommandItem value="__all" onSelect={() => go(`/products?${new URLSearchParams({ q: term })}`)} className="text-link">{t("palette.viewAll", { q: term })}</CommandItem>
-              </CommandGroup>
-            )}
-          </CommandList>
-        </Command>
-      </DialogContent>
-    </DialogRoot>
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Search Review Platform"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-bg-inverse/45 px-3 pt-16 backdrop-blur-xs sm:pt-20"
+      onClick={(e) => { if (e.target === e.currentTarget) onOpenChange(false); }}
+    >
+      <div className="w-full max-w-xl overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl">
+        {/* Sleek Search Input Bar (no harsh browser focus box) */}
+        <form onSubmit={onSubmit} className="flex items-center gap-2.5 border-b border-border px-4 py-3">
+          <Search aria-hidden="true" className="h-5 w-5 shrink-0 text-text-muted" strokeWidth={1.8} />
+          <input
+            ref={inputRef}
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search people, posts, reels, products, reviews…"
+            maxLength={100}
+            className="min-w-0 flex-1 bg-transparent text-sm text-text placeholder:text-text-muted focus:outline-hidden"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => { setQuery(""); inputRef.current?.focus(); }}
+              aria-label="Clear search"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-bg-subtle text-text-muted transition-colors hover:text-text"
+            >
+              <X aria-hidden="true" className="h-3.5 w-3.5" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => onOpenChange(false)}
+            aria-label="Close search"
+            className="rounded-lg border border-border px-2 py-1 text-[11px] font-semibold text-text-muted transition-colors hover:bg-bg-subtle hover:text-text"
+          >
+            Esc
+          </button>
+        </form>
+
+        {/* Instagram-style Category Filter Pills */}
+        <div className="flex items-center gap-1.5 overflow-x-auto border-b border-border bg-bg-subtle/50 px-4 py-2">
+          {(
+            [
+              { id: "all", label: "All" },
+              { id: "people", label: "Accounts" },
+              { id: "posts", label: "Posts & Reels" },
+              { id: "products", label: "Products" },
+              { id: "reviews", label: "Reviews" },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                tab === t.id
+                  ? "bg-text text-bg"
+                  : "bg-surface text-text-muted ring-1 ring-border hover:text-text"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Live Results / Discovery Body */}
+        <div className="max-h-[62vh] overflow-y-auto p-3">
+          {!trimmed ? (
+            <div className="space-y-4">
+              {/* Recent Searches */}
+              {recents.length > 0 && (
+                <section>
+                  <div className="mb-1.5 flex items-center justify-between px-2">
+                    <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-text-muted">
+                      <Clock aria-hidden="true" className="h-3.5 w-3.5" />
+                      Recent
+                    </h2>
+                    <button type="button" onClick={clearRecents} className="text-xs font-semibold text-primary hover:underline">
+                      Clear all
+                    </button>
+                  </div>
+                  <ul className="space-y-0.5">
+                    {recents.map((term) => (
+                      <li key={term} className="flex items-center justify-between rounded-xl px-2.5 py-2 hover:bg-bg-subtle">
+                        <button
+                          type="button"
+                          onClick={() => setQuery(term)}
+                          className="flex min-w-0 flex-1 items-center gap-2.5 text-left text-sm text-text"
+                        >
+                          <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-text-muted" />
+                          <span className="truncate">{term}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeRecent(term)}
+                          aria-label={`Remove ${term}`}
+                          className="p-1 text-text-muted hover:text-text"
+                        >
+                          <X aria-hidden="true" className="h-3.5 w-3.5" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              {/* Suggested Accounts */}
+              {data?.suggestedPeople && data.suggestedPeople.length > 0 && (
+                <section>
+                  <h2 className="mb-1.5 flex items-center gap-1.5 px-2 text-xs font-bold uppercase tracking-wider text-text-muted">
+                    <Users aria-hidden="true" className="h-3.5 w-3.5" />
+                    Suggested accounts
+                  </h2>
+                  <ul className="space-y-0.5">
+                    {data.suggestedPeople.map((u) => (
+                      <li key={u.id}>
+                        <Link
+                          href={`/u/${u.handle}`}
+                          onClick={() => onOpenChange(false)}
+                          className="flex items-center gap-3 rounded-xl px-2.5 py-2 transition-colors hover:bg-bg-subtle"
+                        >
+                          <Avatar name={u.displayName} src={u.avatarUrl} size="sm" />
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-semibold text-text">@{u.handle}</p>
+                            <p className="truncate text-xs text-text-muted">{u.displayName} · {u.postsCount} posts</p>
+                          </div>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              {/* Trending Topics */}
+              {data?.categories && data.categories.length > 0 && (
+                <section className="px-2">
+                  <h2 className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-text-muted">
+                    <TrendingUp aria-hidden="true" className="h-3.5 w-3.5" />
+                    Trending topics
+                  </h2>
+                  <div className="flex flex-wrap gap-1.5">
+                    {data.categories.map((c) => (
+                      <Link
+                        key={c.slug}
+                        href={`/products?category=${encodeURIComponent(c.slug)}`}
+                        onClick={() => onOpenChange(false)}
+                        className="rounded-full border border-border bg-bg-subtle px-3 py-1 text-xs font-medium text-text hover:border-primary hover:text-primary"
+                      >
+                        #{c.name}
+                      </Link>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </div>
+          ) : loading && !hasResults ? (
+            <p className="py-10 text-center text-sm text-text-muted">Searching…</p>
+          ) : !hasResults ? (
+            <div className="py-10 text-center">
+              <p className="text-sm font-semibold text-text">No matches for &ldquo;{trimmed}&rdquo;</p>
+              <p className="mt-1 text-xs text-text-muted">Try a different @handle, keyword, or category tab.</p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {/* Accounts */}
+              {data.people.length > 0 && (
+                <section>
+                  <h2 className="mb-1.5 flex items-center gap-1.5 px-2 text-xs font-bold uppercase tracking-wider text-text-muted">
+                    <Users aria-hidden="true" className="h-3.5 w-3.5" />
+                    Accounts
+                  </h2>
+                  <ul className="space-y-0.5">
+                    {data.people.map((u) => (
+                      <li key={u.id}>
+                        <button
+                          type="button"
+                          onClick={() => go(`/u/${u.handle}`, trimmed)}
+                          className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-bg-subtle"
+                        >
+                          <Avatar name={u.displayName} src={u.avatarUrl} size="sm" />
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-semibold text-text">@{u.handle}</p>
+                            <p className="truncate text-xs text-text-muted">{u.displayName} · {u.postsCount} posts · {u.reviewsCount} reviews</p>
+                          </div>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              {/* Posts & Reels */}
+              {data.posts.length > 0 && (
+                <section>
+                  <h2 className="mb-1.5 flex items-center gap-1.5 px-2 text-xs font-bold uppercase tracking-wider text-text-muted">
+                    <ImageIcon aria-hidden="true" className="h-3.5 w-3.5" />
+                    Posts &amp; Reels
+                  </h2>
+                  <ul className="space-y-0.5">
+                    {data.posts.map((p) => (
+                      <li key={p.id}>
+                        <button
+                          type="button"
+                          onClick={() => go(`/p/${p.id}`, trimmed)}
+                          className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-bg-subtle"
+                        >
+                          <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-border bg-bg-subtle">
+                            {p.thumbUrl ? (
+                              <img src={p.thumbUrl} alt="" className="h-full w-full object-cover" />
+                            ) : (
+                              <span className="flex h-full w-full items-center justify-center text-text-muted">
+                                {p.kind === "REEL" ? <Film className="h-4 w-4" /> : <ImageIcon className="h-4 w-4" />}
+                              </span>
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-medium text-text">{p.caption || (p.kind === "REEL" ? "Video Reel" : "Photo Post")}</p>
+                            <p className="truncate text-xs text-text-muted">@{p.authorHandle} · {p.kind === "REEL" ? "Reel" : "Photo"} · {p.likesCount} likes</p>
+                          </div>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              {/* Products */}
+              {data.products.length > 0 && (
+                <section>
+                  <h2 className="mb-1.5 flex items-center gap-1.5 px-2 text-xs font-bold uppercase tracking-wider text-text-muted">
+                    <Package aria-hidden="true" className="h-3.5 w-3.5" />
+                    Products
+                  </h2>
+                  <ul className="space-y-0.5">
+                    {data.products.map((p) => (
+                      <li key={p.id}>
+                        <button
+                          type="button"
+                          onClick={() => go(`/products/${p.slug}`, trimmed)}
+                          className="flex w-full items-center justify-between gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-bg-subtle"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-semibold text-text">{p.name}</p>
+                            <p className="truncate text-xs text-text-muted">{p.brandName ? `${p.brandName} · ` : ""}{p.category}</p>
+                          </div>
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-bg-subtle px-2 py-0.5 text-xs font-semibold tabular-nums text-text">
+                            <Star aria-hidden="true" className="h-3 w-3 fill-current text-star" />
+                            {p.ratingAverage.toFixed(1)}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              {/* Reviews */}
+              {data.reviews.length > 0 && (
+                <section>
+                  <h2 className="mb-1.5 flex items-center gap-1.5 px-2 text-xs font-bold uppercase tracking-wider text-text-muted">
+                    <Star aria-hidden="true" className="h-3.5 w-3.5" />
+                    Reviews
+                  </h2>
+                  <ul className="space-y-0.5">
+                    {data.reviews.map((r) => (
+                      <li key={r.id}>
+                        <button
+                          type="button"
+                          onClick={() => go(`/products/${r.productSlug}#rv-${r.id}`, trimmed)}
+                          className="flex w-full items-center justify-between gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-bg-subtle"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-medium text-text">{r.title}</p>
+                            <p className="truncate text-xs text-text-muted">@{r.authorHandle} on {r.productName}</p>
+                          </div>
+                          <span className="inline-flex shrink-0 items-center gap-0.5 text-xs font-bold tabular-nums text-text">
+                            <Star aria-hidden="true" className="h-3 w-3 fill-current text-star" />
+                            {r.rating}.0
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Footer: See all results */}
+        {trimmed && (
+          <div className="border-t border-border bg-bg-subtle/50 px-4 py-2.5">
+            <button
+              type="button"
+              onClick={() => go(`/search?q=${encodeURIComponent(trimmed)}${tab !== "all" ? `&tab=${tab}` : ""}`, trimmed)}
+              className="flex w-full items-center justify-between text-xs font-semibold text-primary hover:underline"
+            >
+              <span>See all results for &ldquo;{trimmed}&rdquo;</span>
+              <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

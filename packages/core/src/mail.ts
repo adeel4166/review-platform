@@ -33,7 +33,7 @@ export function renderMail(template: MailTemplateId, to: string, vars: Record<st
         to,
         subject: "Confirm your email address",
         text: `Confirm your email to finish setting up your account (link valid for 24 hours):\n\n${url}\n\nIf you did not sign up, ignore this message.`,
-        html: `<p>Confirm your email to finish setting up your account (link valid for 24 hours):</p><p><a href="${esc(url)}">Confirm email</a></p><p>If you did not sign up, ignore this message.</p>`,
+        html: `<div style="font-family:Inter,system-ui,-apple-system,sans-serif;max-width:520px;margin:24px auto;padding:24px;border:1px solid #d5dae8;border-radius:12px;background:#ffffff;color:#151a2e"><h2 style="margin:0 0 12px;font-size:20px">Confirm your email address</h2><p style="margin:0 0 20px;line-height:1.5;color:#4b5470">Click the button below to verify your email and finish setting up your Review Platform account. This link is valid for 24 hours.</p><p style="margin:0 0 20px"><a href="${esc(url)}" style="display:inline-block;padding:12px 24px;border-radius:8px;background:#4f46e5;color:#ffffff;font-weight:600;text-decoration:none">Confirm email</a></p><p style="margin:0;font-size:12px;color:#4b5470;word-break:break-all">Or copy this link: ${esc(url)}</p><p style="margin:16px 0 0;font-size:12px;color:#4b5470">If you did not sign up, you can safely ignore this message.</p></div>`,
       };
     case "account_exists":
       return {
@@ -102,11 +102,13 @@ export class FakeMailProvider implements MailProvider {
   }
 }
 
-/** SMTP provider: Mailpit in dev (plain, port 1025), a TLS relay in prod. */
+export type SmtpTransportOptions = string | { host: string; port: number; secure: boolean; requireTLS?: boolean; auth?: { user: string; pass: string } };
+
+/** SMTP provider: Mailpit in dev (plain, port 1025), or real Nodemailer SMTP (Gmail, Brevo, Resend, Zoho, etc.) with TLS in prod. */
 export class SmtpMailProvider implements MailProvider {
   private transport;
-  constructor(smtpUrl: string, private from: string) {
-    this.transport = nodemailer.createTransport(smtpUrl);
+  constructor(smtp: SmtpTransportOptions, private from: string) {
+    this.transport = nodemailer.createTransport(smtp);
   }
   async send(mail: RenderedMail, opts: { idempotencyKey: string }) {
     try {
@@ -118,7 +120,17 @@ export class SmtpMailProvider implements MailProvider {
   }
 }
 
-export interface MailEnv { MAIL_PROVIDER?: string; SMTP_URL?: string; MAIL_FROM?: string; NODE_ENV?: string }
+export interface MailEnv {
+  MAIL_PROVIDER?: string;
+  SMTP_URL?: string;
+  SMTP_HOST?: string;
+  SMTP_PORT?: string;
+  SMTP_USER?: string;
+  SMTP_PASS?: string;
+  SMTP_SECURE?: string;
+  MAIL_FROM?: string;
+  NODE_ENV?: string;
+}
 
 export function createMailProvider(env: MailEnv = process.env): MailProvider {
   const kind = env.MAIL_PROVIDER ?? "smtp";
@@ -127,10 +139,28 @@ export function createMailProvider(env: MailEnv = process.env): MailProvider {
     return new FakeMailProvider();
   }
   if (kind !== "smtp") throw new Error(`Unknown MAIL_PROVIDER: ${kind}`);
+  const from = env.MAIL_FROM ?? (env.SMTP_USER ? `Review Platform <${env.SMTP_USER}>` : "Review Platform <no-reply@localhost>");
+  if (env.SMTP_HOST) {
+    const port = Number(env.SMTP_PORT || (env.SMTP_SECURE === "true" ? 465 : 587));
+    const secure = env.SMTP_SECURE === "true" || port === 465;
+    if (env.NODE_ENV === "production" && !secure && env.SMTP_PORT !== "587") {
+      throw new Error("SMTP_HOST in production requires SMTP_SECURE=true (465) or STARTTLS on port 587");
+    }
+    return new SmtpMailProvider(
+      {
+        host: env.SMTP_HOST,
+        port,
+        secure,
+        ...(!secure && env.NODE_ENV === "production" ? { requireTLS: true } : {}),
+        ...(env.SMTP_USER && env.SMTP_PASS ? { auth: { user: env.SMTP_USER, pass: env.SMTP_PASS } } : {}),
+      },
+      from,
+    );
+  }
   const url = env.SMTP_URL ?? (env.NODE_ENV === "production" ? undefined : "smtp://127.0.0.1:1025");
-  if (!url) throw new Error("SMTP_URL is required in production");
+  if (!url) throw new Error("SMTP_URL or SMTP_HOST is required in production");
   if (env.NODE_ENV === "production" && !/^smtps:/.test(url) && !/requireTLS=true/.test(url)) throw new Error("SMTP_URL must use TLS in production (smtps:// or ?requireTLS=true)");
-  return new SmtpMailProvider(url, env.MAIL_FROM ?? "Review Platform <no-reply@localhost>");
+  return new SmtpMailProvider(url, from);
 }
 
 /** Link base from config only (blocks host-header poisoning). */

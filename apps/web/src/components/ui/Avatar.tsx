@@ -6,8 +6,28 @@ export function initials(name: string): string {
   return s.toUpperCase();
 }
 
-/** Initials avatar (decorative: the name is always rendered next to it). Fixed size, so no layout shift. */
-export function Avatar({ name, size = "md", className = "" }: { name: string; size?: keyof typeof sizes; className?: string }) {
+/** User avatar: shows optimized Cloudinary photo when `src` is present, otherwise clean initials. Fixed size, zero layout shift. */
+export function Avatar({
+  name,
+  src,
+  size = "md",
+  className = "",
+}: {
+  name: string;
+  src?: string | null;
+  size?: keyof typeof sizes;
+  className?: string;
+}) {
+  if (src) {
+    return (
+      <img
+        src={src}
+        alt={name}
+        loading="lazy"
+        className={`inline-block shrink-0 rounded-full object-cover bg-bg-subtle ${sizes[size]} ${className}`}
+      />
+    );
+  }
   return (
     <span aria-hidden="true" className={`inline-flex shrink-0 items-center justify-center rounded-full bg-info-bg font-semibold text-info ${sizes[size]} ${className}`}>
       {initials(name)}

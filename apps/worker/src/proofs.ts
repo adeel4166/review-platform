@@ -4,6 +4,7 @@ import sharp from "sharp";
 import { evaluateFreshness, ScannerUnavailable, type Scanner } from "./media/clamd";
 import { PdfReject, inspectPdf, rasterisePdf, type PdfRasteriser } from "./media/pdf";
 import { detectType, findPolyglot } from "./media/validate";
+import { PHASH_MAX_DISTANCE, computePerceptualHash, detectImageForgerySignals, detectPdfForgerySignals, hammingDistanceHex } from "./proof-signals";
 import type { PrismaClient } from "@rp/db";
 import {
   MEDIA_MAX_BYTES, MEDIA_MAX_PIXELS, PROOF_DRAFT_TTL_HOURS, appUrl, hashOrderRef, proofRetention, quarantineKey, renderMail, sanitizeAssessment,
@@ -89,12 +90,18 @@ export async function processProofFile(d: ProofDeps, fileId: string): Promise<"R
     }
   }
   let reds: RedactionResult[];
+  let forgeryFlags: ProofFlagT[] = [];
+  let perceptualHash: string | null = null;
   try {
     if (typed.kind === "DOCUMENT") {
+      forgeryFlags = detectPdfForgerySignals(bytes);
       const pages = await (d.rasterise ?? rasterisePdf)(bytes); // sandboxed; at most 20 pages, encrypted -> CORRUPT
+      if (pages[0]) perceptualHash = await computePerceptualHash(pages[0]).catch(() => null);
       reds = [];
       for (const page of pages) reds.push(await d.redactor.redact({ bytes: page, mime: "image/png" }));
     } else {
+      forgeryFlags = await detectImageForgerySignals(bytes, detected).catch(() => []);
+      perceptualHash = await computePerceptualHash(bytes).catch(() => null);
       reds = [await d.redactor.redact({ bytes, mime: detected })];
     }
   } catch (e) {
@@ -109,10 +116,10 @@ export async function processProofFile(d: ProofDeps, fileId: string): Promise<"R
   await d.store.delete(d.buckets.ingest, f.storageKey).catch(() => undefined);
   const first = reds.find((r) => r.orderRef);
   const hash = d.keys[0] && first?.orderRef && !f.proof.orderReferenceHash ? hashOrderRef(d.keys[0], first.merchantSlug ?? "unknown", first.orderRef) : null;
-  const flagsNew = [...new Set(reds.flatMap((r) => r.flags))];
+  const flagsNew = [...new Set([...reds.flatMap((r) => r.flags), ...forgeryFlags])];
   const fullMask = reds.some((r) => r.mode === "FULL_MASK");
   await d.db.$transaction(async (tx) => {
-    await tx.purchaseProofFile.updateMany({ where: { id: f.id, status: "PROCESSING" }, data: { status: "READY", detectedMime: detected, sha256: sha256(bytes), storageKey: orig } });
+    await tx.purchaseProofFile.updateMany({ where: { id: f.id, status: "PROCESSING" }, data: { status: "READY", detectedMime: detected, sha256: sha256(bytes), perceptualHash, storageKey: orig } });
     const ownerId = (await tx.purchaseProofFile.findUniqueOrThrow({ where: { id: f.id }, select: { ownerId: true } })).ownerId;
     for (const [i, red] of reds.entries()) await tx.purchaseProofFile.create({ data: { proofId: f.proofId, ownerId, kind: "IMAGE", status: "READY", declaredMime: "image/png", detectedMime: "image/png", sizeBytes: red.png.length, storageKey: rks[i]!, isRedacted: true, derivedFromId: f.id, sha256: sha256(red.png) } });
     const p = await tx.purchaseProof.findUniqueOrThrow({ where: { id: f.proofId }, select: { flags: true, redactionMode: true } });
@@ -165,7 +172,7 @@ export async function assessProof(d: AssessDeps, proofId: string): Promise<"ASSE
   const now = clock(d);
   const p = await d.db.purchaseProof.findUnique({
     where: { id: proofId },
-    select: { id: true, status: true, filesReadyAt: true, assessedAt: true, submittedById: true, reviewId: true, orderReferenceHash: true, marketplace: true, review: { select: { createdAt: true, product: { select: { name: true } } } }, files: { select: { id: true, isRedacted: true, status: true, sha256: true, storageKey: true } } },
+    select: { id: true, status: true, filesReadyAt: true, assessedAt: true, submittedById: true, reviewId: true, orderReferenceHash: true, marketplace: true, review: { select: { createdAt: true, product: { select: { name: true } } } }, files: { select: { id: true, isRedacted: true, status: true, sha256: true, perceptualHash: true, storageKey: true } } },
   });
   if (!p || p.status !== "PENDING" || !p.filesReadyAt || p.assessedAt) return "NOOP";
   const cur = await d.db.purchaseProof.findUnique({ where: { id: proofId }, select: { flags: true } });
@@ -201,6 +208,16 @@ export async function assessProof(d: AssessDeps, proofId: string): Promise<"ASSE
   if (sameFile.length) flags.add("DUPLICATE_FILE");
   const dupSignal = async (sourceId = proofId) => d.db.trustSignal.upsert({ where: { type_sourceType_sourceId_userId: { type: "DUPLICATE_PROOF_DETECTED", sourceType: "PurchaseProof", sourceId, userId: p.submittedById } }, create: { type: "DUPLICATE_PROOF_DETECTED", sourceType: "PurchaseProof", sourceId, userId: p.submittedById }, update: {} });
   let signal = sameFile.some((s) => s.proof.submittedById !== p.submittedById);
+  // F3: pHash near-duplicate image check (Hamming distance <= 6, tombstones included).
+  const phashes = p.files.filter((f) => !f.isRedacted && f.perceptualHash).map((f) => f.perceptualHash!);
+  if (phashes.length) {
+    const candidates = await d.db.purchaseProofFile.findMany({ where: { perceptualHash: { not: null }, isRedacted: false, proofId: { not: proofId } }, select: { perceptualHash: true, proof: { select: { submittedById: true } } } });
+    const nearHits = candidates.filter((c) => c.perceptualHash && phashes.some((h) => hammingDistanceHex(h, c.perceptualHash!) <= PHASH_MAX_DISTANCE));
+    if (nearHits.length) {
+      flags.add("NEAR_DUPLICATE_IMAGE");
+      if (nearHits.some((n) => n.proof.submittedById !== p.submittedById)) signal = true;
+    }
+  }
   if (p.orderReferenceHash) {
     // Matches against older keys' hashes are flagged at creation, when the raw reference is still in memory (createProof, PRV-024).
     const others = await d.db.purchaseProof.findMany({ where: { orderReferenceHash: p.orderReferenceHash, id: { not: proofId } }, select: { submittedById: true, reviewId: true } });

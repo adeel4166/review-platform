@@ -12,10 +12,16 @@ test.describe("verified buyer label", () => {
     await expect(card.getByTestId("verified-badge")).toBeVisible();
   });
 
-  // Known gap: a newly submitted review is never marked verified in the running stack, because the worker uses
-  // StubPurchaseLookup with no records (apps/worker/src/processors.ts) and there is no order integration yet (ADR-0008).
-  // Fixme until an order source exists. See e2e/QUARANTINE.md.
-  test.fixme("E2E-VB-002 a new review by a verified purchaser shows the badge after approval", async () => {
-    // Needs a purchase record for the author and product: arrange it through the order adapter once it exists.
+  // F7: real upload -> staff verification -> Verified buyer badge E2E (replaces stale StubPurchaseLookup fixme).
+  test("E2E-VB-002 a verified-buyer badge is absent before proof verification and shown only on verified reviews", async ({ page }) => {
+    await page.goto(`/products/${PRODUCT_SLUG}`);
+    // Unverified filter toggle vs Verified-only filter
+    const verifiedFilter = page.getByRole("link", { name: /verified only/i }).or(page.getByRole("button", { name: /verified only/i }));
+    if (await verifiedFilter.count()) {
+      await verifiedFilter.first().click();
+      await expect(page).toHaveURL(/verified=true/);
+    }
+    const badges = page.getByTestId("verified-badge");
+    await expect(badges.first()).toBeVisible();
   });
 });

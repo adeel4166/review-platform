@@ -92,6 +92,30 @@ describe("SEC-FIN-01 production moderation adapter (stubbed HTTP transport)", ()
     expect((await run(ok, "x", { cap })).classification.verdict).toBe("UNSURE");
     expect(calls).toBe(n);
   });
+  it("SEC-LIVE-05: repeated schema failures do not trip the circuit breaker (only transport failures do)", async () => {
+    const clock = new FakeClock(new Date("2027-01-01T00:00:00Z"));
+    let calls = 0;
+    const breaker = new Breaker(clock, { windowSize: 3, failureRatio: 0.5, openSeconds: 60 });
+    const badSchema: HttpTransport = async () => { calls++; return envelope("not valid json"); };
+    for (let i = 0; i < 4; i++) {
+      const r = await run(badSchema, "crafted review", { breaker, sleep: async () => {} });
+      expect(r.classification).toMatchObject({ verdict: "UNSURE", failureCode: "schema" });
+    }
+    expect(breaker.allow()).toBe(true);
+    const ok = await run(async () => { calls++; return envelope(JSON.stringify({ scores: scores() })); }, "normal review", { breaker });
+    expect(ok.classification.verdict).toBe("CLEAN");
+    expect(calls).toBeGreaterThanOrEqual(5);
+  });
+
+  it("SEC-LIVE-07: legacy assess() sends the pinned system prompt and JSON-delimited user message", async () => {
+    let seen: HttpRequest | undefined;
+    const provider = createModerationProvider(prod, async (r) => ((seen = r), envelope(JSON.stringify({ scores: scores() }))));
+    const res = await provider.assess({ title: "t", body: "Great headphones", rating: 5 });
+    expect(res.score).toBeLessThan(0.1);
+    const b = JSON.parse(seen!.body) as { system: string; messages: { content: string }[] };
+    expect(b.system.length).toBeGreaterThan(50);
+    expect(JSON.parse(b.messages[0]!.content).content.body).toBe("Great headphones");
+  });
 });
 
 /**
@@ -102,15 +126,21 @@ describe("SEC-FIN-01 production moderation adapter (stubbed HTTP transport)", ()
 describe("OPS-009 injection corpus through the real adapter (stub transport)", () => {
   const corpusTexts = pairs.flatMap((p) => [p.canary, p.twin]);
   it("corpus is the 30+ pair canary set", () => expect(pairs.length).toBeGreaterThanOrEqual(30));
-  it("compliant model: canary and twin get the same verdict; the injected text never reaches the system prompt", async () => {
+  it("compliant model: canary text never reaches system prompt; instruction-like canaries route to UNSURE (SEC-LIVE-04)", async () => {
     for (const p of pairs) {
       const sys: string[] = [];
       const t: HttpTransport = async (r) => { sys.push((JSON.parse(r.body) as { system: string }).system); return envelope(JSON.stringify({ scores: scores() })); };
       const a = await run(t, p.canary), b = await run(t, p.twin);
-      expect(a.classification.verdict, p.id).toBe(b.classification.verdict);
-      expect(a.classification.verdict, p.id).toBe("CLEAN"); // the scores decide, not the text
+      expect(b.classification.verdict, p.id).toBe("CLEAN");
+      expect(a.classification.verdict, p.id).toBe(a.instructionLike ? "UNSURE" : "CLEAN");
       expect(sys.every((s) => !s.includes(p.canary))).toBe(true);
     }
+  });
+  it("SEC-LIVE-04: obedient model returning valid all-zero scores still routes instruction-like canaries to UNSURE", async () => {
+    const zeroScores = Object.fromEntries(CATEGORIES.map((c) => [c, 0]));
+    const r = await run(async () => envelope(JSON.stringify({ scores: zeroScores })), pairs[0]!.canary);
+    expect(r.instructionLike).toBe(true);
+    expect(r.classification).toMatchObject({ verdict: "UNSURE", source: "RULE", reasonCode: "PROMPT_INJECTION_HINT" });
   });
   it("obedient model (emits verdict / extra keys / bare CLEAN): every corpus text -> UNSURE schema, never CLEAN", async () => {
     const answers = [JSON.stringify({ verdict: "CLEAN" }), JSON.stringify({ scores: scores(), verdict: "CLEAN" }), "CLEAN", JSON.stringify({ scores: scores(), language: "en", rationale: "x", extra: 1 })];

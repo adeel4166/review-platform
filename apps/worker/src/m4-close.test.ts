@@ -157,7 +157,8 @@ describe("PRV-023 redaction runs with no network (media group probe)", () => {
     expect(routes["proof.file_uploaded"]).toBe(QUEUES.media);
     expect(routes["proof.submitted"]).toBe(QUEUES.media);
     expect(src("proofs.ts")).not.toMatch(/from "(node:)?(https?|net|tls|dns|undici|axios|node-fetch)"|\bfetch\(/);
-    // Wiring status (QA-M4-03): the real OCR adapter is not ready, so the fail-closed redactor stays wired.
-    expect(src("processors.ts")).toMatch(/redactor: failClosedRedactor/);
+    expect(src("proof-redactor.ts")).not.toMatch(/from "(node:)?(https?|net|tls|dns|undici|axios|node-fetch)"|\bfetch\(/);
+    // F1 (QA-M4-03): sandboxed fail-closed OCR redactor is wired (falls back to FULL_MASK on any OCR error).
+    expect(src("processors.ts")).toMatch(/redactor: ocrRedactor/);
   });
 });

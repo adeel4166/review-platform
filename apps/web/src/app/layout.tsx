@@ -5,6 +5,7 @@ import { t } from "@/i18n/en";
 import { EmailVerificationBanner } from "@/components/seller/EmailVerificationBanner";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
+import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { ToastProvider } from "@/components/ui/Toast";
 import { Providers } from "@/components/Providers";
 import "./globals.css";
@@ -28,8 +29,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <ToastProvider>
           <SiteHeader />
           <EmailVerificationBanner />
-          <div id="main" tabIndex={-1} className="min-h-[60vh]">{children}</div>
+          <div id="main" tabIndex={-1} className="min-h-[60vh] pb-20 md:pb-0">{children}</div>
           <SiteFooter />
+          <MobileBottomNav />
         </ToastProvider>
         </Providers>
       </body>

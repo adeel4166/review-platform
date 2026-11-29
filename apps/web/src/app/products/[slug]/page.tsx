@@ -69,7 +69,10 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const verifiedOnly = (await searchParams).verified === "1";
   const session = await auth();
   const viewerId = session?.user?.id ?? null;
-  const reviews = await listPublishedReviews(db, product.id, page, PAGE_SIZE, getStorage(), { verifiedOnly, viewerId });
+  const [reviews, storeMeta] = await Promise.all([
+    listPublishedReviews(db, product.id, page, PAGE_SIZE, getStorage(), { verifiedOnly, viewerId }),
+    db.product.findUnique({ where: { id: product.id }, select: { purchaseUrl: true, storePlatform: true, priceLabel: true, seller: { select: { name: true, slug: true } } } }),
+  ]);
   const pending = viewerId
     ? await db.review.findFirst({ where: { productId: product.id, authorId: viewerId, status: "PENDING" }, select: { id: true, rating: true, title: true, body: true } })
     : null;
@@ -103,7 +106,37 @@ export default async function ProductPage({ params, searchParams }: Props) {
           {(product.verifiedRatingCount ?? 0) > 0 && product.verifiedRatingAverage != null && (
             <p className="mt-2"><Badge variant="verified">{t("product.verifiedRating", { rating: Number(product.verifiedRatingAverage).toFixed(1) })}</Badge></p>
           )}
-          <div className="mt-4"><Link href={`${base}/review`} className="inline-flex min-h-target items-center rounded-md bg-primary px-4 font-semibold text-on-primary hover:bg-primary-hover">{t("product.writeReview")}</Link></div>
+          {storeMeta?.priceLabel && (
+            <p className="mt-3 text-2xl font-bold tracking-tight text-text">{storeMeta.priceLabel}</p>
+          )}
+          <div className="mt-4 flex flex-wrap items-center gap-2.5">
+            {storeMeta?.purchaseUrl && (
+              <a
+                href={`/api/products/${product.id}/go`}
+                target="_blank"
+                rel="noopener noreferrer sponsored"
+                className="inline-flex min-h-target items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-on-primary shadow-xs transition-colors hover:bg-primary-hover"
+              >
+                <span>Buy on {storeMeta.storePlatform || "Store"}</span>
+                <span aria-hidden="true">↗</span>
+              </a>
+            )}
+            <Link
+              href={`${base}/review`}
+              className={`inline-flex min-h-target items-center rounded-lg px-4 text-sm font-semibold transition-colors ${
+                storeMeta?.purchaseUrl
+                  ? "border border-border-strong bg-surface text-text hover:bg-bg-subtle"
+                  : "bg-primary text-on-primary hover:bg-primary-hover"
+              }`}
+            >
+              {t("product.writeReview")}
+            </Link>
+          </div>
+          {storeMeta?.seller && (
+            <p className="mt-3 text-xs text-text-muted">
+              Listed by <Link href={`/sellers/${storeMeta.seller.slug}`} className="font-semibold text-text hover:underline">{storeMeta.seller.name}</Link>
+            </p>
+          )}
         </div>
       </div>
       <div className="mt-6"><RatingHistogram average={product.ratingCount > 0 ? avg : null} count={product.ratingCount} histogram={product.ratingHistogram} /></div>

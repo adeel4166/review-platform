@@ -1,6 +1,7 @@
 import { systemClock } from "@rp/core";
 import NextAuth, { type DefaultSession } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
+import Google from "next-auth/providers/google";
 import { hashPassword, verifyPassword } from "@rp/db";
 import { db } from "./db";
 import { loginInput } from "./validation";
@@ -11,7 +12,7 @@ export type AppRole = "user" | "moderator" | "senior_moderator" | "admin" | "sup
 declare module "next-auth" {
   interface Session {
     /** Absent for a pending-2FA session: the user of a half-authenticated session is invisible to every reader (AZ-009). */
-    user: { id: string; role: AppRole; sid: string; twoFactor: { enrolled: boolean; verified: boolean }; stepUpAt: number | null } & DefaultSession["user"];
+    user: { id: string; handle?: string; role: AppRole; sid: string; twoFactor: { enrolled: boolean; verified: boolean }; stepUpAt: number | null } & DefaultSession["user"];
     pending?: true;
   }
 }
@@ -49,7 +50,7 @@ export async function authorizeCredentials(raw: unknown) {
 }
 
 /** Claims carried by the JWT. Only `sub`, `sid` and `sv` are identity; the rest is re-derived from the database on every read. */
-interface Claims { sub?: string; sv?: unknown; sid?: unknown; role?: unknown; pnd?: unknown; tfe?: unknown; tfv?: unknown; su?: unknown }
+interface Claims { sub?: string; hdl?: unknown; sv?: unknown; sid?: unknown; role?: unknown; pnd?: unknown; tfe?: unknown; tfv?: unknown; su?: unknown }
 
 /**
  * Runs on every session read. Never copies anything from a client-supplied `session` argument (Auth.js `trigger: "update"`
@@ -65,7 +66,7 @@ export async function refreshJwt<T extends Claims>(token: T, user?: { id?: strin
   if (!token.sub) return null;
   const u = await db.user.findUnique({
     where: { id: token.sub },
-    select: { status: true, emailVerifiedAt: true, roles: { select: { role: true } } },
+    select: { handle: true, status: true, emailVerifiedAt: true, roles: { select: { role: true } } },
   });
   if (!u || u.status !== "ACTIVE") return null;
   // T-02: the session version is the verification time. A session created before the email was verified (sv 0 or older)
@@ -87,6 +88,7 @@ export async function refreshJwt<T extends Claims>(token: T, user?: { id?: strin
   }
   if (verdict !== "ok" || !row) return null;
   if (now.getTime() - row.lastSeenAt.getTime() > TOUCH_INTERVAL_MS) await db.userSession.update({ where: { id: row.id }, data: { lastSeenAt: now } });
+  token.hdl = u.handle;
   token.role = roleFrom(u.roles);
   token.pnd = row.secondFactorPending;
   token.tfe = enrolled;
@@ -98,7 +100,12 @@ export async function refreshJwt<T extends Claims>(token: T, user?: { id?: strin
 export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
   session: { strategy: "jwt", maxAge: 60 * 60 * 24 * 90 },
   pages: { signIn: "/login" },
-  providers: [Credentials({ credentials: { email: {}, password: {} }, authorize: authorizeCredentials })],
+  providers: [
+    Credentials({ credentials: { email: {}, password: {} }, authorize: authorizeCredentials }),
+    ...(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET
+      ? [Google({ clientId: process.env.AUTH_GOOGLE_ID, clientSecret: process.env.AUTH_GOOGLE_SECRET })]
+      : []),
+  ],
   callbacks: {
     // Runs on every session read: re-check the account so bans/role changes apply immediately (ADR-0002 req. 1).
     // Only `token` and the sign-in `user` are read: the `session` argument of an "update" trigger is client-controlled.
@@ -106,6 +113,7 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
     session({ session, token }) {
       if (token.pnd) return { expires: session.expires, pending: true } as unknown as typeof session;
       session.user.id = token.sub as string;
+      if (typeof token.hdl === "string") session.user.handle = token.hdl;
       session.user.role = (token.role as AppRole) ?? "user";
       session.user.sid = token.sid as string;
       session.user.twoFactor = { enrolled: token.tfe === true, verified: token.tfv === true };

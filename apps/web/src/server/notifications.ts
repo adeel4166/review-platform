@@ -35,3 +35,46 @@ export async function putPreference(db: Db, userId: string, input: z.infer<typeo
   });
   return { type: input.type, channel: input.channel, enabled: input.enabled, mandatory: false };
 }
+
+/**
+ * Create or refresh an in-app Notification row immediately in MySQL (respects IN_APP preference, skips self-notifications).
+ */
+export async function notifyUser(
+  db: Db,
+  input: {
+    recipientId: string;
+    actorId: string;
+    type: NotificationType;
+    entityType: string;
+    entityId: string;
+    groupKey: string;
+    data: Record<string, string | number | boolean | null>;
+  },
+  now = systemClock.now(),
+) {
+  if (!input.recipientId || input.recipientId === input.actorId) return;
+  const pref = await db.notificationPreference.findUnique({
+    where: { userId_type_channel: { userId: input.recipientId, type: input.type, channel: "IN_APP" } },
+    select: { enabled: true },
+  });
+  if (pref && !pref.enabled) return;
+  await db.notification.upsert({
+    where: { recipientId_groupKey: { recipientId: input.recipientId, groupKey: input.groupKey } },
+    create: {
+      recipientId: input.recipientId,
+      actorId: input.actorId,
+      type: input.type,
+      entityType: input.entityType,
+      entityId: input.entityId,
+      groupKey: input.groupKey,
+      data: input.data,
+      createdAt: now,
+    },
+    update: {
+      actorId: input.actorId,
+      data: input.data,
+      readAt: null,
+      createdAt: now,
+    },
+  });
+}

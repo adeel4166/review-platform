@@ -1,0 +1,65 @@
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { createMailProvider, systemClock } from "@rp/core";
+import { prisma } from "@rp/db";
+
+const rootEnv = fileURLToPath(new URL("../../../.env", import.meta.url));
+if (existsSync(rootEnv) && typeof process.loadEnvFile === "function") process.loadEnvFile(rootEnv);
+import {
+  sendAccountExistsEmail,
+  sendClaimBusinessEmail,
+  sendSecurityAlertEmail,
+  sendSellerInvitationEmail,
+  sendVerificationEmail,
+  type ClaimEmailDeps,
+  type EmailDb,
+  type EmailDbInvitations,
+  type SecurityAlertDb,
+} from "./email";
+
+/**
+ * Standalone Nodemailer outbox relay (works directly against MySQL without requiring Redis/BullMQ).
+ * Polls `outbox_events` for email confirmation / verification / security-alert events and sends via Nodemailer.
+ */
+const EMAIL_EVENT_TYPES = [
+  "user.email_verification_requested",
+  "user.registration_conflict",
+  "seller.invitation_created",
+  "claim.business_email_token_requested",
+  "auth.security_alert",
+] as const;
+
+const mail = createMailProvider();
+const pollMs = Math.max(1000, Number(process.env.OUTBOX_POLL_INTERVAL_MS ?? 3000));
+
+async function pollOnce() {
+  const events = await prisma.outboxEvent.findMany({
+    where: { publishedAt: null, type: { in: [...EMAIL_EVENT_TYPES] } },
+    orderBy: { id: "asc" },
+    take: 20,
+  });
+  const deps = { db: prisma as unknown as EmailDb & EmailDbInvitations, mail };
+  for (const ev of events) {
+    const key = `mail-relay:${ev.id}`;
+    const p = (ev.payload ?? {}) as { tokenId?: string; userId?: string; invitationId?: string; kind?: string; remaining?: number };
+    try {
+      let outcome = "SKIPPED";
+      if (ev.type === "user.email_verification_requested" && p.tokenId) outcome = await sendVerificationEmail(deps, p.tokenId, key);
+      else if (ev.type === "user.registration_conflict" && p.userId) outcome = await sendAccountExistsEmail(deps, p.userId, key);
+      else if (ev.type === "seller.invitation_created" && p.invitationId) outcome = await sendSellerInvitationEmail(deps, p.invitationId, key);
+      else if (ev.type === "claim.business_email_token_requested" && p.tokenId) outcome = await sendClaimBusinessEmail(deps as unknown as ClaimEmailDeps, p.tokenId, key);
+      else if (ev.type === "auth.security_alert" && p.userId) outcome = await sendSecurityAlertEmail({ db: prisma as unknown as SecurityAlertDb, mail }, p, key);
+      await prisma.outboxEvent.updateMany({ where: { id: ev.id, publishedAt: null }, data: { publishedAt: systemClock.now() } });
+      console.log(JSON.stringify({ msg: "mail.relay.done", eventId: String(ev.id), type: ev.type, outcome }));
+    } catch (e) {
+      console.error(JSON.stringify({ msg: "mail.relay.error", eventId: String(ev.id), type: ev.type, err: e instanceof Error ? e.message : String(e) }));
+    }
+  }
+}
+
+console.log(JSON.stringify({ msg: "mail.relay.started", pollMs, host: process.env.SMTP_HOST ?? process.env.SMTP_URL ?? "smtp://127.0.0.1:1025" }));
+void pollOnce();
+const timer = setInterval(() => { void pollOnce(); }, pollMs);
+const stop = async () => { clearInterval(timer); await prisma.$disconnect(); process.exit(0); };
+process.on("SIGINT", () => void stop());
+process.on("SIGTERM", () => void stop());

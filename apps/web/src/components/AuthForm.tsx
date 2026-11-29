@@ -2,46 +2,79 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
+import { AlertCircle, Eye, EyeOff } from "lucide-react";
 import { t } from "@/i18n/en";
 
 const MIN_PASSWORD = 10;
-const field = "mt-1 block w-full min-h-target rounded-md border border-border-strong bg-surface px-3 py-2";
-const button = "inline-flex min-h-target w-full items-center justify-center rounded-md bg-primary px-4 py-2 font-semibold text-on-primary hover:bg-primary-hover";
+const field = "mt-1.5 block h-11 w-full rounded-lg border border-transparent bg-bg-subtle px-3.5 text-sm text-text transition-colors placeholder:text-text-muted/80 focus:border-border-strong focus:bg-surface focus:outline-hidden focus:ring-2 focus:ring-focus motion-reduce:transition-none";
+const button = "inline-flex h-11 w-full items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary shadow-xs transition-colors hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-focus outline-hidden motion-reduce:transition-none";
 
 type Errors = Partial<Record<"email" | "password" | "displayName" | "handle", string>>;
 
-function PasswordField({ id, autoComplete, error, hint }: { id: string; autoComplete: string; error?: string; hint?: string }) {
+function PasswordField({ id, autoComplete, placeholder = "Enter your password", error, hint }: { id: string; autoComplete: string; placeholder?: string; error?: string; hint?: string }) {
   const [shown, setShown] = useState(false);
   const describedBy = [hint ? `${id}-hint` : "", error ? `${id}-error` : ""].filter(Boolean).join(" ") || undefined;
   return (
     <div>
-      <label htmlFor={id} className="font-medium">{t("auth.password")}</label>
-      {hint && <p id={`${id}-hint`} className="text-sm text-text-muted">{hint}</p>}
-      <div className="flex gap-2">
-        <input id={id} name="password" type={shown ? "text" : "password"} autoComplete={autoComplete} className={field}
-          aria-invalid={error ? true : undefined} aria-describedby={describedBy} />
-        <button type="button" aria-pressed={shown} onClick={() => setShown((s) => !s)}
-          className="mt-1 min-h-target min-w-target rounded-md border border-border-strong px-3 underline">
-          {shown ? t("auth.password.hide") : t("auth.password.show")}
+      <label htmlFor={id} className="block text-xs font-semibold text-text-muted">{t("auth.password")}</label>
+      {hint && <p id={`${id}-hint`} className="mt-0.5 text-xs text-text-muted">{hint}</p>}
+      <div className="relative">
+        <input
+          id={id}
+          name="password"
+          type={shown ? "text" : "password"}
+          autoComplete={autoComplete}
+          placeholder={placeholder}
+          className={`${field} pe-11`}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy}
+        />
+        <button
+          type="button"
+          aria-pressed={shown}
+          aria-label={shown ? t("auth.password.hide") : t("auth.password.show")}
+          onClick={() => setShown((s) => !s)}
+          className="absolute end-1 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface hover:text-text motion-reduce:transition-none"
+        >
+          {shown ? <EyeOff aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} /> : <Eye aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />}
         </button>
       </div>
-      {error && <p id={`${id}-error`} className="mt-1 text-danger">⚠ {error}</p>}
+      {error && (
+        <p id={`${id}-error`} className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-danger">
+          <AlertCircle aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+          <span>{error}</span>
+        </p>
+      )}
     </div>
   );
 }
 
-function TextField({ id, name, label, type = "text", autoComplete, error, hint }: {
-  id: string; name: string; label: string; type?: string; autoComplete: string; error?: string; hint?: string;
+function TextField({ id, name, label, type = "text", autoComplete, placeholder, error, hint }: {
+  id: string; name: string; label: string; type?: string; autoComplete: string; placeholder?: string; error?: string; hint?: string;
 }) {
   const describedBy = [hint ? `${id}-hint` : "", error ? `${id}-error` : ""].filter(Boolean).join(" ") || undefined;
   return (
     <div>
-      <label htmlFor={id} className="font-medium">{label}</label>
-      {hint && <p id={`${id}-hint`} className="text-sm text-text-muted">{hint}</p>}
-      <input id={id} name={name} type={type} autoComplete={autoComplete} className={field}
-        autoCapitalize="none" spellCheck={false}
-        aria-invalid={error ? true : undefined} aria-describedby={describedBy} />
-      {error && <p id={`${id}-error`} className="mt-1 text-danger">⚠ {error}</p>}
+      <label htmlFor={id} className="block text-xs font-semibold text-text-muted">{label}</label>
+      {hint && <p id={`${id}-hint`} className="mt-0.5 text-xs text-text-muted">{hint}</p>}
+      <input
+        id={id}
+        name={name}
+        type={type}
+        autoComplete={autoComplete}
+        placeholder={placeholder}
+        className={field}
+        autoCapitalize="none"
+        spellCheck={false}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy}
+      />
+      {error && (
+        <p id={`${id}-error`} className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-danger">
+          <AlertCircle aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+          <span>{error}</span>
+        </p>
+      )}
     </div>
   );
 }
@@ -82,18 +115,23 @@ function Summary({ s }: { s: ReturnType<typeof useAuthState> }) {
   const msgs = Object.values(s.errors);
   return (
     <div ref={s.summaryRef} tabIndex={-1} className="focus:outline-none">
-      {s.formError && <p role="alert" className="rounded-md border border-danger bg-danger-bg p-3 text-danger">{s.formError}</p>}
+      {s.formError && (
+        <p role="alert" className="flex items-start gap-2 rounded-lg border border-danger/30 bg-danger-bg px-3.5 py-2.5 text-sm text-danger">
+          <AlertCircle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{s.formError}</span>
+        </p>
+      )}
       {msgs.length > 0 && (
-        <div role="alert" className="rounded-md border border-danger bg-danger-bg p-3">
+        <div role="alert" className="rounded-lg border border-danger/30 bg-danger-bg px-3.5 py-2.5 text-sm text-danger">
           <p className="font-semibold">{t("auth.errorSummary")}</p>
-          <ul className="list-disc pl-5">{msgs.map((m) => <li key={m}>{m}</li>)}</ul>
+          <ul className="mt-1 list-disc pl-5 text-xs">{msgs.map((m) => <li key={m}>{m}</li>)}</ul>
         </div>
       )}
     </div>
   );
 }
 
-export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
+export function LoginForm({ callbackUrl, hideFooterLink = false }: { callbackUrl: string; hideFooterLink?: boolean }) {
   const s = useAuthState();
 
   async function onSubmit(ev: React.FormEvent<HTMLFormElement>) {
@@ -122,19 +160,24 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate aria-busy={s.busy} className="mt-6 space-y-4">
+    <form onSubmit={onSubmit} noValidate aria-busy={s.busy} className="mt-5 space-y-4">
       <Summary s={s} />
-      <TextField id="email" name="email" label={t("auth.email")} type="email" autoComplete="username" error={s.errors.email} />
-      <PasswordField id="password" autoComplete="current-password" error={s.errors.password} />
+      <TextField id="email" name="email" label={t("auth.email")} type="email" autoComplete="username" placeholder="you@example.com" error={s.errors.email} />
+      <PasswordField id="password" autoComplete="current-password" placeholder="••••••••" error={s.errors.password} />
       <button type="submit" className={button} aria-disabled={s.busy}>{s.busy ? t("login.submitting") : t("login.submit")}</button>
-      <p>{t("login.newHere")}{" "}
-        <Link className="text-link underline" href={callbackUrl === "/" ? "/register" : `/register?callbackUrl=${encodeURIComponent(callbackUrl)}`}>{t("login.createAccount")}</Link>
-      </p>
+      {!hideFooterLink && (
+        <p className="pt-1 text-center text-sm text-text-muted">
+          {t("login.newHere")}{" "}
+          <Link className="font-semibold text-link hover:underline" href={callbackUrl === "/" ? "/register" : `/register?callbackUrl=${encodeURIComponent(callbackUrl)}`}>
+            {t("login.createAccount")}
+          </Link>
+        </p>
+      )}
     </form>
   );
 }
 
-export function RegisterForm({ callbackUrl }: { callbackUrl: string }) {
+export function RegisterForm({ callbackUrl, hideFooterLink = false }: { callbackUrl: string; hideFooterLink?: boolean }) {
   const s = useAuthState();
   const [sent, setSent] = useState(false);
 
@@ -181,24 +224,33 @@ export function RegisterForm({ callbackUrl }: { callbackUrl: string }) {
 
   if (sent) {
     return (
-      <div className="mt-6 space-y-4">
-        <p role="status">{t("register.sent")}</p>
-        <Link className="text-link underline" href={callbackUrl === "/" ? "/login" : `/login?callbackUrl=${encodeURIComponent(callbackUrl)}`}>{t("register.signIn")}</Link>
+      <div className="mt-5 space-y-4 rounded-lg border border-success/30 bg-success-bg p-4 text-sm text-success">
+        <p role="status" className="leading-relaxed">{t("register.sent")}</p>
+        <Link className="inline-block font-semibold text-link hover:underline" href={callbackUrl === "/" ? "/login" : `/login?callbackUrl=${encodeURIComponent(callbackUrl)}`}>
+          {t("register.signIn")}
+        </Link>
       </div>
     );
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate aria-busy={s.busy} className="mt-6 space-y-4">
+    <form onSubmit={onSubmit} noValidate aria-busy={s.busy} className="mt-5 space-y-4">
       <Summary s={s} />
-      <TextField id="email" name="email" label={t("auth.email")} type="email" autoComplete="email" error={s.errors.email} />
-      <TextField id="displayName" name="displayName" label={t("auth.displayName")} autoComplete="name" error={s.errors.displayName} />
-      <TextField id="handle" name="handle" label={t("auth.handle")} autoComplete="username" hint={t("auth.handle.hint")} error={s.errors.handle} />
-      <PasswordField id="password" autoComplete="new-password" hint={t("auth.password.hint", { min: MIN_PASSWORD })} error={s.errors.password} />
+      <div className="grid gap-3.5 sm:grid-cols-2">
+        <TextField id="displayName" name="displayName" label={t("auth.displayName")} autoComplete="name" placeholder="Full name" error={s.errors.displayName} />
+        <TextField id="handle" name="handle" label={t("auth.handle")} autoComplete="username" placeholder="username" error={s.errors.handle} />
+      </div>
+      <TextField id="email" name="email" label={t("auth.email")} type="email" autoComplete="email" placeholder="you@example.com" error={s.errors.email} />
+      <PasswordField id="password" autoComplete="new-password" placeholder="At least 10 characters" hint={t("auth.password.hint", { min: MIN_PASSWORD })} error={s.errors.password} />
       <button type="submit" className={button} aria-disabled={s.busy}>{s.busy ? t("register.submitting") : t("register.submit")}</button>
-      <p>{t("register.haveAccount")}{" "}
-        <Link className="text-link underline" href={callbackUrl === "/" ? "/login" : `/login?callbackUrl=${encodeURIComponent(callbackUrl)}`}>{t("register.signIn")}</Link>
-      </p>
+      {!hideFooterLink && (
+        <p className="pt-1 text-center text-sm text-text-muted">
+          {t("register.haveAccount")}{" "}
+          <Link className="font-semibold text-link hover:underline" href={callbackUrl === "/" ? "/login" : `/login?callbackUrl=${encodeURIComponent(callbackUrl)}`}>
+            {t("register.signIn")}
+          </Link>
+        </p>
+      )}
     </form>
   );
 }

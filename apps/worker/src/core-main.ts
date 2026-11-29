@@ -7,7 +7,9 @@ import { sweepQuarantine } from "./media/quarantine";
 import { assertMediaSandbox } from "./media/sandbox";
 import { reconcilePublication } from "./media/publish";
 import { startMediaHealth } from "./media/health";
-import { getMediaDeps, getPublishDeps, getScanner, securityAlert, markMediaFailed, processors, setEgressQueue, setNotificationsQueue, setSummaryCapRedis, setSummaryQueue } from "./processors";
+import { getMediaDeps, getPublishDeps, getScanner, securityAlert, markMediaFailed, processors, setEgressQueue, setNotificationsQueue, setProofCapRedis, setSummaryCapRedis, setSummaryQueue } from "./processors";
+import { setModerationCapRedis } from "./moderation/live";
+import { scanStaffAnomalies, type ModeratorStats } from "./maintenance/staff-anomaly";
 import { MODERATION_JOB_OPTIONS, escalateDeadLetter, isFinalFailure, type WorkerDb } from "./moderation";
 import { sweepDueChecks, sweepExpiry, sweepGrace, type SweepStore } from "./verification/checks";
 import { nullOldIpHashes, reconcileVoteCounts, sweepProofs } from "./proofs";
@@ -51,7 +53,9 @@ const getQueue = (n: QueueName) => {
 };
 
 setNotificationsQueue({ add: (n, d, o) => getQueue(QUEUES.notifications).add(n, d, o) });
+setModerationCapRedis(connection);
 setSummaryCapRedis(connection);
+setProofCapRedis(connection);
 setSummaryQueue({ add: (n, d, o) => getQueue(QUEUES.aiSummary).add(n, d, o) });
 setEgressQueue({ add: (n, d, o) => getQueue(QUEUES.verificationEgress).add(n, d, o) });
 
@@ -133,13 +137,30 @@ const trustTimers = [
   }, 60_000),
 ];
 
-// M8 (spec 25.2): maintenance.retention daily 03:30 UTC, maintenance.audit-export daily 04:00 UTC; deterministic job ids make overlap a no-op.
+// M8 (spec 25.2): maintenance.retention daily 03:30 UTC, maintenance.audit-export daily 04:00 UTC; SEC-FIN-06: hourly staff anomaly scan.
 const m8Timers = [
   setInterval(() => {
     const now = systemClock.now(); const d = now.toISOString().slice(0, 10);
     if (now.getUTCHours() === 3 && now.getUTCMinutes() === 30) getQueue(QUEUES.maintenance).add("maintenance.retention", {}, { jobId: `retention__${d}`, removeOnComplete: true }).catch(sweepErr("retention"));
     if (now.getUTCHours() === 4 && now.getUTCMinutes() === 0) getQueue(QUEUES.maintenance).add("maintenance.audit-export", {}, { jobId: `audit-export__${d}`, removeOnComplete: true }).catch(sweepErr("audit-export"));
   }, 60_000),
+  setInterval(() => {
+    const since = new Date(systemClock.now().getTime() - 24 * 60 * 60_000);
+    prisma.moderationDecision.findMany({ where: { moderatorId: { not: null }, createdAt: { gte: since } }, select: { moderatorId: true, bulkOperationId: true } })
+      .then((rows) => {
+        const byMod = new Map<string, { stats: ModeratorStats; bulks: Set<string> }>();
+        for (const r of rows) {
+          if (!r.moderatorId) continue;
+          const entry = byMod.get(r.moderatorId) ?? { stats: { moderatorId: r.moderatorId, removalsBySeller: {}, decisions: 0, disagreeingWithAi: 0, bulkOperations: 0 }, bulks: new Set<string>() };
+          entry.stats.decisions++;
+          if (r.bulkOperationId) entry.bulks.add(r.bulkOperationId);
+          byMod.set(r.moderatorId, entry);
+        }
+        const list = [...byMod.values()].map(({ stats, bulks }) => ({ ...stats, bulkOperations: bulks.size }));
+        for (const a of scanStaffAnomalies(list)) securityAlert(`staff_anomaly_${a.kind}`, { moderatorId: a.moderatorId, ...a.detail });
+      })
+      .catch(sweepErr("staff-anomaly-scan"));
+  }, 60 * 60_000),
 ];
 
 console.log(JSON.stringify({ msg: "worker.started", group: "core", queues: Object.keys(processors) }));

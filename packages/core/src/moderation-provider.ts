@@ -1,4 +1,5 @@
 import { ProviderError, parseProviderResponse, type ProviderCall } from "./ai/provider";
+import { SYSTEM_PROMPT, buildUserMessage } from "./ai/prompt";
 import { CATEGORIES } from "./moderation/config";
 
 /** Pluggable AI moderation provider. The API key is read from the environment only, never stored or logged. */
@@ -143,9 +144,9 @@ export function geminiProviderCall(apiKey: string, model: string, transport: Htt
   };
 }
 
-/** Legacy single-score view of a scores-only result: the worst category, with high confidence only when every category was scored. */
+/** Legacy single-score view of a scores-only result: uses the pinned system prompt (SEC-LIVE-07) and returns the worst category. */
 const legacyAssess = (call: ProviderCall) => async ({ title, body, rating }: ModerationInput): Promise<ModerationAssessment> => {
-  const r = parseProviderResponse(await call({ system: "", user: JSON.stringify({ task: "classify", contentType: "REVIEW", content: { title, body, rating } }), timeoutMs: 20_000 }));
+  const r = parseProviderResponse(await call({ system: SYSTEM_PROMPT, user: buildUserMessage({ contentType: "REVIEW", title, body, rating }), timeoutMs: 20_000 }));
   if (!r.ok) throw new ProviderError(r.failureCode);
   return { score: Math.max(...CATEGORIES.map((c) => r.scores[c])), confidence: 0.9, reasons: [] };
 };

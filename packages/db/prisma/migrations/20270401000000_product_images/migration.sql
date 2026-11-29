@@ -2,8 +2,11 @@
 -- Reversible: see down.sql in this directory (Prisma does not run it; operators run it by hand, then `prisma migrate resolve --rolled-back`).
 
 -- media_assets: purpose + nullable reviewId (backward compatible for readers; existing rows default to REVIEW).
+-- MySQL error 3823: chk_media_purpose_owner references reviewId, so media_assets_reviewId_fkey must not use CASCADE.
+ALTER TABLE `media_assets` DROP FOREIGN KEY `media_assets_reviewId_fkey`;
 ALTER TABLE `media_assets` ADD COLUMN `purpose` ENUM('REVIEW', 'PRODUCT_IMAGE') NOT NULL DEFAULT 'REVIEW';
 ALTER TABLE `media_assets` MODIFY `reviewId` VARCHAR(191) NULL;
+ALTER TABLE `media_assets` ADD CONSTRAINT `media_assets_reviewId_fkey` FOREIGN KEY (`reviewId`) REFERENCES `reviews`(`id`) ON DELETE RESTRICT ON UPDATE RESTRICT;
 ALTER TABLE `media_assets` ADD CONSTRAINT `chk_media_purpose_owner`
   CHECK ((`purpose` = 'REVIEW' AND `reviewId` IS NOT NULL)
       OR (`purpose` = 'PRODUCT_IMAGE' AND `reviewId` IS NULL AND `kind` = 'IMAGE'));
@@ -32,7 +35,8 @@ CREATE TABLE `product_images` (
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-ALTER TABLE `product_images` ADD CONSTRAINT `product_images_productId_fkey` FOREIGN KEY (`productId`) REFERENCES `products`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
+-- MySQL error 1215/3104: productId is used in STORED generated column primaryProductId, so FK must use ON UPDATE RESTRICT.
+ALTER TABLE `product_images` ADD CONSTRAINT `product_images_productId_fkey` FOREIGN KEY (`productId`) REFERENCES `products`(`id`) ON DELETE RESTRICT ON UPDATE RESTRICT;
 ALTER TABLE `product_images` ADD CONSTRAINT `product_images_mediaAssetId_fkey` FOREIGN KEY (`mediaAssetId`) REFERENCES `media_assets`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE `product_images` ADD CONSTRAINT `product_images_createdById_fkey` FOREIGN KEY (`createdById`) REFERENCES `users`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
 

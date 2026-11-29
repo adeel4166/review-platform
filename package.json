@@ -10,6 +10,7 @@
     "infra:up": "docker compose up -d --wait mysql redis minio mailpit && docker compose --profile init run --rm minio-init",
     "infra:down": "docker compose down",
     "dev": "pnpm --parallel --filter @rp/web --filter @rp/worker dev",
+    "mail:relay": "pnpm --filter @rp/worker exec tsx src/mail-relay.ts",
     "db:generate": "pnpm --filter @rp/db generate",
     "db:push": "pnpm --filter @rp/db push",
     "db:seed:demo": "pnpm --filter @rp/db seed:demo",

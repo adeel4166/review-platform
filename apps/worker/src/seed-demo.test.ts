@@ -1,20 +1,24 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { assertDemoSeedAllowed } from "../../../packages/db/prisma/seed-demo-guard";
 import { DEMO_ACCOUNTS, buildDemoData } from "../../../packages/db/prisma/seed-demo-data";
 
-const dbDir = new URL("../../../packages/db/", import.meta.url).pathname;
+const dbDir = fileURLToPath(new URL("../../../packages/db/", import.meta.url));
 
 describe("LIVE-01 demo seed: production guard", () => {
   it("refuses NODE_ENV=production and APP_ENV=production (any case/whitespace)", () => {
     expect(() => assertDemoSeedAllowed({ NODE_ENV: "production", DEMO_PASSWORD: "a-long-demo-password" })).toThrow(/production/);
     expect(() => assertDemoSeedAllowed({ APP_ENV: " Production ", DEMO_PASSWORD: "a-long-demo-password" })).toThrow(/production/);
   });
-  it("requires DEMO_PASSWORD from env (no default, min 12 chars) and the error never echoes it", () => {
-    expect(() => assertDemoSeedAllowed({})).toThrow(/DEMO_PASSWORD/);
-    expect(() => assertDemoSeedAllowed({ DEMO_PASSWORD: "short" })).toThrow(/DEMO_PASSWORD/);
-    expect(() => assertDemoSeedAllowed({ DEMO_PASSWORD: "short" })).not.toThrow(/"short"|: short/);
+  it("requires APP_ENV allow-list (SEC-LIVE-02) and DEMO_PASSWORD from env (min 12 chars), never echoing it", () => {
+    expect(() => assertDemoSeedAllowed({ DEMO_PASSWORD: "a-long-demo-password" })).toThrow(/APP_ENV/);
+    expect(() => assertDemoSeedAllowed({ APP_ENV: "prod", DEMO_PASSWORD: "a-long-demo-password" })).toThrow(/APP_ENV/);
+    expect(() => assertDemoSeedAllowed({ APP_ENV: "live", DEMO_PASSWORD: "a-long-demo-password" })).toThrow(/APP_ENV/);
+    expect(() => assertDemoSeedAllowed({ APP_ENV: "staging" })).toThrow(/DEMO_PASSWORD/);
+    expect(() => assertDemoSeedAllowed({ APP_ENV: "staging", DEMO_PASSWORD: "short" })).toThrow(/DEMO_PASSWORD/);
+    expect(() => assertDemoSeedAllowed({ APP_ENV: "staging", DEMO_PASSWORD: "short" })).not.toThrow(/"short"|: short/);
     expect(assertDemoSeedAllowed({ NODE_ENV: "development", APP_ENV: "staging", DEMO_PASSWORD: "a-long-demo-password" })).toBe("a-long-demo-password");
   });
   it.each([["NODE_ENV"], ["APP_ENV"]])("the script itself exits 1 with %s=production before touching a database", (k) => {
@@ -27,7 +31,7 @@ describe("LIVE-01 demo seed: production guard", () => {
     expect(r.stdout + r.stderr).not.toContain("a-long-demo-password");
   }, 40_000);
   it("the script exits 1 when DEMO_PASSWORD is unset (nothing hardcoded)", () => {
-    const r = spawnSync(process.execPath, ["--import", "tsx", "prisma/seed-demo.ts"], { cwd: dbDir, encoding: "utf8", timeout: 30_000, env: { PATH: process.env.PATH, DATABASE_URL: "mysql://u:p@127.0.0.1:1/none" } });
+    const r = spawnSync(process.execPath, ["--import", "tsx", "prisma/seed-demo.ts"], { cwd: dbDir, encoding: "utf8", timeout: 30_000, env: { PATH: process.env.PATH, APP_ENV: "development", DATABASE_URL: "mysql://u:p@127.0.0.1:1/none" } });
     expect(r.status).toBe(1);
     expect(r.stderr).toContain("DEMO_PASSWORD");
   }, 40_000);

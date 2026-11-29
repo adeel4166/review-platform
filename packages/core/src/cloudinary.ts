@@ -22,6 +22,63 @@ const RES = "https://res.cloudinary.com";
 /** Delivery transformations: f_auto/q_auto pick AVIF/WebP and quality per browser; video gets the best codec per client. */
 export const CLOUDINARY_IMAGE_TX = "f_auto,q_auto";
 export const CLOUDINARY_VIDEO_TX = "q_auto,vc_auto";
+/** Incoming upload transformations: shrink stored bytes dramatically while preserving crisp visual quality (EXIF stripped). */
+export const CLOUDINARY_INCOMING_IMAGE_TX = "c_limit,w_1280,h_1280,q_auto:good,f_webp";
+export const CLOUDINARY_INCOMING_VIDEO_TX = "c_limit,w_720,h_1280,q_auto:eco,vc_auto,br_1200k,du_30";
+
+export interface OptimizedUploadResult {
+  key: string;
+  publicId: string;
+  format: string;
+  bytes: number;
+  width: number | null;
+  height: number | null;
+  resourceType: "image" | "video";
+  deliveryUrl: string;
+}
+
+/** Uploads an image or short video to Cloudinary with incoming compression/resize so stored bytes stay minimal with high quality. */
+export async function uploadOptimizedToCloudinary(
+  cfg: CloudinaryConfig,
+  clock: Clock,
+  input: { key: string; body: Buffer | Uint8Array; contentType: string },
+): Promise<OptimizedUploadResult> {
+  const f = cfg.fetch ?? fetch;
+  const { publicId, resourceType } = splitCloudinaryKey(input.key);
+  const transformation = resourceType === "video" ? CLOUDINARY_INCOMING_VIDEO_TX : CLOUDINARY_INCOMING_IMAGE_TX;
+  const params: Record<string, string> = {
+    public_id: publicId,
+    overwrite: "true",
+    unique_filename: "false",
+    use_filename: "false",
+    transformation,
+    timestamp: cloudinaryTimestamp(clock),
+  };
+  const signature = cloudinarySignature(params, cfg.apiSecret);
+  const form = new FormData();
+  for (const [k, v] of Object.entries(params)) form.append(k, v);
+  form.append("api_key", cfg.apiKey);
+  form.append("signature", signature);
+  form.append("file", new Blob([new Uint8Array(input.body)], { type: input.contentType }), "upload");
+  const r = await f(`${API}/${cfg.cloudName}/${resourceType}/upload`, { method: "POST", body: form });
+  if (!r.ok) {
+    const errBody = (await r.json().catch(() => null)) as { error?: { message?: string } } | null;
+    throw new Error(`cloudinary upload failed: HTTP ${r.status} ${errBody?.error?.message ?? ""}`.trim());
+  }
+  const j = (await r.json()) as { public_id: string; format?: string; bytes?: number; width?: number; height?: number };
+  const format = (j.format || (resourceType === "video" ? "mp4" : "webp")).toLowerCase();
+  const key = `${j.public_id}.${format}`;
+  return {
+    key,
+    publicId: j.public_id,
+    format,
+    bytes: Number(j.bytes ?? input.body.byteLength),
+    width: typeof j.width === "number" ? j.width : null,
+    height: typeof j.height === "number" ? j.height : null,
+    resourceType,
+    deliveryUrl: cloudinaryDeliveryUrl(cfg.cloudName, key),
+  };
+}
 
 export function splitCloudinaryKey(key: string): { publicId: string; ext: string; resourceType: "image" | "video" } {
   const dot = key.lastIndexOf(".");

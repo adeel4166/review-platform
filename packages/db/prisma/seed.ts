@@ -1,17 +1,22 @@
-import { randomBytes } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 import { hashPassword } from "../src/password";
 
-// Idempotent dev/demo seed. Passwords come from env (SEED_ADMIN_PASSWORD / SEED_USER_PASSWORD);
-// if unset a random one is generated and printed once. Nothing secret is committed.
+// Idempotent dev/CI seed (SEC-LIVE-03): refuses production and requires passwords from env; never prints passwords.
+const REFUSED_ENVS = new Set(["production", "prod", "live"]);
+const norm = (v?: string) => (v ?? "").trim().toLowerCase();
+if (REFUSED_ENVS.has(norm(process.env.NODE_ENV)) || REFUSED_ENVS.has(norm(process.env.APP_ENV))) {
+  console.error("[seed] REFUSED: seed.ts must not run in production");
+  process.exit(1);
+}
+
 const prisma = new PrismaClient();
 
 function pw(name: string): string {
   const v = process.env[name];
-  if (v) return v;
-  const gen = randomBytes(12).toString("base64url");
-  console.log(`[seed] ${name} not set; generated: ${gen}`);
-  return gen;
+  if (!v || v.length < 10) {
+    throw new Error(`[seed] ${name} must be set in the environment (at least 10 characters)`);
+  }
+  return v;
 }
 
 async function main() {

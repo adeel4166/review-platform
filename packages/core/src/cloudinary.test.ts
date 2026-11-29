@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { cloudinaryConfigFromEnv, cloudinaryTimestamp, cloudinaryDeliveryUrl, cloudinarySignature, createCloudinaryStore, routePublicBucket, splitCloudinaryKey } from "./cloudinary";
+import {
+  CLOUDINARY_INCOMING_IMAGE_TX,
+  CLOUDINARY_INCOMING_VIDEO_TX,
+  cloudinaryConfigFromEnv,
+  cloudinaryDeliveryUrl,
+  cloudinarySignature,
+  cloudinaryTimestamp,
+  createCloudinaryStore,
+  routePublicBucket,
+  splitCloudinaryKey,
+  uploadOptimizedToCloudinary,
+} from "./cloudinary";
 import type { Clock } from "./clock";
 import type { ObjectStore } from "./media";
 
@@ -62,5 +73,46 @@ describe("cloudinary public tier", () => {
     const r = routePublicBucket(mk("s3"), "rp-public", mk("cld"));
     await r.head("rp-public", "k"); await r.head("rp-private", "k");
     expect(hits).toEqual(["cld", "s3"]);
+  });
+  it("uploads optimized images and videos with incoming size-reduction transforms", async () => {
+    const calls: { url: string; body: FormData }[] = [];
+    const fake = (async (url: string, init?: RequestInit) => {
+      calls.push({ url, body: init?.body as FormData });
+      const isVideo = url.includes("/video/");
+      return new Response(
+        JSON.stringify({
+          public_id: isVideo ? "m/v1/video" : "m/i1/medium",
+          format: isVideo ? "mp4" : "webp",
+          bytes: isVideo ? 120_000 : 28_000,
+          width: isVideo ? 720 : 1280,
+          height: isVideo ? 1280 : 960,
+          duration: isVideo ? 12.4 : undefined,
+        }),
+        { status: 200 },
+      );
+    }) as typeof fetch;
+
+    const imgRes = await uploadOptimizedToCloudinary(
+      { cloudName: "rz5qxbds", apiKey: "k", apiSecret: "SECRET", fetch: fake },
+      fixedClock,
+      { key: "m/i1/medium.webp", body: Buffer.from("img"), contentType: "image/jpeg" },
+    );
+    expect(calls[0]!.url).toBe("https://api.cloudinary.com/v1_1/rz5qxbds/image/upload");
+    expect(calls[0]!.body.get("transformation")).toBe(CLOUDINARY_INCOMING_IMAGE_TX);
+    expect(imgRes.key).toBe("m/i1/medium.webp");
+    expect(imgRes.bytes).toBe(28_000);
+    expect(imgRes.deliveryUrl).toBe("https://res.cloudinary.com/rz5qxbds/image/upload/f_auto,q_auto/m/i1/medium.webp");
+    for (const [, v] of calls[0]!.body.entries()) expect(String(v)).not.toContain("SECRET");
+
+    const vidRes = await uploadOptimizedToCloudinary(
+      { cloudName: "rz5qxbds", apiKey: "k", apiSecret: "SECRET", fetch: fake },
+      fixedClock,
+      { key: "m/v1/video.mp4", body: Buffer.from("vid"), contentType: "video/mp4" },
+    );
+    expect(calls[1]!.url).toBe("https://api.cloudinary.com/v1_1/rz5qxbds/video/upload");
+    expect(calls[1]!.body.get("transformation")).toBe(CLOUDINARY_INCOMING_VIDEO_TX);
+    expect(vidRes.key).toBe("m/v1/video.mp4");
+    expect(vidRes.bytes).toBe(120_000);
+    expect(vidRes.deliveryUrl).toBe("https://res.cloudinary.com/rz5qxbds/video/upload/q_auto,vc_auto/m/v1/video.mp4");
   });
 });

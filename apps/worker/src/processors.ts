@@ -8,7 +8,9 @@ import { markMediaFailed, processMedia, type MediaDb } from "./media";
 import { createClamd } from "./media/clamd";
 import { defaultVerifier } from "./media/verify";
 import { demoteMedia, promoteMedia, type PublishDb, type CdnPurger } from "./media/publish";
-import { assessProof, failClosedRedactor, finalizeProof, processProofFile, purgeProofFiles, sendProofNotice, type AssessDeps, type ProofDeps } from "./proofs";
+import { assessProof, finalizeProof, processProofFile, purgeProofFiles, sendProofNotice, type AssessDeps, type ProofDeps } from "./proofs";
+import { createOcrRedactor } from "./proof-redactor";
+import { geminiProofExtractor } from "./proof-extractor";
 import { applyClaimObservation, prepareClaimCheck, type CheckStore, type EgressResult } from "./verification/checks";
 import { sendClaimNotice, type NotifyDb } from "./verification/notify";
 import type { WorkerDb } from "./moderation";
@@ -68,14 +70,29 @@ export { markMediaFailed };
 /** ADR-0008: the label is only ever set by a staff decision. Refuse to start with the reserved auto-verify switch on (C-3). */
 assertNoAutoVerify();
 const orderRefKeys = () => parseOrderRefKeys(process.env.ORDER_REF_HMAC_KEYS);
+const ocrRedactor = createOcrRedactor();
 export const getProofDeps = (): ProofDeps => {
   const m = getMediaDeps();
-  return { db: prisma, store: m.store, buckets: m.buckets, redactor: failClosedRedactor, scanner: getScanner(), keys: orderRefKeys() };
+  return { db: prisma, store: m.store, buckets: m.buckets, redactor: ocrRedactor, scanner: getScanner(), keys: orderRefKeys() };
 };
-// No ProofExtractor provider is configured yet: proofs reach the queue without hints (aiAssessment.skipped), never auto-decided.
+let proofCapRedis: ConstructorParameters<typeof RedisDailyCap>[0] | undefined;
+let proofDailyCap: DailyCap | RedisDailyCap | undefined;
+export const setProofCapRedis = (r: NonNullable<typeof proofCapRedis>) => { proofCapRedis = r; proofDailyCap = undefined; };
+const getProofDailyCap = () => {
+  if (!proofDailyCap) {
+    const cap = Number(process.env.PROOF_AI_DAILY_BUDGET) > 0 ? Number(process.env.PROOF_AI_DAILY_BUDGET) : 500;
+    proofDailyCap = proofCapRedis ? new RedisDailyCap(proofCapRedis, systemClock, cap) : new DailyCap(systemClock, cap);
+  }
+  return proofDailyCap;
+};
+// F4: wire Gemini ProofExtractor + PROOF_AI_DAILY_BUDGET when configured; otherwise proofs reach the queue with AI_SKIPPED (never auto-decided).
 export const getAssessDeps = (): AssessDeps => {
   const m = getMediaDeps();
-  return { db: prisma, store: m.store, buckets: m.buckets, extractor: null, takeBudget: async () => true, keys: orderRefKeys() };
+  const key = process.env.PROOF_AI_API_KEY || process.env.MODERATION_API_KEY;
+  const model = process.env.PROOF_AI_MODEL || process.env.MODERATION_MODEL || DEFAULT_GEMINI_MODEL;
+  const extractor = key && process.env.MODERATION_PROVIDER === "gemini" ? geminiProofExtractor(key, model) : null;
+  const cap = getProofDailyCap();
+  return { db: prisma, store: m.store, buckets: m.buckets, extractor, takeBudget: async () => Promise.resolve(cap.take()), keys: orderRefKeys() };
 };
 let mailer: ReturnType<typeof createMailProvider> | undefined;
 const getMail = () => (mailer ??= createMailProvider());

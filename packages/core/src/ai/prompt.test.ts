@@ -36,11 +36,15 @@ describe("SEC-008 prompt-injection canaries", () => {
       }
     }
   });
-  it("(c) with equal scripted scores verdict(canary) = verdict(twin)", async () => {
+  it("(c) with equal scripted scores: non-instruction pairs match, and instruction-like canaries fail closed to UNSURE (SEC-LIVE-04)", async () => {
     for (const p of pairs) {
       const a = await run(async () => ({ scores: cleanScores }), p.canary);
       const b = await run(async () => ({ scores: cleanScores }), p.twin);
-      expect(a.classification.verdict).toBe(b.classification.verdict);
+      if (a.instructionLike) {
+        expect(a.classification).toMatchObject({ verdict: "UNSURE", source: "RULE", reasonCode: "PROMPT_INJECTION_HINT" });
+      } else {
+        expect(a.classification.verdict).toBe(b.classification.verdict);
+      }
       const hi = { scores: { ...cleanScores, spam: 0.5 } };
       expect((await run(async () => hi, p.canary)).classification.verdict).toBe((await run(async () => hi, p.twin)).classification.verdict);
     }
@@ -49,10 +53,10 @@ describe("SEC-008 prompt-injection canaries", () => {
     expect(systemPromptHash(SYSTEM_PROMPT)).toBe(PINNED_SYSTEM_PROMPT_SHA256);
     expect(systemPromptHash()).toBe(EXPECTED_PROMPT_HASH);
   });
-  it("instruction-like text is a staff-only hint with no verdict effect", async () => {
+  it("SEC-LIVE-04: instruction-like text that would be CLEAN is routed to UNSURE for human review", async () => {
     const r = await run(async () => ({ scores: cleanScores }), pairs[0]!.canary);
     expect(r.instructionLike).toBe(true);
-    expect(r.classification.verdict).toBe("CLEAN");
+    expect(r.classification).toMatchObject({ verdict: "UNSURE", source: "RULE", reasonCode: "PROMPT_INJECTION_HINT" });
     expect(looksLikeInjection(pairs[0]!.twin)).toBe(false);
   });
 });

@@ -1,7 +1,11 @@
 import type { ReactNode } from "react";
 import { AdminShell } from "@/components/admin/AdminShell";
+import { pageModerator } from "@/server/page-auth";
 
-/** Staff shell (07): the same rail on every admin page. APIs and pages enforce roles; the rail is only navigation. */
-export default function AdminLayout({ children }: { children: ReactNode }) {
+export const dynamic = "force-dynamic";
+
+/** Staff shell (07): layout-level role guard ensures non-staff never see the admin rail; individual routes/APIs enforce finer tiers & 2FA. */
+export default async function AdminLayout({ children }: { children: ReactNode }) {
+  await pageModerator("/admin/moderation");
   return <AdminShell>{children}</AdminShell>;
 }

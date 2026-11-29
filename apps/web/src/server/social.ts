@@ -1,7 +1,8 @@
-import { BIO_MAX, authorizeFollow, handleChangeAllowed, profileVisible, publicProfile, type FollowTarget, systemClock } from "@rp/core";
+import { BIO_MAX, authorizeFollow, cloudinaryDeliveryUrl, handleChangeAllowed, profileVisible, publicProfile, type FollowTarget, systemClock } from "@rp/core";
 import { z } from "zod";
 import type { Db } from "./db";
 import { HttpError } from "./http";
+import { notifyUser } from "./notifications";
 
 const NOT_FOUND = () => new HttpError(404, "not_found", "This page isn't available");
 export const followInput = z.object({ targetType: z.enum(["USER", "SELLER", "PRODUCT"]), targetId: z.string().min(1).max(64) });
@@ -13,7 +14,7 @@ const PAGE = 50;
 
 /** Hidden when the user isn't ACTIVE or the user blocked the viewer: the same neutral 404 (PRF-001). */
 async function visibleUser(db: Db, handle: string, viewerId: string | null) {
-  const u = await db.user.findUnique({ where: { handle }, select: { id: true, handle: true, displayName: true, bio: true, trustBand: true, createdAt: true, status: true } });
+  const u = await db.user.findUnique({ where: { handle }, select: { id: true, handle: true, displayName: true, bio: true, avatarKey: true, coverKey: true, trustBand: true, createdAt: true, status: true } });
   if (!u) throw NOT_FOUND();
   const blocked = viewerId ? !!(await db.userBlock.findUnique({ where: { blockerId_blockedId: { blockerId: u.id, blockedId: viewerId } }, select: { blockerId: true } })) : false;
   if (!profileVisible(u.status, blocked)) throw NOT_FOUND();
@@ -21,30 +22,90 @@ async function visibleUser(db: Db, handle: string, viewerId: string | null) {
 }
 export async function getPublicProfile(db: Db, handle: string, viewerId: string | null) {
   const u = await visibleUser(db, handle, viewerId);
-  const [reviews, followers, following, votes] = await Promise.all([
+  const [posts, reviews, followers, following, votes] = await Promise.all([
+    db.socialPost.count({ where: { authorId: u.id, status: "PUBLISHED" } }),
     db.review.count({ where: { authorId: u.id, status: "PUBLISHED" } }),
     db.follow.count({ where: { followedUserId: u.id } }), db.follow.count({ where: { followerId: u.id, targetType: "USER" } }),
     db.reviewVote.count({ where: { review: { authorId: u.id }, value: "HELPFUL", weight: { gt: 0 }, frozen: false } }),
   ]);
-  return publicProfile(u, { reviews, helpfulReceived: votes, followers, following });
+  return { ...publicProfile(u, { reviews, helpfulReceived: votes, followers, following }), postsCount: posts, avatarKey: u.avatarKey, coverKey: u.coverKey };
+}
+export interface UserPostItem {
+  id: string;
+  kind: "PHOTO" | "REEL";
+  caption: string;
+  mediaKey: string;
+  width: number | null;
+  height: number | null;
+  likesCount: number;
+  commentsCount: number;
+  createdAt: Date;
+}
+export async function listUserPosts(db: Db, handle: string, viewerId: string | null, kind?: "PHOTO" | "REEL"): Promise<{ items: UserPostItem[] }> {
+  const u = await visibleUser(db, handle, viewerId);
+  const rows = await db.socialPost.findMany({
+    where: { authorId: u.id, status: "PUBLISHED", ...(kind ? { kind } : {}) },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: PAGE,
+    select: { id: true, kind: true, caption: true, mediaKey: true, width: true, height: true, likesCount: true, commentsCount: true, createdAt: true },
+  });
+  return { items: rows };
 }
 export async function listUserReviews(db: Db, handle: string, viewerId: string | null, o: { verified?: boolean; sort?: "recent" | "helpful" }) {
   const u = await visibleUser(db, handle, viewerId);
   const rows = await db.review.findMany({
     where: { authorId: u.id, status: "PUBLISHED", ...(o.verified ? { verifiedPurchaseAt: { not: null } } : {}) },
     orderBy: o.sort === "helpful" ? [{ helpfulWeighted: "desc" }, { id: "desc" }] : [{ publishedAt: "desc" }, { id: "desc" }], take: PAGE,
-    select: { id: true, rating: true, title: true, body: true, publishedAt: true, verifiedPurchaseAt: true, helpfulCount: true, product: { select: { id: true, slug: true, name: true } } },
+    select: {
+      id: true,
+      rating: true,
+      title: true,
+      body: true,
+      publishedAt: true,
+      verifiedPurchaseAt: true,
+      helpfulCount: true,
+      media: {
+        where: { status: "READY", bucket: "PUBLIC" },
+        orderBy: { createdAt: "asc" },
+        take: 1,
+        select: { kind: true, mediumKey: true, thumbKey: true, videoKey: true },
+      },
+      product: { select: { id: true, slug: true, name: true } },
+    },
   });
-  return { items: rows.map((r) => ({ id: r.id, rating: r.rating, title: r.title, body: r.body, publishedAt: r.publishedAt, verified: !!r.verifiedPurchaseAt, helpfulCount: r.helpfulCount, product: r.product })) };
+  return { items: rows.map((r) => ({ id: r.id, rating: r.rating, title: r.title, body: r.body, publishedAt: r.publishedAt, verified: !!r.verifiedPurchaseAt, helpfulCount: r.helpfulCount, media: r.media[0] ?? null, product: r.product })) };
 }
 export async function listFollowers(db: Db, handle: string, viewerId: string | null, which: "followers" | "following", cursor?: string) {
   const u = await visibleUser(db, handle, viewerId);
   const rows = which === "followers"
-    ? await db.follow.findMany({ where: { followedUserId: u.id }, orderBy: { id: "asc" }, take: PAGE + 1, ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}), select: { id: true, follower: { select: { handle: true, displayName: true, status: true } } } })
-    : await db.follow.findMany({ where: { followerId: u.id, targetType: "USER" }, orderBy: { id: "asc" }, take: PAGE + 1, ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}), select: { id: true, followedUser: { select: { handle: true, displayName: true, status: true } } } });
+    ? await db.follow.findMany({ where: { followedUserId: u.id }, orderBy: { id: "asc" }, take: PAGE + 1, ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}), select: { id: true, follower: { select: { id: true, handle: true, displayName: true, avatarKey: true, status: true } } } })
+    : await db.follow.findMany({ where: { followerId: u.id, targetType: "USER" }, orderBy: { id: "asc" }, take: PAGE + 1, ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}), select: { id: true, followedUser: { select: { id: true, handle: true, displayName: true, avatarKey: true, status: true } } } });
   const page = rows.slice(0, PAGE);
-  const handles = page.map((r) => ("follower" in r ? r.follower : (r as { followedUser: { handle: string; displayName: string; status: string } | null }).followedUser)).filter((x): x is { handle: string; displayName: string; status: string } => !!x && x.status === "ACTIVE").map((x) => ({ handle: x.handle, displayName: x.displayName }));
-  return { items: handles, nextCursor: rows.length > PAGE ? page[page.length - 1]!.id : null };
+  type PersonRow = { id: string; handle: string; displayName: string; avatarKey: string | null; status: string };
+  const active = page
+    .map((r) => ("follower" in r ? r.follower : (r as { followedUser: PersonRow | null }).followedUser))
+    .filter((x): x is PersonRow => !!x && x.status === "ACTIVE");
+
+  const viewerFollows = viewerId && active.length
+    ? await db.follow.findMany({
+        where: { followerId: viewerId, targetType: "USER", followedUserId: { in: active.map((a) => a.id) } },
+        select: { id: true, followedUserId: true },
+      })
+    : [];
+  const followByTarget = new Map(viewerFollows.filter((f) => f.followedUserId).map((f) => [f.followedUserId!, f.id]));
+  const cloud = process.env.MEDIA_PUBLIC_STORE === "cloudinary" ? process.env.CLOUDINARY_CLOUD_NAME?.trim() : undefined;
+
+  return {
+    items: active.map((x) => ({
+      id: x.id,
+      handle: x.handle,
+      displayName: x.displayName,
+      avatarUrl: x.avatarKey && cloud ? cloudinaryDeliveryUrl(cloud, x.avatarKey) : null,
+      isSelf: !!viewerId && viewerId === x.id,
+      followId: followByTarget.get(x.id) ?? null,
+    })),
+    nextCursor: rows.length > PAGE ? page[page.length - 1]!.id : null,
+  };
 }
 
 export async function putFollow(db: Db, actorId: string, input: z.infer<typeof followInput>, charge?: () => Promise<void>) {
@@ -71,6 +132,20 @@ export async function putFollow(db: Db, actorId: string, input: z.infer<typeof f
       if (targetType === "USER") await tx.outboxEvent.create({ data: { type: "notification.requested", aggregateId: row.id, payload: { type: "NEW_FOLLOWER", targetType: "USER", targetId, actorId, followId: row.id } } });
       return row;
     });
+    if (targetType === "USER") {
+      const actorRow = await db.user.findUnique({ where: { id: actorId }, select: { handle: true, displayName: true } }).catch(() => null);
+      if (actorRow) {
+        await notifyUser(db, {
+          recipientId: targetId,
+          actorId,
+          type: "NEW_FOLLOWER",
+          entityType: "User",
+          entityId: actorId,
+          groupKey: `follow:${actorId}`,
+          data: { actorHandle: actorRow.handle, actorName: actorRow.displayName },
+        }).catch(() => undefined);
+      }
+    }
     return { id: f.id, following: true, created: true };
   } catch (e) {
     if ((e as { code?: string }).code === "P2002") { const f = await db.follow.findFirst({ where, select: { id: true } }); return { id: f!.id, following: true, created: false }; }

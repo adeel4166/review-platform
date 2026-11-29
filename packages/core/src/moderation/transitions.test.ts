@@ -52,6 +52,14 @@ describe("transition table shape", () => {
   it("lifecycle invariant 3 / MOD-024: no automatic actor reaches REMOVED", () => {
     for (const r of ROWS) if (r.to === "REMOVED") expect(r.actors.every((a) => a === "MOD" || a === "SMOD" || a === "APPEAL_REVIEWER")).toBe(true);
   });
+  it("SEC-FIN-09 / P-9: AI and RULE actors have no BAN or SUSPENSION transition in the state machine", () => {
+    for (const r of ROWS) {
+      if (r.actors.includes("AI") || r.actors.includes("RULE")) {
+        expect(r.auditAction).not.toMatch(/ban|suspend/i);
+        expect(r.effects.join(" ")).not.toMatch(/ban|suspend/i);
+      }
+    }
+  });
   it("MOD-024 T4r publishes (with POST_REVIEW) and T4v rejects", () => {
     expect(ROWS.find((r) => r.id === "T4r")).toMatchObject({ from: ["HIDDEN"], to: "PUBLISHED" });
     expect(ROWS.find((r) => r.id === "T4r")!.effects).toContain("openPostReview");

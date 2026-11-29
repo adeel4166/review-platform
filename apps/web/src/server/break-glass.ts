@@ -35,7 +35,9 @@ export async function requestOriginalAccess(db: BreakGlassDb, staff: Staff & { s
       throw e;
     }
     if (d.kind === "needs_approval") {
-      const id = await requestApproval(tx, clock, "BREAK_GLASS_REPEAT", staff.id, `bg:${proof.submittedById}`, { proofId: i.proofId, fileId: i.fileId, reasonCode: i.reasonCode });
+      const id = await requestApproval(tx, clock, "BREAK_GLASS_REPEAT", staff.id, `bg:${proof.submittedById}`, {
+        proofId: i.proofId, fileId: i.fileId, reasonCode: i.reasonCode, reasonText: i.reasonText.trim(), sessionId: staff.sessionId, submitterId: proof.submittedById,
+      });
       return { status: 202 as const, approvalRequestId: id };
     }
     const a = await tx.breakGlassAccess.create({ data: { staffId: staff.id, sessionId: staff.sessionId, proofId: i.proofId, fileId: i.fileId, submitterId: proof.submittedById, reasonCode: i.reasonCode, reasonText: i.reasonText.trim(), expiresAt: d.expiresAt, createdAt: now } });

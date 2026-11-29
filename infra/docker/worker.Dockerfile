@@ -7,7 +7,7 @@ ENV NODE_ENV=production \
     MEDIA_EXIFTOOL_REQUIRED=true \
     CI=
 RUN apt-get update \
- && apt-get install -y --no-install-recommends bubblewrap util-linux poppler-utils ffmpeg libimage-exiftool-perl ca-certificates tini openssl \
+ && apt-get install -y --no-install-recommends bubblewrap util-linux poppler-utils ffmpeg libimage-exiftool-perl tesseract-ocr ca-certificates tini openssl \
  && rm -rf /var/lib/apt/lists/* \
  && corepack enable
 WORKDIR /app

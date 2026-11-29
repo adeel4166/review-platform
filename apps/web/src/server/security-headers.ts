@@ -28,12 +28,15 @@ export function buildCsp(nonce: string, opts: { dev?: boolean; storage?: string 
   ].join("; ");
 }
 
-export function securityHeaders(nonce: string, pathname = "/"): Record<string, string> {
+export function securityHeaders(nonce: string, pathname = "/", env: Record<string, string | undefined> = process.env): Record<string, string> {
+  const https = (env.APP_URL ?? "").trim().toLowerCase().startsWith("https://");
   return {
     "Content-Security-Policy": buildCsp(nonce),
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": pathname.startsWith("/api/media") || pathname.includes("/media") ? "no-referrer" : "strict-origin-when-cross-origin",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+    // SEC-LIVE-09: emit HSTS whenever served behind HTTPS (APP_URL=https://...).
+    ...(https ? { "Strict-Transport-Security": "max-age=31536000; includeSubDomains" } : {}),
   };
 }

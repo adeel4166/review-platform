@@ -6,7 +6,7 @@ import { HttpError } from "./http";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Model = { findUnique(a: any): Promise<any>; findFirst(a: any): Promise<any>; create(a: any): Promise<any>; updateMany(a: any): Promise<{ count: number }>; upsert(a: any): Promise<any>; deleteMany(a: any): Promise<{ count: number }>; findMany(a: any): Promise<any[]>; count(a: any): Promise<number> };
 export interface ApprovalDb { $transaction<T>(fn: (tx: ApprovalTx) => Promise<T>): Promise<T> }
-export interface ApprovalTx { staffApprovalRequest: Model; moderationConfig: Model; userRole: Model; userSession: Model; twoFactorTotp: Model; twoFactorRecoveryCode?: Model; auditLog: Model; outboxEvent: Model; user: Model }
+export interface ApprovalTx { staffApprovalRequest: Model; moderationConfig: Model; userRole: Model; userSession: Model; twoFactorTotp: Model; twoFactorRecoveryCode?: Model; breakGlassAccess?: Model; auditLog: Model; outboxEvent: Model; user: Model }
 export interface Staff { id: string; roles: readonly StaffRole[]; stepUpAt?: number | null }
 type Json = Record<string, string | number | boolean | null>;
 
@@ -130,6 +130,21 @@ export async function approveRequest(db: ApprovalDb, approver: Staff, id: string
       await tx.userSession.updateMany({ where: { userId: p.userId, revokedAt: null }, data: { revokedAt: clock.now(), revokeReason: "two_factor_reset" } });
       await tx.outboxEvent.create({ data: { type: "auth.security_alert", aggregateId: p.userId!, payload: { userId: p.userId, kind: "TWO_FACTOR_RESET" } } });
       await audit(tx, approver.id, "user.2fa_reset", "User", p.userId!, { requestedById: a.requestedById });
+    } else if (a.kind === "BREAK_GLASS_REPEAT") {
+      // SEC-FIN-05: create the single-use, session-bound 60 s access row for the requesting staff member.
+      let accessId: string | null = null;
+      if (tx.breakGlassAccess && p.proofId && p.fileId && p.sessionId && p.submitterId) {
+        const now = clock.now();
+        const created = await tx.breakGlassAccess.create({
+          data: {
+            staffId: a.requestedById, sessionId: p.sessionId, proofId: p.proofId, fileId: p.fileId,
+            submitterId: p.submitterId, reasonCode: p.reasonCode ?? "REPEAT_APPROVED", reasonText: p.reasonText ?? "Approved repeat access",
+            expiresAt: new Date(now.getTime() + 60_000), createdAt: now,
+          },
+        });
+        accessId = created?.id ?? null;
+      }
+      await audit(tx, approver.id, "approval.executed", "StaffApprovalRequest", id, { kind: a.kind, accessId });
     } else await audit(tx, approver.id, "approval.executed", "StaffApprovalRequest", id, { kind: a.kind });
     await tx.outboxEvent.create({ data: { type: "approval.executed", aggregateId: id, payload: { approvalRequestId: id, kind: a.kind } } });
     return { id, kind: a.kind as ApprovalKind, status: "EXECUTED" as const };

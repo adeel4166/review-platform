@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { DupIndex } from "../trust/routing";
 import type { HttpTransport } from "@rp/core";
-import { Breaker, CATEGORIES, DailyCap, assess, createModerationProvider, systemClock, type AssessDeps, type Clock, type ModerationConfig, type ProviderCall } from "@rp/core";
+import { Breaker, CATEGORIES, DailyCap, RedisDailyCap, assess, createModerationProvider, systemClock, type AssessDeps, type Clock, type ModerationConfig, type ProviderCall } from "@rp/core";
 import { runAssess, type AssessOutcome } from "./assess";
 import { ensureCase, loadActiveConfig, prismaAssessPort, prismaStore, REASON_CODES } from "./prisma-store";
 import type { BurstPort } from "../trust/routing";
@@ -22,9 +22,19 @@ export function liveProviderCall(env: { MODERATION_PROVIDER?: string; MODERATION
 }
 
 let breaker: Breaker | undefined;
-let cap: DailyCap | undefined;
+let breakerCfgKey = "";
+let capRedis: ConstructorParameters<typeof RedisDailyCap>[0] | undefined;
+let cap: DailyCap | RedisDailyCap | undefined;
+/** SEC-LIVE-06: shared Redis daily cap across worker replicas (falls back to in-memory DailyCap in tests/dev). */
+export const setModerationCapRedis = (r: NonNullable<typeof capRedis>) => { capRedis = r; cap = undefined; };
 /** Daily provider spend cap (calls/day); MODERATION_DAILY_CAP, default 20000. At the cap -> breaker failure code -> UNSURE -> human queue. */
-const dailyCap = (clock: Clock) => (cap ??= new DailyCap(clock, Number(process.env.MODERATION_DAILY_CAP) > 0 ? Number(process.env.MODERATION_DAILY_CAP) : 20_000));
+const dailyCap = (clock: Clock) => {
+  if (!cap) {
+    const limit = Number(process.env.MODERATION_DAILY_CAP) > 0 ? Number(process.env.MODERATION_DAILY_CAP) : 20_000;
+    cap = capRedis ? new RedisDailyCap(capRedis, clock, limit) : new DailyCap(clock, limit);
+  }
+  return cap;
+};
 export interface LiveDeps { db: any; call: ProviderCall; clock?: Clock; burst?: BurstPort; dup?: { index: DupIndex }; sleep?: (ms: number) => Promise<void> }
 
 /** `moderation.assess` for one queue job: ensure the M6 case, then `runAssess` (media wait, rules, provider, classify, transition). */
@@ -33,7 +43,12 @@ export async function processAssessJob(d: LiveDeps, job: { subjectType: string; 
   const caseId = await ensureCase(d.db, job, clock);
   if (!caseId) return { status: "skipped", reason: "unsupported_subject" };
   const config: ModerationConfig = await loadActiveConfig(d.db);
-  breaker ??= new Breaker(clock, config.ai.circuitBreaker);
+  // SEC-LIVE-06: rebuild the circuit breaker when the active moderation config's breaker settings change.
+  const nextKey = JSON.stringify(config.ai.circuitBreaker);
+  if (!breaker || breakerCfgKey !== nextKey) {
+    breaker = new Breaker(clock, config.ai.circuitBreaker);
+    breakerCfgKey = nextKey;
+  }
   const provider: AssessDeps = { cfg: config, call: d.call, breaker, cap: dailyCap(clock), ...(d.sleep ? { sleep: d.sleep } : {}) };
   return runAssess({ store: prismaStore(d.db, clock), port: prismaAssessPort(d.db, clock, d.burst ? { burst: d.burst, ...(d.dup ? { dup: d.dup } : {}) } : undefined), clock, config, provider, reasonCodes: REASON_CODES }, caseId, job.version);
 }

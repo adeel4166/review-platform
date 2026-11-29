@@ -18,6 +18,8 @@ describe("mail + tokens", () => {
     expect(() => createMailProvider({ MAIL_PROVIDER: "fake", NODE_ENV: "production" })).toThrow();
     expect(createMailProvider({ MAIL_PROVIDER: "fake", NODE_ENV: "test" })).toBeInstanceOf(FakeMailProvider);
     expect(() => createMailProvider({ MAIL_PROVIDER: "smtp", NODE_ENV: "production", SMTP_URL: "smtp://h:25" })).toThrow();
+    expect(createMailProvider({ MAIL_PROVIDER: "smtp", NODE_ENV: "production", SMTP_HOST: "smtp.gmail.com", SMTP_PORT: "465", SMTP_SECURE: "true", SMTP_USER: "a@gmail.com", SMTP_PASS: "app-pass" })).toBeDefined();
+    expect(() => createMailProvider({ MAIL_PROVIDER: "smtp", NODE_ENV: "production", SMTP_HOST: "smtp.example.com", SMTP_PORT: "25", SMTP_SECURE: "false" })).toThrow();
   });
   it("SEL-036: every built message (incl. claim_notice token mail) carries Auto-Submitted: auto-generated", () => {
     for (const tpl of ["verify_account", "account_exists", "seller_invitation", "claim_notice"] as const) {

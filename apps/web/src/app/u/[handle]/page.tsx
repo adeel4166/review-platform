@@ -1,65 +1,401 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BadgeCheck, Bookmark, Camera, Film, Grid3X3, Heart, MessageCircle, Plus, Settings, Star, Store } from "lucide-react";
+import { cloudinaryDeliveryUrl } from "@rp/core";
 import { db } from "@/server/db";
 import { t } from "@/i18n/en";
-import { getPublicProfile, listUserReviews } from "@/server/social";
+import { getPublicProfile, listUserPosts, listUserReviews, type UserPostItem } from "@/server/social";
 import { optionalUserId } from "@/server/viewer";
 import { FollowButton } from "@/components/m6/FollowButton";
-import { Stars } from "@/components/Stars";
+import { ProfileAvatarUploader, ProfileCoverBanner } from "@/components/m6/ProfileMediaControls";
+import { ProfileStatsBar } from "@/components/m6/ProfileStatsBar";
 import { Badge } from "@/components/ui/Badge";
-import { Avatar } from "@/components/ui/Avatar";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { TrustBand } from "@/components/TrustBand";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ handle: string }> }) { return { title: `@${(await params).handle} · ${t("app.name")}` }; }
 
-/** 06 public profile: band (never the numeric score), counts, follow, published reviews with verified/sort filters. Hidden users are a neutral 404. */
-export default async function ProfilePage({ params, searchParams }: { params: Promise<{ handle: string }>; searchParams: Promise<{ verified?: string; sort?: string }> }) {
+type ProfileTab = "posts" | "reels" | "reviews";
+
+function resolveThumbUrl(cloudName: string, key: string, isVideo: boolean) {
+  if (!cloudName) return null;
+  if (isVideo) {
+    return `https://res.cloudinary.com/${cloudName}/video/upload/c_fill,w_540,h_720,q_auto:good,f_jpg,so_1/${key.replace(/\.\w+$/, ".jpg")}`;
+  }
+  return cloudinaryDeliveryUrl(cloudName, key);
+}
+
+/** Instagram-style public profile with separate Posts, Reels, and Reviews sections. */
+export default async function ProfilePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ handle: string }>;
+  searchParams: Promise<{ tab?: string; verified?: string; sort?: string }>;
+}) {
   const { handle } = await params;
   const sp = await searchParams;
   const viewer = await optionalUserId();
-  let profile, reviews;
+
+  const tab: ProfileTab =
+    sp.tab === "reels"
+      ? "reels"
+      : sp.tab === "reviews" || sp.verified === "1" || sp.sort === "helpful"
+        ? "reviews"
+        : "posts";
+
+  let profile;
+  let posts: { items: UserPostItem[] } = { items: [] };
+  let reviews: Awaited<ReturnType<typeof listUserReviews>> = { items: [] };
   try {
     profile = await getPublicProfile(db, handle, viewer);
-    reviews = await listUserReviews(db, handle, viewer, { verified: sp.verified === "1", sort: sp.sort === "helpful" ? "helpful" : "recent" });
-  } catch { notFound(); }
+    if (tab === "posts") {
+      posts = await listUserPosts(db, handle, viewer);
+    } else if (tab === "reels") {
+      posts = await listUserPosts(db, handle, viewer, "REEL");
+    } else {
+      reviews = await listUserReviews(db, handle, viewer, {
+        verified: sp.verified === "1",
+        sort: sp.sort === "helpful" ? "helpful" : "recent",
+      });
+    }
+  } catch {
+    notFound();
+  }
+
   const target = await db.user.findUnique({ where: { handle: profile.handle }, select: { id: true } });
-  const follow = viewer && target && viewer !== target.id ? await db.follow.findFirst({ where: { followerId: viewer, followedUserId: target.id }, select: { id: true } }) : null;
-  const q = (o: Record<string, string>) => `?${new URLSearchParams({ ...(sp.verified === "1" ? { verified: "1" } : {}), ...(sp.sort ? { sort: sp.sort } : {}), ...o })}`;
+  const follow = viewer && target && viewer !== target.id
+    ? await db.follow.findFirst({ where: { followerId: viewer, followedUserId: target.id }, select: { id: true } })
+    : null;
+
+  const isOwn = !!viewer && !!target && viewer === target.id;
+  const ownSeller = isOwn
+    ? await db.sellerMember.findFirst({ where: { userId: viewer }, select: { sellerId: true } }).catch(() => null)
+    : null;
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim() || "";
+  const avatarUrl = profile.avatarKey && cloudName ? cloudinaryDeliveryUrl(cloudName, profile.avatarKey) : null;
+  const coverUrl = profile.coverKey && cloudName ? cloudinaryDeliveryUrl(cloudName, profile.coverKey) : null;
+
   return (
-    <main className="mx-auto max-w-content px-4 py-6 md:px-6 md:py-8 lg:px-8">
-      <div className="flex items-center gap-4">
-        <Avatar name={profile.displayName} size="lg" />
-        <h1 className="text-2xl font-bold leading-tight md:text-3xl">{profile.displayName} <span className="text-text-muted">@{profile.handle}</span></h1>
-      </div>
-      <p className="mt-1"><TrustBand band={profile.band} /></p>
-      {profile.bio && <p className="mt-2 max-w-reading whitespace-pre-wrap break-words">{profile.bio}</p>}
-      <p className="mt-2 text-text-muted">{t("profile.since", { year: profile.memberSinceYear })}</p>
-      <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1">
-        {(["reviews", "helpfulReceived", "followers", "following"] as const).map((k) => <div key={k}><dt className="inline text-text-muted">{t(`profile.count.${k}`)}: </dt><dd className="inline font-semibold">{profile.counts[k]}</dd></div>)}
-      </dl>
-      <div className="mt-3">
-        {viewer && target && viewer !== target.id ? <FollowButton userId={target.id} handle={profile.handle} followId={follow?.id ?? null} />
-          : !viewer ? <Link className="text-link underline" href={`/login?callbackUrl=/u/${profile.handle}`}>{t("profile.signInToFollow")}</Link> : <Link className="text-link underline" href="/account/profile">{t("profile.edit")}</Link>}
-      </div>
-      <h2 className="mt-6 text-xl font-semibold">{t("profile.reviews")}</h2>
-      <nav aria-label={t("profile.filters")} className="mt-2 flex flex-wrap gap-4">
-        <Link className="inline-flex min-h-target items-center text-link underline" aria-current={sp.verified !== "1" ? "true" : undefined} href={q({ verified: "0" }).replace("verified=0&", "").replace("?verified=0", "?")}>{t("profile.all")}</Link>
-        <Link className="inline-flex min-h-target items-center text-link underline" aria-current={sp.verified === "1" ? "true" : undefined} href={q({ verified: "1" })}>{t("profile.verifiedOnly")}</Link>
-        <Link className="inline-flex min-h-target items-center text-link underline" aria-current={sp.sort !== "helpful" ? "true" : undefined} href={q({ sort: "recent" })}>{t("profile.sort.recent")}</Link>
-        <Link className="inline-flex min-h-target items-center text-link underline" aria-current={sp.sort === "helpful" ? "true" : undefined} href={q({ sort: "helpful" })}>{t("profile.sort.helpful")}</Link>
+    <main className="mx-auto max-w-[935px] pb-10 sm:px-6 sm:pt-6">
+      {/* Clean Instagram-inspired Profile Header with optional Cover Banner */}
+      <header className="bg-surface sm:rounded-2xl">
+        {/* Compact Cover Banner */}
+        <div className="overflow-hidden sm:rounded-2xl">
+          <ProfileCoverBanner initialUrl={coverUrl} isOwn={isOwn} />
+        </div>
+
+        <div className="px-4 pb-5 pt-3 sm:px-6">
+          {/* Row 1: Avatar overlapping cover + Handle & Stats cleanly BELOW cover (zero text overlap!) */}
+          <div className="flex items-start gap-5 sm:gap-8">
+            <div className="relative z-10 -mt-12 shrink-0 sm:-mt-14">
+              <ProfileAvatarUploader name={profile.displayName} initialUrl={avatarUrl} isOwn={isOwn} />
+            </div>
+
+            <div className="min-w-0 flex-1 space-y-2 pt-0.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="truncate text-lg font-bold tracking-tight text-text sm:text-xl">{profile.handle}</h1>
+                {isOwn && (
+                  <Link
+                    href="/account/profile"
+                    aria-label="Settings"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-bg-subtle hover:text-text"
+                  >
+                    <Settings aria-hidden="true" className="h-4 w-4" strokeWidth={1.8} />
+                  </Link>
+                )}
+              </div>
+
+              {/* Clean Instagram Inline Stats (zero grey box clutter) */}
+              <ProfileStatsBar
+                handle={profile.handle}
+                postsCount={profile.postsCount}
+                reviewsCount={profile.counts.reviews}
+                followersCount={profile.counts.followers}
+                followingCount={profile.counts.following}
+                isOwn={isOwn}
+              />
+            </div>
+          </div>
+
+          {/* Row 2: Display Name, Bio & subtle Trust pill */}
+          <div className="mt-4 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm font-semibold text-text">{profile.displayName}</p>
+              <span className="scale-90 origin-left"><TrustBand band={profile.band} /></span>
+            </div>
+            {profile.bio && (
+              <p className="max-w-reading whitespace-pre-wrap break-words text-sm leading-relaxed text-text">
+                {profile.bio}
+              </p>
+            )}
+            <p className="text-xs text-text-muted">{t("profile.since", { year: profile.memberSinceYear })}</p>
+          </div>
+
+          {/* Row 3: Exact Instagram 2-column full-width Action Buttons */}
+          <div className="mt-4 grid grid-cols-2 gap-2 sm:max-w-md">
+            {viewer && target && !isOwn ? (
+              <div className="col-span-2">
+                <FollowButton userId={target.id} handle={profile.handle} followId={follow?.id ?? null} />
+              </div>
+            ) : !viewer ? (
+              <Link
+                className="col-span-2 inline-flex h-9 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover"
+                href={`/login?callbackUrl=/u/${profile.handle}`}
+              >
+                {t("profile.signInToFollow")}
+              </Link>
+            ) : (
+              <>
+                <Link
+                  href="/account/profile"
+                  className="inline-flex h-9 items-center justify-center rounded-lg bg-bg-subtle px-4 text-xs font-semibold text-text transition-colors hover:bg-border/60 sm:text-sm"
+                >
+                  Edit profile
+                </Link>
+                {ownSeller ? (
+                  <Link
+                    href={`/seller/${ownSeller.sellerId}`}
+                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-bg-subtle px-4 text-xs font-semibold text-text transition-colors hover:bg-border/60 sm:text-sm"
+                  >
+                    <Store aria-hidden="true" className="h-3.5 w-3.5 text-primary" />
+                    <span>Seller Hub</span>
+                  </Link>
+                ) : (
+                  <Link
+                    href="/create"
+                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-bg-subtle px-4 text-xs font-semibold text-text transition-colors hover:bg-border/60 sm:text-sm"
+                  >
+                    <Plus aria-hidden="true" className="h-4 w-4" />
+                    <span>New post</span>
+                  </Link>
+                )}
+              </>
+            )}
+          </div>
+
+          {/* Instagram-style Quick "+" Highlight Circle for own profile */}
+          {isOwn && (
+            <div className="mt-5 flex items-center gap-4">
+              <Link href="/create" className="group flex flex-col items-center gap-1.5">
+                <span className="inline-flex h-14 w-14 items-center justify-center rounded-full border border-border-strong bg-bg-subtle/50 text-text-muted transition-colors group-hover:border-text group-hover:text-text">
+                  <Plus aria-hidden="true" className="h-6 w-6" strokeWidth={1.6} />
+                </span>
+                <span className="text-[11px] font-medium text-text-muted">New</span>
+              </Link>
+            </div>
+          )}
+        </div>
+      </header>
+
+      {/* Clean Instagram Full-Width Icon Tab Bar: Posts | Reels | Reviews | Saved */}
+      <nav aria-label="Profile sections" className="mt-2 border-t border-border">
+        <div className={`grid ${isOwn ? "grid-cols-4" : "grid-cols-3"} sm:flex sm:justify-center sm:gap-14`}>
+          <Link
+            aria-current={tab === "posts" ? "page" : undefined}
+            href={`/u/${profile.handle}`}
+            className={`-mt-px inline-flex h-12 items-center justify-center gap-1.5 border-t-2 text-xs font-semibold uppercase tracking-wider transition-colors ${tab === "posts" ? "border-text text-text" : "border-transparent text-text-muted hover:text-text"}`}
+          >
+            <Grid3X3 aria-hidden="true" className="h-5 w-5 sm:h-4 sm:w-4" strokeWidth={tab === "posts" ? 2.2 : 1.75} />
+            <span className="hidden sm:inline">Posts</span>
+          </Link>
+          <Link
+            aria-current={tab === "reels" ? "page" : undefined}
+            href={`/u/${profile.handle}?tab=reels`}
+            className={`-mt-px inline-flex h-12 items-center justify-center gap-1.5 border-t-2 text-xs font-semibold uppercase tracking-wider transition-colors ${tab === "reels" ? "border-text text-text" : "border-transparent text-text-muted hover:text-text"}`}
+          >
+            <Film aria-hidden="true" className="h-5 w-5 sm:h-4 sm:w-4" strokeWidth={tab === "reels" ? 2.2 : 1.75} />
+            <span className="hidden sm:inline">Reels</span>
+          </Link>
+          <Link
+            aria-current={tab === "reviews" ? "page" : undefined}
+            href={`/u/${profile.handle}?tab=reviews`}
+            className={`-mt-px inline-flex h-12 items-center justify-center gap-1.5 border-t-2 text-xs font-semibold uppercase tracking-wider transition-colors ${tab === "reviews" ? "border-text text-text" : "border-transparent text-text-muted hover:text-text"}`}
+          >
+            <Star aria-hidden="true" className="h-5 w-5 sm:h-4 sm:w-4" strokeWidth={tab === "reviews" ? 2.2 : 1.75} />
+            <span className="hidden sm:inline">Reviews</span>
+          </Link>
+          {isOwn && (
+            <Link
+              href="/bookmarks"
+              className="-mt-px inline-flex h-12 items-center justify-center gap-1.5 border-t-2 border-transparent text-xs font-semibold uppercase tracking-wider text-text-muted transition-colors hover:text-text"
+            >
+              <Bookmark aria-hidden="true" className="h-5 w-5 sm:h-4 sm:w-4" strokeWidth={1.75} />
+              <span className="hidden sm:inline">Saved</span>
+            </Link>
+          )}
+        </div>
       </nav>
-      {reviews.items.length === 0 ? <div className="mt-3"><EmptyState level={3} title={t("profile.noReviews")} /></div> : (
-        <ul className="mt-3 space-y-3">
-          {reviews.items.map((r) => (
-            <li key={r.id} className="rounded-lg border border-border bg-surface p-3">
-              <h3 className="font-semibold">{r.title}</h3>
-              <p className="flex flex-wrap items-center gap-2 text-sm"><Stars value={r.rating} />{r.verified && <Badge variant="verified">✓ {t("profile.verified")}</Badge>}<Link className="text-link underline" href={`/products/${r.product.slug}`}>{r.product.name}</Link></p>
-              <p className="mt-1 line-clamp-3 whitespace-pre-wrap break-words">{r.body}</p>
-            </li>
-          ))}
-        </ul>
+
+      {/* Section 1 & 2: Standalone Photos & Reels Grid */}
+      {tab === "posts" || tab === "reels" ? (
+        <section aria-label={tab === "reels" ? "Reels" : "Posts"} className="mt-1 px-0 sm:mt-4">
+          <h2 className="sr-only">{tab === "reels" ? "Reels" : "Posts"}</h2>
+          {posts.items.length === 0 ? (
+            /* Exact Instagram Minimal Empty State (clean circular camera icon, no heavy grey box) */
+            <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
+              <span className="inline-flex h-16 w-16 items-center justify-center rounded-full border-2 border-text text-text">
+                {tab === "reels" ? (
+                  <Film aria-hidden="true" className="h-7 w-7" strokeWidth={1.5} />
+                ) : (
+                  <Camera aria-hidden="true" className="h-7 w-7" strokeWidth={1.5} />
+                )}
+              </span>
+              <h3 className="mt-4 text-xl font-bold tracking-tight text-text">
+                {tab === "reels" ? "Share Reels" : "Share Photos"}
+              </h3>
+              <p className="mt-1.5 max-w-xs text-sm text-text-muted">
+                {isOwn
+                  ? `When you share ${tab === "reels" ? "reels" : "photos"}, they will appear on your profile.`
+                  : `@${profile.handle} hasn't shared any ${tab === "reels" ? "reels" : "posts"} yet.`}
+              </p>
+              {isOwn && (
+                <Link
+                  href={tab === "reels" ? "/create?mode=REEL" : "/create?mode=PHOTO"}
+                  className="mt-4 text-sm font-semibold text-primary hover:underline"
+                >
+                  Share your first {tab === "reels" ? "reel" : "photo"}
+                </Link>
+              )}
+            </div>
+          ) : (
+            <ul className="grid grid-cols-3 gap-1 sm:gap-3">
+              {posts.items.map((p: UserPostItem) => {
+                const isVideo = p.kind === "REEL";
+                const thumbUrl = resolveThumbUrl(cloudName, p.mediaKey, isVideo);
+                return (
+                  <li key={p.id}>
+                    <Link
+                      href={`/p/${p.id}`}
+                      className={`group relative block overflow-hidden rounded-sm border border-border bg-bg-subtle sm:rounded-lg ${tab === "reels" ? "aspect-[9/16]" : "aspect-square"}`}
+                    >
+                      {thumbUrl ? (
+                        <img
+                          src={thumbUrl}
+                          alt={p.caption || `${profile.displayName}'s ${isVideo ? "reel" : "photo"}`}
+                          loading="lazy"
+                          className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105 motion-reduce:transition-none"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center p-3 text-center text-xs text-text-muted">
+                          {p.caption || "Post"}
+                        </div>
+                      )}
+                      {isVideo && (
+                        <span className="absolute end-2 top-2 inline-flex items-center gap-1 rounded-full bg-surface/90 px-2 py-0.5 text-[10px] font-semibold text-text backdrop-blur-xs">
+                          <Film aria-hidden="true" className="h-3 w-3 text-primary" />
+                          <span className="hidden sm:inline">Reel</span>
+                        </span>
+                      )}
+                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-bg-inverse/55 px-2 text-on-primary opacity-0 transition-opacity group-hover:opacity-100 motion-reduce:transition-none">
+                        <div className="flex items-center gap-4 text-xs font-bold tabular-nums sm:text-sm">
+                          <span className="inline-flex items-center gap-1">
+                            <Heart aria-hidden="true" className="h-4 w-4 fill-current" />
+                            {p.likesCount}
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <MessageCircle aria-hidden="true" className="h-4 w-4 fill-current" />
+                            {p.commentsCount}
+                          </span>
+                        </div>
+                        {p.caption && <p className="line-clamp-1 max-w-full text-[11px] text-on-primary/90">{p.caption}</p>}
+                      </div>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      ) : (
+        /* Section 3: Dedicated Product Reviews Section */
+        <section aria-label={t("profile.reviews")} className="mt-4">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-text">Product reviews ({profile.counts.reviews})</h2>
+            <div className="flex items-center gap-2 text-xs">
+              <Link
+                href={`/u/${profile.handle}?tab=reviews`}
+                className={`rounded-full border px-3 py-1 font-medium transition-colors ${sp.verified !== "1" && sp.sort !== "helpful" ? "border-text bg-text text-bg" : "border-border bg-surface text-text-muted hover:text-text"}`}
+              >
+                All
+              </Link>
+              <Link
+                href={`/u/${profile.handle}?tab=reviews&verified=1`}
+                className={`rounded-full border px-3 py-1 font-medium transition-colors ${sp.verified === "1" ? "border-text bg-text text-bg" : "border-border bg-surface text-text-muted hover:text-text"}`}
+              >
+                Verified
+              </Link>
+              <Link
+                href={`/u/${profile.handle}?tab=reviews&sort=helpful`}
+                className={`rounded-full border px-3 py-1 font-medium transition-colors ${sp.sort === "helpful" && sp.verified !== "1" ? "border-text bg-text text-bg" : "border-border bg-surface text-text-muted hover:text-text"}`}
+              >
+                Most helpful
+              </Link>
+            </div>
+          </div>
+
+          {reviews.items.length === 0 ? (
+            <div className="mt-4">
+              <EmptyState
+                level={3}
+                title={t("profile.noReviews")}
+                action={
+                  isOwn ? (
+                    <Link href="/create" className="inline-flex min-h-target items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover">
+                      Write a review
+                    </Link>
+                  ) : undefined
+                }
+              />
+            </div>
+          ) : (
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {reviews.items.map((r) => {
+                const m = r.media;
+                const isVideo = m?.kind === "VIDEO" && !!m.videoKey;
+                const mediaKey = isVideo ? m!.videoKey! : (m?.thumbKey || m?.mediumKey || null);
+                const thumbUrl = mediaKey ? resolveThumbUrl(cloudName, mediaKey, isVideo) : null;
+                return (
+                  <li key={r.id}>
+                    <Link
+                      href={`/products/${r.product.slug}#rv-${r.id}`}
+                      className="group flex h-full gap-3 overflow-hidden rounded-xl border border-border bg-surface p-3.5 shadow-xs transition-all hover:border-primary hover:shadow-md motion-reduce:transition-none"
+                    >
+                      {thumbUrl && (
+                        <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-border bg-bg-subtle">
+                          <img src={thumbUrl} alt={r.title} loading="lazy" className="h-full w-full object-cover" />
+                          {isVideo && (
+                            <span className="absolute end-1 top-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-surface/90 text-primary">
+                              <Film aria-hidden="true" className="h-3 w-3" />
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-0.5 rounded-full bg-bg-subtle px-2 py-0.5 text-[11px] font-bold tabular-nums text-text">
+                            <Star aria-hidden="true" className="h-3 w-3 fill-current text-star" />
+                            {r.rating}.0
+                          </span>
+                          {r.verified && (
+                            <>
+                              <span className="hidden sm:inline-flex"><Badge variant="verified">{t("profile.verified")}</Badge></span>
+                              <BadgeCheck aria-label={t("profile.verified")} className="h-4 w-4 text-success sm:hidden" />
+                            </>
+                          )}
+                        </div>
+                        <h3 className="mt-1.5 line-clamp-1 text-sm font-semibold text-text group-hover:text-primary">{r.title}</h3>
+                        <p className="mt-0.5 line-clamp-2 text-xs text-text-muted">{r.body}</p>
+                        <p className="mt-2 truncate text-[11px] font-medium text-text-muted">{r.product.name}</p>
+                      </div>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
       )}
     </main>
   );

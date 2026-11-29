@@ -145,16 +145,68 @@ export async function withdrawProof(db: Db, userId: string, proofId: string, now
 // Staff (m4-m5-spec 5.6). Staff never receive originals: only redacted derivatives are signed.
 // ---------------------------------------------------------------------------------------------------------------------
 
+const FLAG_WEIGHTS: Record<string, number> = {
+  MALWARE_FILE: 100,
+  DUPLICATE_ORDER_OTHER_ACCOUNT: 80,
+  DUPLICATE_FILE: 70,
+  NEAR_DUPLICATE_IMAGE: 65,
+  PRODUCER_EDITOR: 50,
+  PDF_MODIFIED: 45,
+  IMAGE_EDITOR_TAG: 45,
+  ELA_ANOMALY: 40,
+  DATE_IN_FUTURE: 35,
+  DATE_AFTER_REVIEW: 30,
+  DUPLICATE_ORDER_SAME_ACCOUNT: 25,
+  PRODUCT_MISMATCH: 20,
+  MERCHANT_UNKNOWN: 10,
+  REDACTION_FULL_MASK: 5,
+  REDACTION_UNREADABLE: 5,
+  AI_SKIPPED: 1,
+};
+
+/** F5: Risk weight of a proof's flags for staff-queue priority ordering (m4-m5-spec §5.6). */
+export function proofFlagWeight(flags: unknown): number {
+  if (!Array.isArray(flags)) return 0;
+  return flags.reduce((sum: number, f) => sum + (typeof f === "string" ? (FLAG_WEIGHTS[f] ?? 0) : 0), 0);
+}
+
 export async function listProofQueue(db: Db, actor: Actor, page = 1, pageSize = 20) {
   staff(actor);
   const where = { status: "PENDING" as const, filesReadyAt: { not: null } };
-  const [items, total] = await Promise.all([
+  const [raw, total] = await Promise.all([
     db.purchaseProof.findMany({
-      where, orderBy: [{ slaDueAt: "asc" }, { id: "asc" }], skip: (page - 1) * pageSize, take: pageSize,
-      select: { id: true, reviewId: true, method: true, marketplace: true, slaDueAt: true, filesReadyAt: true, flags: true, merchantName: true, purchaseDate: true, redactionMode: true, aiAssessment: true },
+      where, orderBy: [{ slaDueAt: "asc" }, { id: "asc" }],
+      select: { id: true, reviewId: true, submittedById: true, method: true, marketplace: true, slaDueAt: true, filesReadyAt: true, flags: true, merchantName: true, purchaseDate: true, redactionMode: true, aiAssessment: true },
     }),
     db.purchaseProof.count({ where }),
   ]);
+  // F5: order by slaDueAt asc, then flag weight desc, then id asc (m4-m5-spec §5.6).
+  const sorted = [...raw].sort((a, b) => {
+    const ta = a.slaDueAt ? new Date(a.slaDueAt).getTime() : Number.MAX_SAFE_INTEGER;
+    const tb = b.slaDueAt ? new Date(b.slaDueAt).getTime() : Number.MAX_SAFE_INTEGER;
+    if (ta !== tb) return ta - tb;
+    const wb = proofFlagWeight(b.flags) - proofFlagWeight(a.flags);
+    if (wb !== 0) return wb;
+    return a.id.localeCompare(b.id);
+  });
+  const slice = sorted.slice((page - 1) * pageSize, page * pageSize);
+  const submitterIds = [...new Set(slice.map((p) => p.submittedById).filter(Boolean))];
+  const priorRows = submitterIds.length
+    ? await db.purchaseProof.findMany({ where: { submittedById: { in: submitterIds }, status: { in: ["VERIFIED", "REJECTED", "EXPIRED", "WITHDRAWN"] } }, select: { submittedById: true, status: true } })
+    : [];
+  const priorByUser = new Map<string, { verified: number; rejected: number; expired: number; withdrawn: number }>();
+  for (const r of priorRows) {
+    const c = priorByUser.get(r.submittedById) ?? { verified: 0, rejected: 0, expired: 0, withdrawn: 0 };
+    if (r.status === "VERIFIED") c.verified++;
+    else if (r.status === "REJECTED") c.rejected++;
+    else if (r.status === "EXPIRED") c.expired++;
+    else if (r.status === "WITHDRAWN") c.withdrawn++;
+    priorByUser.set(r.submittedById, c);
+  }
+  const items = slice.map(({ submittedById, ...rest }) => ({
+    ...rest,
+    authorPriorOutcomes: priorByUser.get(submittedById) ?? { verified: 0, rejected: 0, expired: 0, withdrawn: 0 },
+  }));
   return { items, page, pageSize, total };
 }
 
