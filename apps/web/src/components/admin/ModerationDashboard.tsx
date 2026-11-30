@@ -13,7 +13,7 @@ import { QueueList } from "./QueueList";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton, SkeletonRegion } from "@/components/ui/Skeleton";
 
-const input = "mt-1 block min-h-target w-full rounded-md border border-border-strong bg-surface px-3";
+const input = "mt-1 block min-h-target w-full rounded-md border border-transparent bg-bg px-3 focus:outline-hidden focus:ring-2 focus:ring-primary";
 
 export function ModerationDashboard({ viewerId }: { viewerId?: string } = {}) {
   const [tab, setTab] = useState<"queue" | "audit">("queue");
@@ -73,7 +73,7 @@ export function ModerationDashboard({ viewerId }: { viewerId?: string } = {}) {
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   const tabBtn = (id: "queue" | "audit", label: string) => (
     <button type="button" aria-pressed={tab === id} onClick={() => setTab(id)}
-      className={`min-h-target rounded-md border px-4 ${tab === id ? "border-primary bg-primary text-on-primary" : "border-border-strong bg-surface"}`}>{label}</button>
+      className={`min-h-target rounded-md border px-4 ${tab === id ? "border-primary bg-primary text-on-primary" : "border-border bg-surface text-text-muted hover:border-primary hover:text-link"}`}>{label}</button>
   );
 
   return (

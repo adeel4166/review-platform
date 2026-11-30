@@ -15,7 +15,7 @@ export function DropdownMenuContent({ className, sideOffset = 6, ...props }: Rea
       <M.Content
         sideOffset={sideOffset}
         className={cn(
-          "z-50 min-w-40 overflow-hidden rounded-md border border-border bg-surface-raised p-1 text-text shadow-md data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
+          "z-50 min-w-44 overflow-hidden rounded-md border border-border bg-surface-raised p-1.5 text-text shadow-lg data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
           className,
         )}
         {...props}
@@ -24,7 +24,7 @@ export function DropdownMenuContent({ className, sideOffset = 6, ...props }: Rea
   );
 }
 
-const itemCls = "relative flex min-h-target cursor-default select-none items-center gap-2 rounded-sm px-3 outline-hidden data-highlighted:bg-bg-subtle data-disabled:opacity-50";
+const itemCls = "relative flex min-h-10 cursor-default select-none items-center gap-2.5 rounded-sm px-3.5 text-[0.9rem] font-medium outline-hidden transition-colors data-highlighted:bg-primary-subtle data-highlighted:text-on-primary-subtle data-[state=checked]:text-link data-disabled:opacity-50 [&_svg]:text-text-muted data-highlighted:[&_svg]:text-current";
 
 export function DropdownMenuItem({ className, ...props }: React.ComponentProps<typeof M.Item>) {
   return <M.Item className={cn(itemCls, className)} {...props} />;

@@ -11,7 +11,7 @@ export function RatingDistributionChart({ histogram, count }: { histogram: unkno
   const W = 300, H = 120, bw = 36, gap = (W - bw * 5) / 4;
   const stars = [1, 2, 3, 4, 5] as const;
   return (
-    <figure data-testid="chart-distribution" className="rounded-lg border border-border bg-surface p-4 shadow-sm">
+    <figure data-testid="chart-distribution" className="rounded-lg bg-surface p-4 shadow-sm">
       <figcaption className="font-semibold">{t("charts.distribution")}</figcaption>
       <svg role="img" aria-label={`${t("charts.distribution.desc")}: ${[5, 4, 3, 2, 1].map((s) => t("histogram.count", { count: h[s as 1], pct: total ? Math.round((h[s as 1] / total) * 100) : 0 }) + " " + t("histogram.row", { n: s })).join(", ")}`} viewBox={`0 0 ${W} ${H + 22}`} className="mt-2 w-full">
         {stars.map((s, i) => {
@@ -36,7 +36,7 @@ export function VerifiedVsAllChart({ avg, count, verifiedAvg, verifiedCount }: {
     { key: "verified", label: t("charts.verified"), avg: verifiedAvg, count: verifiedCount, cls: "bg-verified" },
   ];
   return (
-    <figure data-testid="chart-verified" className="rounded-lg border border-border bg-surface p-4 shadow-sm">
+    <figure data-testid="chart-verified" className="rounded-lg bg-surface p-4 shadow-sm">
       <figcaption className="font-semibold">{t("charts.verifiedVsAll")}</figcaption>
       <ul className="mt-3 space-y-3">
         {rows.map((r) => (

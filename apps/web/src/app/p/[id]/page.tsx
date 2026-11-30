@@ -62,7 +62,7 @@ export default async function SocialPostPage({ params }: { params: Promise<{ id:
         </Link>
       </div>
 
-      <article className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+      <article className="overflow-hidden rounded-lg bg-surface shadow-sm">
         <header className="flex items-center justify-between gap-3 px-4 py-3">
           <Link href={`/u/${post.author.handle}`} className="flex min-w-0 items-center gap-3">
             <Avatar name={post.author.displayName} size="sm" />
@@ -81,7 +81,7 @@ export default async function SocialPostPage({ params }: { params: Promise<{ id:
             )}
             {isVideo && (
               <span className="inline-flex items-center gap-1 rounded-full bg-bg-subtle px-2.5 py-1 text-xs font-semibold text-text">
-                <Film aria-hidden="true" className="h-3.5 w-3.5 text-primary" />
+                <Film aria-hidden="true" className="h-3.5 w-3.5 text-link" />
                 Reel
               </span>
             )}

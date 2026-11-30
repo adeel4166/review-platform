@@ -9,7 +9,7 @@ import { ProductThumb, type ProductImageData } from "./ui/ProductCard";
 
 const GalleryLightbox = dynamic(() => import("./GalleryLightbox"), { ssr: false });
 
-const nav = "inline-flex h-11 w-11 items-center justify-center rounded-full border border-border-strong bg-surface text-text shadow-sm hover:bg-bg-subtle";
+const nav = "inline-flex h-11 w-11 items-center justify-center rounded-full border border-border bg-surface hover:border-primary hover:text-link text-text shadow-sm hover:bg-bg-subtle";
 const alt = (img: ProductImageData, name: string, n: number) => img.alt || t("product.imageAlt", { name, n });
 
 /** Gallery: main stage (first image `priority`, fixed aspect → no CLS), thumbs, prev/next, counter, and a full-screen lightbox. No autoplay. */

@@ -23,10 +23,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         subline="Share photos, short reels, and honest product reviews moderated by AI and humans."
       >
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-text">{t("login.title")}</h1>
-          <p className="mt-1.5 text-sm text-text-muted">
+          <h1 className="text-[2rem] font-bold leading-tight text-text">{t("login.title")}</h1>
+          <p className="mt-2 text-sm text-text-muted">
             {t("login.newHere")}{" "}
-            <Link className="font-semibold text-primary hover:underline" href={registerHref}>
+            <Link className="font-semibold text-link hover:underline" href={registerHref}>
               {t("login.createAccount")}
             </Link>
           </p>

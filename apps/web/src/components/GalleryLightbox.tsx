@@ -7,7 +7,7 @@ import { Dialog as D } from "radix-ui";
 import { SafeImage } from "./ui/SafeImage";
 import type { ProductImageData } from "./ui/ProductCard";
 
-const nav = "inline-flex h-11 w-11 items-center justify-center rounded-full border border-border-strong bg-surface text-text shadow-sm hover:bg-bg-subtle";
+const nav = "inline-flex h-11 w-11 items-center justify-center rounded-full border border-border bg-surface hover:border-primary hover:text-link text-text shadow-sm hover:bg-bg-subtle";
 const alt = (img: ProductImageData, name: string, n: number) => img.alt || t("product.imageAlt", { name, n });
 
 /** Full-screen lightbox; code-split from the gallery (ADR-0034 D10) and only fetched when the user opens it. */

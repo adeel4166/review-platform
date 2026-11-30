@@ -18,7 +18,7 @@ export function SkeletonRegion({ children, className = "" }: { children: React.R
 
 export function ProductCardSkeleton() {
   return (
-    <div className="rounded-lg border border-border bg-surface p-4">
+    <div className="rounded-lg bg-surface p-4 shadow-sm">
       <Skeleton className="aspect-square w-full" />
       <Skeleton className="mt-3 h-3 w-1/3" />
       <Skeleton className="mt-2 h-5 w-5/6" />

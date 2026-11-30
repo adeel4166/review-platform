@@ -10,7 +10,7 @@ import { MediaStatusList } from "./MediaStatusList";
 type Item = { key: number; file: File; status: "uploading" | "processing" | "failed"; pct: number; reason?: string; durationMs?: number };
 interface Slot { assetId: string; uploadUrl: string; headers: Record<string, string> }
 
-const field = "mt-1 block w-full min-h-target rounded-md border border-border-strong bg-surface px-3 py-2";
+const field = "mt-1 block w-full min-h-target rounded-md border border-transparent bg-bg px-3 py-2 focus:outline-hidden focus:ring-2 focus:ring-primary";
 
 export function ReviewForm({ productId, productName, productHref }: { productId: string; productName: string; productHref: string }) {
   const [rating, setRating] = useState(0);

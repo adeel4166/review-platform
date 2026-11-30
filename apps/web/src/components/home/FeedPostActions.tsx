@@ -44,28 +44,28 @@ export function FeedPostActions({ reviewId, productSlug, helpfulCount }: { revie
   };
 
   return (
-    <div className="flex items-center justify-between px-4 pt-3">
+    <div className="apx-dashed-top mx-6 mt-5 flex items-center justify-between pt-3">
       <div className="flex items-center gap-4">
         <Link
           href={`/products/${productSlug}#rv-${reviewId}`}
           aria-label={`Mark review helpful (${helpfulCount})`}
-          className="inline-flex min-h-target items-center gap-1.5 text-sm font-medium text-text transition-colors hover:text-primary motion-reduce:transition-none"
+          className="inline-flex min-h-target items-center gap-1.5 text-sm font-medium text-text transition-colors hover:text-link motion-reduce:transition-none"
         >
-          <Heart aria-hidden="true" className="h-5 w-5" />
+          <Heart aria-hidden="true" className="apx-like h-5 w-5" />
           {helpfulCount > 0 && <span className="tabular-nums">{helpfulCount}</span>}
         </Link>
         <Link
           href={`/products/${productSlug}#reviews`}
           aria-label="View replies and discussion"
-          className="inline-flex min-h-target items-center text-text transition-colors hover:text-primary motion-reduce:transition-none"
+          className="inline-flex min-h-target items-center text-text transition-colors hover:text-link motion-reduce:transition-none"
         >
-          <MessageCircle aria-hidden="true" className="h-5 w-5" />
+          <MessageCircle aria-hidden="true" className="h-5 w-5 text-primary-hover" />
         </Link>
         <button
           type="button"
           onClick={share}
           aria-label={copied ? "Link copied" : "Copy review link"}
-          className="inline-flex min-h-target items-center gap-1 text-text transition-colors hover:text-primary motion-reduce:transition-none"
+          className="inline-flex min-h-target items-center gap-1 text-text transition-colors hover:text-link motion-reduce:transition-none"
         >
           {copied ? <Check aria-hidden="true" className="h-5 w-5 text-success" /> : <Share2 aria-hidden="true" className="h-5 w-5" />}
         </button>
@@ -75,7 +75,7 @@ export function FeedPostActions({ reviewId, productSlug, helpfulCount }: { revie
         onClick={toggleSave}
         aria-pressed={saved}
         aria-label={saved ? "Remove from saved" : "Save review"}
-        className={`inline-flex min-h-target items-center transition-colors motion-reduce:transition-none ${saved ? "text-primary" : "text-text hover:text-primary"}`}
+        className={`inline-flex min-h-target items-center transition-colors motion-reduce:transition-none ${saved ? "text-link" : "text-text hover:text-link"}`}
       >
         <Bookmark aria-hidden="true" className={`h-5 w-5 ${saved ? "fill-current" : ""}`} />
       </button>

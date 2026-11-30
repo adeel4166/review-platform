@@ -39,8 +39,8 @@ export interface SellerProductItem {
 
 const CATEGORIES = ["Electronics", "Home & Kitchen", "Fashion", "Beauty", "Software & SaaS", "Gaming", "Books", "Fitness", "Automotive", "General"];
 const STORE_PLATFORMS = ["Amazon", "Walmart", "Shopify", "Daraz", "eBay", "Official Store", "Other"];
-const inputCls = "mt-1.5 block h-10 w-full rounded-lg border border-transparent bg-bg-subtle px-3.5 text-sm text-text placeholder:text-text-muted/80 focus:border-border-strong focus:bg-surface focus:outline-hidden focus:ring-2 focus:ring-focus";
-const textareaCls = "mt-1.5 block w-full rounded-lg border border-transparent bg-bg-subtle px-3.5 py-2.5 text-sm text-text placeholder:text-text-muted/80 focus:border-border-strong focus:bg-surface focus:outline-hidden focus:ring-2 focus:ring-focus";
+const inputCls = "mt-1.5 block h-10 w-full rounded-md border border-transparent bg-bg px-3.5 text-sm text-text placeholder:text-text-muted/80 focus:outline-hidden focus:ring-2 focus:ring-primary";
+const textareaCls = "mt-1.5 block w-full rounded-md border border-transparent bg-bg px-3.5 py-2.5 text-sm text-text placeholder:text-text-muted/80 focus:outline-hidden focus:ring-2 focus:ring-primary";
 
 /**
  * Shopify / G2 Vendor Hub–grade Product & Outbound Link Manager:
@@ -203,7 +203,7 @@ export function SellerProductsPanel({
 
       {/* Add Product Drawer Card */}
       {openAdd && canManage && (
-        <form onSubmit={onAddProduct} noValidate className="space-y-4 rounded-2xl border border-border bg-surface p-5 shadow-xs sm:p-6">
+        <form onSubmit={onAddProduct} noValidate className="space-y-4 rounded-lg bg-surface p-5 shadow-sm sm:p-6">
           <div className="flex items-center justify-between border-b border-border pb-3">
             <h3 className="text-sm font-bold text-text">Add new product listing</h3>
             <span className="text-[11px] font-medium text-text-muted">Published immediately to catalog</span>
@@ -241,7 +241,7 @@ export function SellerProductsPanel({
 
             <div className="sm:col-span-2">
               <label htmlFor="sp-url" className="flex items-center gap-1.5 text-xs font-semibold text-text-muted">
-                <Link2 aria-hidden="true" className="h-3.5 w-3.5 text-primary" />
+                <Link2 aria-hidden="true" className="h-3.5 w-3.5 text-link" />
                 <span>Product buy link (Amazon / Walmart / Shopify / Store URL) *</span>
               </label>
               <input
@@ -262,7 +262,7 @@ export function SellerProductsPanel({
 
             <div className="sm:col-span-2">
               <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-border-strong bg-bg-subtle/60 px-4 py-3.5 text-xs font-medium text-text-muted transition-colors hover:bg-bg-subtle hover:text-text">
-                <ImagePlus aria-hidden="true" className="h-4 w-4 text-primary" />
+                <ImagePlus aria-hidden="true" className="h-4 w-4 text-link" />
                 <span>{imageFile ? `${imageFile.name} (${(imageFile.size / (1024 * 1024)).toFixed(1)} MB · auto-optimized)` : "Upload product cover photo (JPEG, PNG, WebP · compressed automatically)"}</span>
                 <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setImageFile(e.target.files?.[0] ?? null)} className="sr-only" />
               </label>
@@ -289,7 +289,7 @@ export function SellerProductsPanel({
       )}
 
       {/* Catalog Search & Status Filter Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-3.5 shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-surface p-3.5 shadow-sm">
         <div className="relative min-w-[200px] flex-1">
           <Search aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
           <input
@@ -307,7 +307,7 @@ export function SellerProductsPanel({
               type="button"
               onClick={() => setStatusFilter(st)}
               className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
-                statusFilter === st ? "bg-text text-bg" : "bg-bg-subtle text-text-muted hover:text-text"
+                statusFilter === st ? "bg-primary text-on-primary shadow-glow" : "bg-bg text-text-muted hover:bg-primary-subtle hover:text-link"
               }`}
             >
               {st === "ALL" ? `All (${products.length})` : st === "ACTIVE" ? "Active" : "Archived"}
@@ -334,7 +334,7 @@ export function SellerProductsPanel({
           {filtered.map((p) => {
             const isEditing = editingId === p.id;
             return (
-              <li key={p.id} className="rounded-2xl border border-border bg-surface p-4 shadow-xs transition-all hover:border-border-strong">
+              <li key={p.id} className="rounded-lg bg-surface p-4 shadow-sm transition-all">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
                   {/* Thumbnail */}
                   <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-border bg-bg-subtle">
@@ -350,7 +350,7 @@ export function SellerProductsPanel({
                   {/* Product Info */}
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Link href={`/products/${p.slug}`} className="truncate text-sm font-bold text-text hover:text-primary hover:underline">
+                      <Link href={`/products/${p.slug}`} className="truncate text-sm font-bold text-text hover:text-link hover:underline">
                         {p.name}
                       </Link>
                       <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${p.status === "ACTIVE" ? "bg-success-bg text-success" : "bg-bg-subtle text-text-muted"}`}>
@@ -358,7 +358,7 @@ export function SellerProductsPanel({
                       </span>
                       {p.storePlatform && (
                         <span className="inline-flex items-center gap-1 rounded-full border border-border bg-bg-subtle px-2 py-0.5 text-[10px] font-semibold text-text">
-                          <Link2 aria-hidden="true" className="h-2.5 w-2.5 text-primary" />
+                          <Link2 aria-hidden="true" className="h-2.5 w-2.5 text-link" />
                           {p.storePlatform}
                         </span>
                       )}
@@ -373,7 +373,7 @@ export function SellerProductsPanel({
                         <Star aria-hidden="true" className="h-3.5 w-3.5 fill-current text-star" />
                         {p.ratingAverage.toFixed(1)} ({p.reviewCount} reviews)
                       </span>
-                      <span className="inline-flex items-center gap-1 font-semibold tabular-nums text-primary">
+                      <span className="inline-flex items-center gap-1 font-semibold tabular-nums text-link">
                         <MousePointerClick aria-hidden="true" className="h-3.5 w-3.5" />
                         {p.outboundClicks} store clicks
                       </span>
@@ -382,7 +382,7 @@ export function SellerProductsPanel({
                     {p.purchaseUrl ? (
                       <p className="truncate text-[11px] text-text-muted">
                         Buy link:{" "}
-                        <a href={p.purchaseUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                        <a href={p.purchaseUrl} target="_blank" rel="noopener noreferrer" className="text-link hover:underline">
                           {p.purchaseUrl}
                         </a>
                       </p>

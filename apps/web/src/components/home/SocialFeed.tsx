@@ -137,36 +137,56 @@ export async function SocialFeed({
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
+      {/* ApexFans story ring strip */}
+      <section aria-label="Highlights" className="overflow-hidden rounded-lg bg-surface px-5 py-5 shadow-sm">
+        <ul className="flex gap-4 overflow-x-auto pb-1">
+          {highlights.map((h) => {
+            const Icon = h.icon;
+            return (
+              <li key={`${h.href}-${h.label}`} className="shrink-0">
+                <Link href={h.href} className="group flex w-[74px] flex-col items-center gap-1.5 text-center transition-transform hover:-translate-y-0.5 motion-reduce:transition-none">
+                  <span className={`inline-flex h-[68px] w-[68px] items-center justify-center rounded-full p-[2.5px] ${h.accent ? "apx-story-ring" : "bg-border-strong/40"}`}>
+                    <span className="flex h-full w-full items-center justify-center rounded-full border-2 border-surface bg-primary-subtle text-link">
+                      <Icon aria-hidden="true" className="h-6 w-6" strokeWidth={1.6} />
+                    </span>
+                  </span>
+                  <span className="w-full truncate text-[0.72rem] font-medium text-text-muted group-hover:text-link">{h.label}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
       {/* ApexFans-style Inline Quick Composer Card */}
-      <section aria-label="Quick create" className="rounded-2xl border border-border bg-surface p-3.5 shadow-xs">
+      <section aria-label="Quick create" className="rounded-lg bg-surface p-5 shadow-sm">
         <div className="flex items-center gap-3">
-          <Avatar name={viewerName} size="sm" />
+          <Avatar name={viewerName} size="md" />
           <Link
             href="/create"
-            className="flex-1 rounded-full border border-border bg-bg-subtle px-4 py-2 text-sm text-text-muted transition-colors hover:border-border-strong hover:text-text"
+            className="flex min-h-[3.25rem] flex-1 items-center rounded-md bg-bg px-4 text-[0.95rem] text-text-muted transition-shadow hover:ring-2 hover:ring-primary/40"
           >
             Share a photo, reel, or product review…
           </Link>
         </div>
-        <div className="mt-3 grid grid-cols-3 gap-2 border-t border-border pt-2.5">
+        <div className="apx-dashed-top mt-4 grid grid-cols-3 gap-2.5 pt-4">
           <Link
             href="/create?mode=PHOTO"
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg text-xs font-semibold text-text-muted transition-colors hover:bg-bg-subtle hover:text-text"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-bg text-[0.8rem] font-semibold text-text-muted transition-colors hover:bg-primary-subtle hover:text-link"
           >
-            <ImagePlus aria-hidden="true" className="h-4 w-4 text-primary" strokeWidth={1.8} />
+            <ImagePlus aria-hidden="true" className="h-4 w-4 text-link" strokeWidth={1.8} />
             <span>Photo</span>
           </Link>
           <Link
             href="/create?mode=REEL"
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg text-xs font-semibold text-text-muted transition-colors hover:bg-bg-subtle hover:text-text"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-bg text-[0.8rem] font-semibold text-text-muted transition-colors hover:bg-primary-subtle hover:text-link"
           >
-            <Film aria-hidden="true" className="h-4 w-4 text-primary" strokeWidth={1.8} />
+            <Film aria-hidden="true" className="h-4 w-4 text-link" strokeWidth={1.8} />
             <span>Reel</span>
           </Link>
           <Link
             href="/create?mode=REVIEW"
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg text-xs font-semibold text-text-muted transition-colors hover:bg-bg-subtle hover:text-text"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-bg text-[0.8rem] font-semibold text-text-muted transition-colors hover:bg-primary-subtle hover:text-link"
           >
             <Star aria-hidden="true" className="h-4 w-4 text-star" strokeWidth={1.8} />
             <span>Review</span>
@@ -188,10 +208,10 @@ export async function SocialFeed({
             key={tab.key}
             href={tab.href}
             aria-current={filter === tab.key ? "page" : undefined}
-            className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+            className={`shrink-0 rounded-full border px-3.5 py-1 text-[0.85rem] font-semibold transition-colors ${
               filter === tab.key
-                ? "border-text bg-text text-bg"
-                : "border-border bg-surface text-text-muted hover:text-text"
+                ? "border-primary bg-primary text-on-primary shadow-glow"
+                : "border-surface bg-surface text-text-muted hover:border-primary hover:bg-primary hover:text-on-primary"
             }`}
           >
             {tab.label}
@@ -199,50 +219,29 @@ export async function SocialFeed({
         ))}
       </nav>
 
-      {/* Instagram-style Stories / Highlights strip */}
-      <section aria-label="Highlights" className="overflow-hidden rounded-2xl border border-border bg-surface px-3 py-3.5 shadow-xs">
-        <ul className="flex gap-4 overflow-x-auto pb-1">
-          {highlights.map((h) => {
-            const Icon = h.icon;
-            return (
-              <li key={`${h.href}-${h.label}`} className="shrink-0">
-                <Link href={h.href} className="group flex w-16 flex-col items-center gap-1.5 text-center">
-                  <span className={`inline-flex h-14 w-14 items-center justify-center rounded-full p-[2.5px] transition-transform group-hover:scale-105 motion-reduce:transition-none ${h.accent ? "bg-gradient-brand" : "bg-border-strong/40"}`}>
-                    <span className="flex h-full w-full items-center justify-center rounded-full border-2 border-surface bg-bg-subtle text-text">
-                      <Icon aria-hidden="true" className="h-5 w-5 text-primary" />
-                    </span>
-                  </span>
-                  <span className="w-full truncate text-[11px] font-medium text-text-muted group-hover:text-text">{h.label}</span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
       {/* Instagram-style Vertical Feed (Photos, Reels & Product Reviews) */}
       {feedItems.length === 0 ? (
-        <section className="rounded-xl border border-border bg-surface p-8 text-center">
-          <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-full border border-border bg-bg-subtle text-text">
+        <section className="rounded-lg bg-surface p-10 text-center shadow-sm">
+          <div className="apx-tile apx-tile-purple mx-auto h-16 w-16 rounded-2xl">
             <PenLine aria-hidden="true" className="h-5 w-5" strokeWidth={1.75} />
           </div>
-          <h2 className="mt-4 text-lg font-semibold tracking-tight text-text">No posts yet</h2>
+          <h2 className="mt-4 text-lg font-bold text-text">No posts yet</h2>
           <p className="mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-text-muted">
             Share a photo, upload a short video reel, or write your first product review to start the feed.
           </p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-            <Link href="/create" className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover">
+            <Link href="/create" className="apx-btn apx-btn-pill">
               <PenLine aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
               Create post
             </Link>
-            <Link href="/products" className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-surface px-4 text-sm font-medium text-text transition-colors hover:bg-bg-subtle">
+            <Link href="/products" className="apx-btn-soft min-h-[2.9rem] rounded-full px-6 text-sm">
               <Compass aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
               Explore
             </Link>
           </div>
         </section>
       ) : (
-        <div className="space-y-5">
+        <div className="space-y-6">
           {feedItems.map((item) => {
             if (item.type === "POST") {
               const p = item.post;
@@ -251,19 +250,19 @@ export async function SocialFeed({
               const date = new Date(p.createdAt).toISOString().slice(0, 10);
               const hasTrustRing = p.author.trustBand === "HIGH";
               return (
-                <article key={`post-${p.id}`} className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
-                  <div className="flex items-center justify-between gap-3 px-4 py-3">
+                <article key={`post-${p.id}`} className="overflow-hidden rounded-lg bg-surface pb-1 shadow-sm">
+                  <div className="flex items-center justify-between gap-3 px-6 pb-4 pt-6">
                     <div className="flex min-w-0 items-center gap-3">
-                      <Link href={`/u/${p.author.handle}`} className={`shrink-0 rounded-full p-[2px] ${hasTrustRing ? "bg-gradient-brand" : "bg-border"}`}>
+                      <Link href={`/u/${p.author.handle}`} className={`shrink-0 rounded-full p-[2px] ${hasTrustRing ? "apx-story-ring" : "bg-transparent"}`}>
                         <span className="block rounded-full border-2 border-surface">
                           <Avatar name={p.author.displayName} size="sm" />
                         </span>
                       </Link>
                       <div className="min-w-0">
-                        <Link href={`/u/${p.author.handle}`} className="block truncate text-sm font-semibold text-text hover:underline">
+                        <Link href={`/u/${p.author.handle}`} className="block truncate text-[0.95rem] font-semibold text-link hover:text-primary-hover">
                           @{p.author.handle}
                         </Link>
-                        <p className="truncate text-xs text-text-muted">{isVideo ? "Reel" : "Photo"} · {date}</p>
+                        <p className="truncate text-[0.8rem] text-text-muted">{isVideo ? "Reel" : "Photo"} · {date}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -276,7 +275,7 @@ export async function SocialFeed({
                       )}
                       <Link
                         href={`/p/${p.id}`}
-                        className="shrink-0 rounded-full bg-bg-subtle px-3 py-1 text-xs font-semibold text-text hover:bg-primary-subtle hover:text-on-primary-subtle"
+                        className="shrink-0 rounded-full bg-primary-subtle px-4 py-1.5 text-xs font-bold text-on-primary-subtle transition-colors hover:bg-primary hover:text-on-primary"
                       >
                         Open
                       </Link>
@@ -285,7 +284,7 @@ export async function SocialFeed({
 
                   {url && (
                     isVideo ? (
-                      <div className="relative aspect-[4/5] max-h-[540px] w-full overflow-hidden border-y border-border bg-bg-inverse">
+                      <div className="relative mx-6 aspect-[4/5] max-h-[540px] w-[calc(100%-3rem)] overflow-hidden rounded-[14px] bg-bg-inverse">
                         <video src={url} controls playsInline preload="metadata" className="h-full w-full object-contain" />
                         <span className="pointer-events-none absolute start-3 top-3 inline-flex items-center gap-1 rounded-full bg-bg-inverse/80 px-2.5 py-0.5 text-[11px] font-semibold text-on-primary">
                           <Film aria-hidden="true" className="h-3 w-3" />
@@ -293,8 +292,8 @@ export async function SocialFeed({
                         </span>
                       </div>
                     ) : (
-                      <Link href={`/p/${p.id}`} className="relative block aspect-square max-h-[540px] w-full overflow-hidden border-y border-border bg-bg-subtle">
-                        <img src={url} alt={p.caption || `${p.author.displayName}'s photo`} loading="lazy" className="h-full w-full object-cover" />
+                      <Link href={`/p/${p.id}`} className="group/media relative mx-6 block aspect-square max-h-[540px] w-[calc(100%-3rem)] overflow-hidden rounded-[14px] bg-bg">
+                        <img src={url} alt={p.caption || `${p.author.displayName}'s photo`} loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover/media:scale-[1.03] motion-reduce:transition-none" />
                       </Link>
                     )
                   )}
@@ -324,18 +323,18 @@ export async function SocialFeed({
             const hasTrustRing = r.author.trustBand === "HIGH" || isVerified;
 
             return (
-              <article key={`review-${r.id}`} className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+              <article key={`review-${r.id}`} className="overflow-hidden rounded-lg bg-surface pb-1 shadow-sm">
                 {/* Post Header */}
-                <div className="flex items-center justify-between gap-3 px-4 py-3">
+                <div className="flex items-center justify-between gap-3 px-6 pb-4 pt-6">
                   <div className="flex min-w-0 items-center gap-3">
-                    <Link href={`/u/${r.author.handle}`} className={`shrink-0 rounded-full p-[2px] ${hasTrustRing ? "bg-gradient-brand" : "bg-border"}`}>
+                    <Link href={`/u/${r.author.handle}`} className={`shrink-0 rounded-full p-[2px] ${hasTrustRing ? "apx-story-ring" : "bg-transparent"}`}>
                       <span className="block rounded-full border-2 border-surface">
                         <Avatar name={r.author.displayName} size="sm" />
                       </span>
                     </Link>
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <Link href={`/u/${r.author.handle}`} className="truncate text-sm font-semibold text-text hover:underline">
+                        <Link href={`/u/${r.author.handle}`} className="truncate text-[0.95rem] font-semibold text-link hover:text-primary-hover">
                           @{r.author.handle}
                         </Link>
                         {isVerified && (
@@ -353,7 +352,7 @@ export async function SocialFeed({
                   </div>
                   <Link
                     href={`/products/${r.product.slug}`}
-                    className="shrink-0 rounded-full bg-bg-subtle px-3 py-1 text-xs font-semibold text-text hover:bg-primary-subtle hover:text-on-primary-subtle"
+                    className="shrink-0 rounded-full bg-primary-subtle px-4 py-1.5 text-xs font-bold text-on-primary-subtle transition-colors hover:bg-primary hover:text-on-primary"
                   >
                     Review
                   </Link>
@@ -361,7 +360,7 @@ export async function SocialFeed({
 
                 {/* Visual Media Stage (Video Reel, Uploaded Photo, Product Image, or Clean Rating Card) */}
                 {videoUrl ? (
-                  <div className="relative aspect-[4/3] w-full overflow-hidden border-y border-border bg-bg-inverse">
+                  <div className="relative mx-6 aspect-[4/3] w-[calc(100%-3rem)] overflow-hidden rounded-[14px] bg-bg-inverse">
                     <video src={videoUrl} controls playsInline preload="metadata" className="h-full w-full object-contain" />
                     <span className="pointer-events-none absolute start-3 top-3 inline-flex items-center gap-1 rounded-full bg-bg-inverse/80 px-2.5 py-0.5 text-[11px] font-semibold text-on-primary">
                       <Film aria-hidden="true" className="h-3 w-3" />
@@ -369,7 +368,7 @@ export async function SocialFeed({
                     </span>
                   </div>
                 ) : (
-                  <Link href={`/products/${r.product.slug}`} className="relative block aspect-[4/3] w-full overflow-hidden border-y border-border bg-bg-subtle">
+                  <Link href={`/products/${r.product.slug}`} className="relative mx-6 block aspect-[4/3] w-[calc(100%-3rem)] overflow-hidden rounded-[14px] bg-bg">
                     {imgUrl ? (
                       <img
                         src={imgUrl}
@@ -400,15 +399,15 @@ export async function SocialFeed({
                 <FeedPostActions reviewId={r.id} productSlug={r.product.slug} helpfulCount={r.helpfulCount} />
 
                 {/* Caption */}
-                <div className="px-4 pb-4 pt-1">
+                <div className="px-6 pb-6 pt-1">
                   <div className="flex items-center gap-2">
                     <Stars value={r.rating} />
                     <span className="text-xs font-medium text-text-muted">{r.product.category.name}</span>
                   </div>
-                  <h3 className="mt-1.5 text-base font-semibold text-text">
+                  <h3 className="mt-2 text-base font-bold text-text">
                     <Link href={`/products/${r.product.slug}#rv-${r.id}`} className="hover:underline">{r.title}</Link>
                   </h3>
-                  <p className="mt-1 line-clamp-3 text-sm leading-relaxed text-text-muted">
+                  <p className="mt-1 line-clamp-3 text-[0.925rem] leading-relaxed text-text-muted">
                     <Link href={`/u/${r.author.handle}`} className="me-1.5 font-semibold text-text hover:underline">@{r.author.handle}</Link>
                     {r.body}
                   </p>
@@ -425,8 +424,8 @@ export async function SocialFeed({
 export function SocialFeedFallback() {
   return (
     <div aria-hidden="true" className="space-y-5">
-      <div className="h-24 rounded-2xl border border-border bg-surface" />
-      <div className="h-96 rounded-2xl border border-border bg-surface" />
+      <div className="h-24 rounded-lg bg-surface shadow-sm" />
+      <div className="h-96 rounded-lg bg-surface shadow-sm" />
     </div>
   );
 }

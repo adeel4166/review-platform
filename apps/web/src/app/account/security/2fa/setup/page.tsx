@@ -30,7 +30,7 @@ export default async function TwoFactorSetupPage() {
           <span>Back to settings</span>
         </Link>
         <div className="flex items-center gap-3">
-          <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-primary-subtle text-primary">
+          <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-primary-subtle text-link">
             <Shield aria-hidden="true" className="h-5 w-5" strokeWidth={1.8} />
           </span>
           <div>
@@ -47,9 +47,9 @@ export default async function TwoFactorSetupPage() {
       />
 
       {/* Card 2: Authenticator App (TOTP) */}
-      <section className="rounded-2xl border border-border bg-surface p-5 shadow-xs sm:p-6">
+      <section className="rounded-lg bg-surface p-5 shadow-sm sm:p-6">
         <div className="mb-4 flex flex-wrap items-start gap-3.5 border-b border-border pb-4">
-          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-subtle text-primary">
+          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-subtle text-link">
             <Smartphone aria-hidden="true" className="h-5 w-5" strokeWidth={1.8} />
           </span>
           <div className="min-w-0 flex-1">

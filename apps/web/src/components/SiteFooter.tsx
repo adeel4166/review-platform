@@ -1,19 +1,19 @@
 import Link from "next/link";
 import { t } from "@/i18n/en";
-import { BrandMark } from "./BrandMark";
+import { BrandWordmark } from "./BrandMark";
 
-const linkClass = "inline-flex items-center text-xs text-text-muted transition-colors hover:text-text hover:underline motion-reduce:transition-none";
+const linkClass = "inline-flex items-center text-[0.85rem] font-medium text-text-muted transition-colors hover:text-link motion-reduce:transition-none";
 
+/** Slim ApexFans-style footer that lives at the bottom of the content column (the sidebar carries primary navigation). */
 export function SiteFooter() {
   return (
-    <footer className="mt-12 border-t border-border bg-bg pb-20 md:pb-8">
-      <div className="mx-auto max-w-[1040px] px-4 py-8 md:px-6">
-        <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-          <Link href="/" className="inline-flex items-center gap-2 text-sm font-semibold tracking-tight text-text">
-            <BrandMark className="h-5 w-5 text-text" />
-            <span>{t("app.name")}</span>
+    <footer className="mt-12 border-t border-border">
+      <div className="mx-auto max-w-[1180px] px-4 py-8 md:px-6 lg:px-8">
+        <div className="flex flex-col items-start justify-between gap-5 sm:flex-row sm:items-center">
+          <Link href="/" aria-label={`${t("app.name")} home`} className="inline-flex items-center">
+            <BrandWordmark className="!text-[1.1rem]" />
           </Link>
-          <nav aria-label={t("footer.label")} className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <nav aria-label={t("footer.label")} className="flex flex-wrap items-center gap-x-6 gap-y-2">
             <Link className={linkClass} href="/products">{t("footer.browse")}</Link>
             <Link className={linkClass} href="/compare">{t("compare.h1")}</Link>
             <Link className={linkClass} href="/trust/verified-purchases">{t("footer.trust")}</Link>
@@ -21,9 +21,9 @@ export function SiteFooter() {
             <Link className={linkClass} href="/appeals/new">{t("footer.appeals")}</Link>
           </nav>
         </div>
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4 text-xs text-text-muted">
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-border pt-5 text-xs text-text-muted">
           <p>{t("footer.copyright", { year: 2026 })}</p>
-          <p><Link className="hover:text-text hover:underline" href="/trust/verified-purchases">{t("footer.moderated")}</Link></p>
+          <p><Link className="font-medium transition-colors hover:text-link" href="/trust/verified-purchases">{t("footer.moderated")}</Link></p>
         </div>
       </div>
     </footer>

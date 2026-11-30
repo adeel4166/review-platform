@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { axe, toHaveNoViolations } from "jest-axe";
 import { describe, expect, it, vi } from "vitest";
 import Home from "@/app/page";
-import { SiteHeader } from "@/components/SiteHeader";
+import { AppTopBar as SiteHeader } from "@/components/shell/AppTopBar";
 import { SiteFooter } from "@/components/SiteFooter";
 import { ReviewForm } from "@/components/ReviewForm";
 import { ReviewCard, type PublicReview } from "@/components/ReviewCard";
@@ -16,7 +16,7 @@ import { RatingHistogram, parseHistogram } from "./RatingHistogram";
 import { ProductCardSkeleton, SkeletonRegion } from "./Skeleton";
 
 expect.extend(toHaveNoViolations);
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => undefined, refresh: () => undefined }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => undefined, refresh: () => undefined }), usePathname: () => "/" }));
 
 async function check(el: ReactElement, h1 = true) {
   document.body.innerHTML = `${renderToStaticMarkup(createElement(SiteHeader))}<main>${h1 ? "<h1>Page</h1>" : ""}${renderToStaticMarkup(el)}</main>${renderToStaticMarkup(createElement(SiteFooter))}`;

@@ -7,7 +7,7 @@ import { ApiError, api } from "@/lib/upload";
 export type VoteValue = "HELPFUL" | "NOT_HELPFUL";
 interface VoteResult { value: VoteValue | null; helpfulCount: number; notHelpfulCount: number }
 
-const btn = "inline-flex min-h-target min-w-target items-center justify-center gap-1 rounded-md border border-border-strong bg-surface px-3 font-medium aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary disabled:opacity-60";
+const btn = "inline-flex min-h-target min-w-target items-center justify-center gap-1 rounded-md border border-border bg-surface hover:border-primary hover:text-link px-3 font-medium aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-on-primary disabled:opacity-60";
 
 export function voteErrorKey(e: unknown): MessageKey {
   const code = e instanceof ApiError ? e.code : "";

@@ -1,4 +1,4 @@
-const sizes = { sm: "h-8 w-8 text-xs", md: "h-10 w-10 text-sm", lg: "h-16 w-16 text-xl" } as const;
+const sizes = { sm: "h-8 w-8 text-xs", md: "h-11 w-11 text-sm", lg: "h-16 w-16 text-xl" } as const;
 
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -29,7 +29,7 @@ export function Avatar({
     );
   }
   return (
-    <span aria-hidden="true" className={`inline-flex shrink-0 items-center justify-center rounded-full bg-info-bg font-semibold text-info ${sizes[size]} ${className}`}>
+    <span aria-hidden="true" className={`inline-flex shrink-0 items-center justify-center rounded-full bg-primary-subtle font-bold text-on-primary-subtle ${sizes[size]} ${className}`}>
       {initials(name)}
     </span>
   );

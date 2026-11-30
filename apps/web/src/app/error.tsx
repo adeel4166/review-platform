@@ -15,7 +15,7 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
         {error.digest && <p className="mt-2 font-mono text-sm text-text-muted">{error.digest}</p>}
         <div className="mt-4 flex gap-2">
           <button type="button" onClick={reset} className="min-h-target rounded-md bg-primary px-4 font-semibold text-on-primary">{t("state.error.retry")}</button>
-          <Link href="/" className="inline-flex min-h-target items-center rounded-md border border-border-strong px-4">{t("state.error.home")}</Link>
+          <Link href="/" className="inline-flex min-h-target items-center rounded-md border border-border px-4">{t("state.error.home")}</Link>
         </div>
       </div>
     </main>

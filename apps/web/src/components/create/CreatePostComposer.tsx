@@ -38,7 +38,7 @@ const FILTERS: { key: string; label: string; style: string }[] = [
   { key: "fade", label: "Fade", style: "contrast-90 brightness-105 saturate-90" },
 ];
 
-const inputCls = "mt-1.5 block w-full rounded-lg border border-transparent bg-bg-subtle px-3.5 py-2.5 text-sm text-text transition-colors placeholder:text-text-muted/80 focus:border-border-strong focus:bg-surface focus:outline-hidden focus:ring-2 focus:ring-focus motion-reduce:transition-none";
+const inputCls = "mt-1.5 block w-full rounded-md border border-transparent bg-bg px-3.5 py-2.5 text-sm text-text transition-colors placeholder:text-text-muted/80 focus:outline-hidden focus:ring-2 focus:ring-primary motion-reduce:transition-none";
 
 /**
  * Split-screen Social Media Creator Studio (Instagram Web + TikTok Studio + ApexFans aesthetic):
@@ -276,7 +276,7 @@ export function CreatePostComposer({
   const activeFilter = FILTERS.find((f) => f.key === filterKey) ?? FILTERS[0]!;
 
   return (
-    <form onSubmit={onSubmit} noValidate className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
+    <form onSubmit={onSubmit} noValidate className="overflow-hidden rounded-lg bg-surface shadow-sm">
       {/* Studio Top Bar (Instagram Web Create Modal style) */}
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-6">
         <Link href="/" className="inline-flex items-center gap-1.5 text-sm font-medium text-text-muted transition-colors hover:text-text">
@@ -512,7 +512,7 @@ export function CreatePostComposer({
                         key={tag}
                         type="button"
                         onClick={() => appendTag(tag)}
-                        className="rounded-full border border-border bg-bg-subtle px-2.5 py-1 text-[11px] font-medium text-text-muted transition-colors hover:border-primary hover:text-primary"
+                        className="rounded-full border border-border bg-bg-subtle px-2.5 py-1 text-[11px] font-medium text-text-muted transition-colors hover:border-primary hover:text-link"
                       >
                         {tag}
                       </button>
@@ -596,7 +596,7 @@ export function CreatePostComposer({
                         <button
                           type="button"
                           onClick={() => setProductMode((m) => (m === "existing" ? "new" : "existing"))}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-link hover:underline"
                         >
                           <Plus aria-hidden="true" className="h-3.5 w-3.5" />
                           {productMode === "existing" ? "Add new product" : "Choose existing"}

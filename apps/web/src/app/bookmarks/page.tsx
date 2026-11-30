@@ -48,7 +48,7 @@ export default async function BookmarksPage() {
             <span>Back to feed</span>
           </Link>
           <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-text">
-            <Bookmark aria-hidden="true" className="h-5 w-5 text-primary" />
+            <Bookmark aria-hidden="true" className="h-5 w-5 text-link" />
             <span>Saved posts</span>
           </h1>
           <p className="mt-1 text-sm text-text-muted">Only you can see what you&apos;ve bookmarked.</p>
@@ -94,7 +94,7 @@ export default async function BookmarksPage() {
                   )}
                   {isVideo && (
                     <span className="absolute end-2 top-2 inline-flex items-center gap-1 rounded-full bg-surface/90 px-2 py-0.5 text-[10px] font-semibold text-text backdrop-blur-xs">
-                      <Film aria-hidden="true" className="h-3 w-3 text-primary" />
+                      <Film aria-hidden="true" className="h-3 w-3 text-link" />
                       <span className="hidden sm:inline">Reel</span>
                     </span>
                   )}

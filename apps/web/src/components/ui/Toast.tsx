@@ -23,9 +23,9 @@ function ToastView({ item, onClose }: { item: ToastItem; onClose: (id: number) =
     <div role={item.variant === "error" ? "alert" : "status"} data-testid="toast"
       onMouseEnter={() => { paused.current = true; }} onMouseLeave={() => { paused.current = false; }}
       onFocus={() => { paused.current = true; }} onBlur={() => { paused.current = false; }}
-      className={`flex items-start gap-3 rounded-lg p-3 shadow-xl ${tone[item.variant]}`}>
+      className={`flex items-start gap-3 rounded-md p-3.5 shadow-lg ring-1 ring-inset ring-current/10 ${tone[item.variant]}`}>
       <p className="flex-1 text-sm font-medium">{item.message}</p>
-      <button type="button" onClick={() => onClose(item.id)} aria-label={t("toast.dismiss")} className="inline-flex min-h-target min-w-target items-center justify-center rounded-md">
+      <button type="button" onClick={() => onClose(item.id)} aria-label={t("toast.dismiss")} className="inline-flex min-h-target min-w-target items-center justify-center rounded-full hover:bg-current/10">
         <span aria-hidden="true">×</span>
       </button>
     </div>

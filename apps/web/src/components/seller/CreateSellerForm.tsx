@@ -16,8 +16,8 @@ const INDUSTRIES = [
   "Other",
 ];
 
-const inputCls = "mt-1.5 block h-11 w-full rounded-lg border border-transparent bg-bg-subtle px-3.5 text-sm text-text transition-colors placeholder:text-text-muted/80 focus:border-border-strong focus:bg-surface focus:outline-hidden focus:ring-2 focus:ring-focus motion-reduce:transition-none";
-const textareaCls = "mt-1.5 block w-full rounded-lg border border-transparent bg-bg-subtle px-3.5 py-2.5 text-sm text-text transition-colors placeholder:text-text-muted/80 focus:border-border-strong focus:bg-surface focus:outline-hidden focus:ring-2 focus:ring-focus motion-reduce:transition-none";
+const inputCls = "mt-1.5 block h-11 w-full rounded-md border border-transparent bg-bg px-3.5 text-sm text-text transition-colors placeholder:text-text-muted/80 focus:outline-hidden focus:ring-2 focus:ring-primary motion-reduce:transition-none";
+const textareaCls = "mt-1.5 block w-full rounded-md border border-transparent bg-bg px-3.5 py-2.5 text-sm text-text transition-colors placeholder:text-text-muted/80 focus:outline-hidden focus:ring-2 focus:ring-primary motion-reduce:transition-none";
 
 /** Real-world brand & seller onboarding form (Shopify / Trustpilot Business / ApexFans aesthetic). */
 export function CreateSellerForm() {

@@ -13,7 +13,7 @@ export function TooltipContent({ className, sideOffset = 6, ...props }: React.Co
     <T.Portal>
       <T.Content
         sideOffset={sideOffset}
-        className={cn("z-50 rounded-md bg-text px-3 py-1.5 text-xs text-bg shadow-md data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0", className)}
+        className={cn("z-50 rounded-sm bg-text px-2.5 py-1 text-xs font-semibold text-bg shadow-md data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0", className)}
         {...props}
       />
     </T.Portal>

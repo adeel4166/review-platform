@@ -10,7 +10,7 @@ export function profileErrorKey(e: unknown) {
   return c === "handle_taken" ? "profile.err.taken" as const : c === "handle_change_limit" ? "profile.err.limit" as const : "profile.err.generic" as const;
 }
 
-const inputCls = "mt-1.5 block w-full rounded-lg border border-border bg-bg-subtle px-3.5 py-2.5 text-sm text-text transition-colors focus:border-border-strong focus:bg-surface focus:outline-hidden focus:ring-2 focus:ring-focus motion-reduce:transition-none";
+const inputCls = "mt-1.5 block w-full rounded-md border border-transparent bg-bg px-3.5 py-2.5 text-sm text-text transition-colors focus:outline-hidden focus:ring-2 focus:ring-primary motion-reduce:transition-none";
 
 export function ProfileEditor({ initial }: { initial: { handle: string; displayName: string; bio: string | null } }) {
   const [v, setV] = useState({ handle: initial.handle, displayName: initial.displayName, bio: initial.bio ?? "" });

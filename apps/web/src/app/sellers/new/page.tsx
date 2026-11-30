@@ -19,8 +19,8 @@ export default async function NewSellerPage() {
 
       <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
         {/* Left Value Proposition Card */}
-        <aside className="space-y-4 rounded-2xl border border-border bg-surface p-6 shadow-xs lg:col-span-5">
-          <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-primary-subtle text-primary">
+        <aside className="space-y-4 rounded-lg bg-surface p-6 shadow-sm lg:col-span-5">
+          <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-primary-subtle text-link">
             <Store aria-hidden="true" className="h-5 w-5" strokeWidth={1.8} />
           </span>
           <h1 className="text-2xl font-bold tracking-tight text-text">Launch your Brand Hub</h1>
@@ -29,11 +29,11 @@ export default async function NewSellerPage() {
           </p>
           <ul className="space-y-3 border-t border-border pt-4 text-xs text-text-muted">
             <li className="flex items-start gap-2.5">
-              <Package aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+              <Package aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-link" />
               <span><strong className="text-text">Official Product Catalog:</strong> Publish products with optimized photography.</span>
             </li>
             <li className="flex items-start gap-2.5">
-              <BarChart3 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+              <BarChart3 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-link" />
               <span><strong className="text-text">Live Rating Tracking:</strong> Monitor ratings and review volume across every SKU.</span>
             </li>
             <li className="flex items-start gap-2.5">
@@ -44,7 +44,7 @@ export default async function NewSellerPage() {
         </aside>
 
         {/* Right Clean Onboarding Form */}
-        <section className="rounded-2xl border border-border bg-surface p-6 shadow-xs lg:col-span-7 sm:p-7">
+        <section className="rounded-lg bg-surface p-6 shadow-sm lg:col-span-7 sm:p-7">
           <h2 className="text-lg font-bold tracking-tight text-text">Business details</h2>
           <p className="mt-1 text-xs text-text-muted">Provide accurate brand details so customers can recognize and trust your storefront.</p>
           <div className="mt-5">

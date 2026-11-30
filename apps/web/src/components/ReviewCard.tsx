@@ -38,7 +38,7 @@ export interface ViewerCtx { signedIn: boolean; loginHref: string }
 export function ReviewCard({ review: r, replyBox, ownBox, viewer }: { review: PublicReview; replyBox?: ReactNode; ownBox?: ReactNode; viewer?: ViewerCtx }) {
   const date = r.publishedAt ? new Date(r.publishedAt).toISOString().slice(0, 10) : null;
   return (
-    <article className="rounded-2xl border border-border bg-surface p-4 shadow-sm transition-shadow hover:shadow-md motion-reduce:transition-none md:p-6" aria-labelledby={`rv-${r.id}`}>
+    <article className="rounded-lg bg-surface p-4 shadow-sm transition-shadow hover:shadow-md motion-reduce:transition-none md:p-6" aria-labelledby={`rv-${r.id}`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-text-muted">
         <Avatar name={r.author.displayName} size="sm" />
         <span className="font-medium text-text">{r.author.displayName}</span>

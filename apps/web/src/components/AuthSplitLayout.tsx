@@ -1,12 +1,14 @@
 import type { ReactNode } from "react";
-import { BrandMark } from "./BrandMark";
+import Link from "next/link";
+import { BrandWordmark } from "./BrandMark";
 import { t } from "@/i18n/en";
 
 /**
- * Full-height ApexFans-inspired split-screen authentication layout:
- * - Left 50% (desktop): full-bleed atmospheric editorial photography with bold brand typography at bottom-left.
- * - Right 50%: pure clean surface with centered auth form.
- * - Mobile (< lg): compact editorial header strip + clean form below.
+ * ApexFans split-screen authentication layout (login / register):
+ * - Left 50% (lg+): full-bleed photo under a 60% charcoal veil, wordmark top-left, bold hero copy bottom-left
+ *   with the accent line in brand purple.
+ * - Right 50%: surface panel, form centred at max 460px.
+ * - Below lg: compact photo banner above the form.
  */
 export function AuthSplitLayout({
   imageSrc,
@@ -24,54 +26,42 @@ export function AuthSplitLayout({
   children: ReactNode;
 }) {
   return (
-    <section className="mx-auto grid min-h-[calc(100vh-4rem)] max-w-[1440px] overflow-hidden bg-surface lg:grid-cols-2">
-      {/* Left Visual Editorial Panel */}
-      <div className="relative hidden min-h-[600px] overflow-hidden bg-black lg:flex lg:flex-col lg:justify-between">
-        <img
-          src={imageSrc}
-          alt={imageAlt}
-          className="absolute inset-0 h-full w-full object-cover object-center"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/20"
-        />
+    <section className="grid min-h-dvh w-full overflow-hidden bg-bg lg:grid-cols-2">
+      {/* Left visual panel */}
+      <div className="relative hidden min-h-[600px] overflow-hidden bg-bg-inverse lg:flex lg:flex-col lg:justify-between">
+        <img src={imageSrc} alt={imageAlt} className="absolute inset-0 h-full w-full object-cover object-center" />
+        <div aria-hidden="true" className="absolute inset-0 bg-[rgb(35_37_38/0.6)]" />
 
-        {/* Top-left subtle brand lockup */}
-        <div className="relative z-10 flex items-center gap-2.5 p-8 text-on-primary">
-          <BrandMark className="h-8 w-8 text-on-primary" />
-          <span className="text-base font-semibold tracking-tight">{t("app.name")}</span>
+        <div className="relative z-10 p-10">
+          <Link href="/" aria-label={`${t("app.name")} home`} className="inline-flex">
+            <BrandWordmark inverted />
+          </Link>
         </div>
 
-        {/* Bottom-left bold editorial typography (signature split-screen composition) */}
-        <div className="relative z-10 p-10 xl:p-12">
-          <p className="text-3xl font-bold leading-[1.12] tracking-tight text-on-primary xl:text-4xl">
-            <span className="block text-primary-subtle">{accentLine}</span>
+        <div className="relative z-10 px-10 pb-14 xl:px-14">
+          <p className="max-w-[90%] text-[clamp(1.8rem,3.2vw,2.8rem)] font-bold leading-[1.15] text-white">
+            <span className="font-extrabold text-[#b68fff]">{accentLine}</span>
             <span className="block">{headlineLines[0]}</span>
             <span className="block">{headlineLines[1]}</span>
           </p>
-          {subline && (
-            <p className="mt-3 max-w-md text-sm leading-relaxed text-on-primary/80">
-              {subline}
-            </p>
-          )}
+          {subline && <p className="mt-4 max-w-md text-[0.95rem] leading-relaxed text-white/80">{subline}</p>}
         </div>
       </div>
 
-      {/* Right Clean Form Panel */}
-      <div className="flex flex-col justify-center px-5 py-10 sm:px-10 lg:px-14 xl:px-20">
-        {/* Compact mobile editorial banner */}
-        <div className="relative mb-6 h-36 overflow-hidden rounded-2xl bg-bg-inverse lg:hidden">
+      {/* Right form panel */}
+      <div className="flex flex-col justify-center bg-surface px-5 py-10 sm:px-10 lg:px-12 lg:py-16">
+        <div className="relative mb-8 h-40 overflow-hidden rounded-lg bg-bg-inverse lg:hidden">
           <img src={imageSrc} alt={imageAlt} className="h-full w-full object-cover object-center" />
-          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-bg-inverse/85 via-bg-inverse/25 to-transparent" />
-          <div className="absolute inset-x-0 bottom-0 p-4 text-on-primary">
-            <p className="text-lg font-bold leading-tight tracking-tight">
-              <span className="text-primary-subtle">{accentLine}</span> {headlineLines[0]}
-            </p>
-          </div>
+          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-bg-inverse/85 via-bg-inverse/30 to-transparent" />
+          <Link href="/" aria-label={`${t("app.name")} home`} className="absolute start-4 top-4 inline-flex">
+            <BrandWordmark inverted className="!text-[1.1rem]" />
+          </Link>
+          <p className="absolute inset-x-0 bottom-0 p-4 text-lg font-bold leading-tight text-white">
+            <span className="text-[#b68fff]">{accentLine}</span> {headlineLines[0]}
+          </p>
         </div>
 
-        <div className="mx-auto w-full max-w-[400px]">{children}</div>
+        <div className="mx-auto w-full max-w-[460px]">{children}</div>
       </div>
     </section>
   );

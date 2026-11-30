@@ -80,13 +80,13 @@ export default async function ProfilePage({
   return (
     <main className="mx-auto max-w-[935px] pb-10 sm:px-6 sm:pt-6">
       {/* Clean Instagram-inspired Profile Header with optional Cover Banner */}
-      <header className="bg-surface sm:rounded-2xl">
+      <header className="overflow-hidden bg-surface shadow-sm sm:rounded-lg">
         {/* Compact Cover Banner */}
-        <div className="overflow-hidden sm:rounded-2xl">
+        <div className="overflow-hidden">
           <ProfileCoverBanner initialUrl={coverUrl} isOwn={isOwn} />
         </div>
 
-        <div className="px-4 pb-5 pt-3 sm:px-6">
+        <div className="px-4 pb-6 pt-3 sm:px-6">
           {/* Row 1: Avatar overlapping cover + Handle & Stats cleanly BELOW cover (zero text overlap!) */}
           <div className="flex items-start gap-5 sm:gap-8">
             <div className="relative z-10 -mt-12 shrink-0 sm:-mt-14">
@@ -95,7 +95,7 @@ export default async function ProfilePage({
 
             <div className="min-w-0 flex-1 space-y-2 pt-0.5">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="truncate text-lg font-bold tracking-tight text-text sm:text-xl">{profile.handle}</h1>
+                <h1 className="truncate text-lg font-bold text-text sm:text-[1.35rem]">{profile.handle}</h1>
                 {isOwn && (
                   <Link
                     href="/account/profile"
@@ -141,7 +141,7 @@ export default async function ProfilePage({
               </div>
             ) : !viewer ? (
               <Link
-                className="col-span-2 inline-flex h-9 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover"
+                className="apx-btn col-span-2 h-10"
                 href={`/login?callbackUrl=/u/${profile.handle}`}
               >
                 {t("profile.signInToFollow")}
@@ -150,22 +150,22 @@ export default async function ProfilePage({
               <>
                 <Link
                   href="/account/profile"
-                  className="inline-flex h-9 items-center justify-center rounded-lg bg-bg-subtle px-4 text-xs font-semibold text-text transition-colors hover:bg-border/60 sm:text-sm"
+                  className="inline-flex h-9 items-center justify-center rounded-md bg-primary-subtle px-4 text-xs font-semibold text-on-primary-subtle transition-colors hover:bg-primary hover:text-on-primary sm:text-sm"
                 >
                   Edit profile
                 </Link>
                 {ownSeller ? (
                   <Link
                     href={`/seller/${ownSeller.sellerId}`}
-                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-bg-subtle px-4 text-xs font-semibold text-text transition-colors hover:bg-border/60 sm:text-sm"
+                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-primary-subtle px-4 text-xs font-semibold text-on-primary-subtle transition-colors hover:bg-primary hover:text-on-primary sm:text-sm"
                   >
-                    <Store aria-hidden="true" className="h-3.5 w-3.5 text-primary" />
+                    <Store aria-hidden="true" className="h-3.5 w-3.5 text-link" />
                     <span>Seller Hub</span>
                   </Link>
                 ) : (
                   <Link
                     href="/create"
-                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-bg-subtle px-4 text-xs font-semibold text-text transition-colors hover:bg-border/60 sm:text-sm"
+                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-primary-subtle px-4 text-xs font-semibold text-on-primary-subtle transition-colors hover:bg-primary hover:text-on-primary sm:text-sm"
                   >
                     <Plus aria-hidden="true" className="h-4 w-4" />
                     <span>New post</span>
@@ -190,12 +190,12 @@ export default async function ProfilePage({
       </header>
 
       {/* Clean Instagram Full-Width Icon Tab Bar: Posts | Reels | Reviews | Saved */}
-      <nav aria-label="Profile sections" className="mt-2 border-t border-border">
-        <div className={`grid ${isOwn ? "grid-cols-4" : "grid-cols-3"} sm:flex sm:justify-center sm:gap-14`}>
+      <nav aria-label="Profile sections" className="mt-5 overflow-hidden bg-surface shadow-sm sm:rounded-lg">
+        <div className={`grid ${isOwn ? "grid-cols-4" : "grid-cols-3"} sm:flex sm:justify-around`}>
           <Link
             aria-current={tab === "posts" ? "page" : undefined}
             href={`/u/${profile.handle}`}
-            className={`-mt-px inline-flex h-12 items-center justify-center gap-1.5 border-t-2 text-xs font-semibold uppercase tracking-wider transition-colors ${tab === "posts" ? "border-text text-text" : "border-transparent text-text-muted hover:text-text"}`}
+            className={`inline-flex h-14 items-center justify-center gap-2 border-b-2 text-[0.9rem] font-semibold transition-colors ${tab === "posts" ? "border-primary text-link" : "border-transparent text-text-muted hover:text-link"}`}
           >
             <Grid3X3 aria-hidden="true" className="h-5 w-5 sm:h-4 sm:w-4" strokeWidth={tab === "posts" ? 2.2 : 1.75} />
             <span className="hidden sm:inline">Posts</span>
@@ -203,7 +203,7 @@ export default async function ProfilePage({
           <Link
             aria-current={tab === "reels" ? "page" : undefined}
             href={`/u/${profile.handle}?tab=reels`}
-            className={`-mt-px inline-flex h-12 items-center justify-center gap-1.5 border-t-2 text-xs font-semibold uppercase tracking-wider transition-colors ${tab === "reels" ? "border-text text-text" : "border-transparent text-text-muted hover:text-text"}`}
+            className={`inline-flex h-14 items-center justify-center gap-2 border-b-2 text-[0.9rem] font-semibold transition-colors ${tab === "reels" ? "border-primary text-link" : "border-transparent text-text-muted hover:text-link"}`}
           >
             <Film aria-hidden="true" className="h-5 w-5 sm:h-4 sm:w-4" strokeWidth={tab === "reels" ? 2.2 : 1.75} />
             <span className="hidden sm:inline">Reels</span>
@@ -211,7 +211,7 @@ export default async function ProfilePage({
           <Link
             aria-current={tab === "reviews" ? "page" : undefined}
             href={`/u/${profile.handle}?tab=reviews`}
-            className={`-mt-px inline-flex h-12 items-center justify-center gap-1.5 border-t-2 text-xs font-semibold uppercase tracking-wider transition-colors ${tab === "reviews" ? "border-text text-text" : "border-transparent text-text-muted hover:text-text"}`}
+            className={`inline-flex h-14 items-center justify-center gap-2 border-b-2 text-[0.9rem] font-semibold transition-colors ${tab === "reviews" ? "border-primary text-link" : "border-transparent text-text-muted hover:text-link"}`}
           >
             <Star aria-hidden="true" className="h-5 w-5 sm:h-4 sm:w-4" strokeWidth={tab === "reviews" ? 2.2 : 1.75} />
             <span className="hidden sm:inline">Reviews</span>
@@ -219,7 +219,7 @@ export default async function ProfilePage({
           {isOwn && (
             <Link
               href="/bookmarks"
-              className="-mt-px inline-flex h-12 items-center justify-center gap-1.5 border-t-2 border-transparent text-xs font-semibold uppercase tracking-wider text-text-muted transition-colors hover:text-text"
+              className="inline-flex h-14 items-center justify-center gap-2 border-b-2 border-transparent text-[0.9rem] font-semibold text-text-muted transition-colors hover:text-link"
             >
               <Bookmark aria-hidden="true" className="h-5 w-5 sm:h-4 sm:w-4" strokeWidth={1.75} />
               <span className="hidden sm:inline">Saved</span>
@@ -235,7 +235,7 @@ export default async function ProfilePage({
           {posts.items.length === 0 ? (
             /* Exact Instagram Minimal Empty State (clean circular camera icon, no heavy grey box) */
             <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
-              <span className="inline-flex h-16 w-16 items-center justify-center rounded-full border-2 border-text text-text">
+              <span className="apx-tile apx-tile-purple h-16 w-16 rounded-2xl">
                 {tab === "reels" ? (
                   <Film aria-hidden="true" className="h-7 w-7" strokeWidth={1.5} />
                 ) : (
@@ -253,7 +253,7 @@ export default async function ProfilePage({
               {isOwn && (
                 <Link
                   href={tab === "reels" ? "/create?mode=REEL" : "/create?mode=PHOTO"}
-                  className="mt-4 text-sm font-semibold text-primary hover:underline"
+                  className="mt-4 text-sm font-semibold text-link hover:underline"
                 >
                   Share your first {tab === "reels" ? "reel" : "photo"}
                 </Link>
@@ -268,7 +268,7 @@ export default async function ProfilePage({
                   <li key={p.id}>
                     <Link
                       href={`/p/${p.id}`}
-                      className={`group relative block overflow-hidden rounded-sm border border-border bg-bg-subtle sm:rounded-lg ${tab === "reels" ? "aspect-[9/16]" : "aspect-square"}`}
+                      className={`group relative block overflow-hidden rounded-sm bg-bg sm:rounded-md ${tab === "reels" ? "aspect-[9/16]" : "aspect-square"}`}
                     >
                       {thumbUrl ? (
                         <img
@@ -284,7 +284,7 @@ export default async function ProfilePage({
                       )}
                       {isVideo && (
                         <span className="absolute end-2 top-2 inline-flex items-center gap-1 rounded-full bg-surface/90 px-2 py-0.5 text-[10px] font-semibold text-text backdrop-blur-xs">
-                          <Film aria-hidden="true" className="h-3 w-3 text-primary" />
+                          <Film aria-hidden="true" className="h-3 w-3 text-link" />
                           <span className="hidden sm:inline">Reel</span>
                         </span>
                       )}
@@ -316,19 +316,19 @@ export default async function ProfilePage({
             <div className="flex items-center gap-2 text-xs">
               <Link
                 href={`/u/${profile.handle}?tab=reviews`}
-                className={`rounded-full border px-3 py-1 font-medium transition-colors ${sp.verified !== "1" && sp.sort !== "helpful" ? "border-text bg-text text-bg" : "border-border bg-surface text-text-muted hover:text-text"}`}
+                className={`rounded-full border px-3 py-1 font-medium transition-colors ${sp.verified !== "1" && sp.sort !== "helpful" ? "border-primary bg-primary text-on-primary shadow-glow" : "border-surface bg-surface text-text-muted hover:border-primary hover:bg-primary hover:text-on-primary"}`}
               >
                 All
               </Link>
               <Link
                 href={`/u/${profile.handle}?tab=reviews&verified=1`}
-                className={`rounded-full border px-3 py-1 font-medium transition-colors ${sp.verified === "1" ? "border-text bg-text text-bg" : "border-border bg-surface text-text-muted hover:text-text"}`}
+                className={`rounded-full border px-3 py-1 font-medium transition-colors ${sp.verified === "1" ? "border-primary bg-primary text-on-primary shadow-glow" : "border-surface bg-surface text-text-muted hover:border-primary hover:bg-primary hover:text-on-primary"}`}
               >
                 Verified
               </Link>
               <Link
                 href={`/u/${profile.handle}?tab=reviews&sort=helpful`}
-                className={`rounded-full border px-3 py-1 font-medium transition-colors ${sp.sort === "helpful" && sp.verified !== "1" ? "border-text bg-text text-bg" : "border-border bg-surface text-text-muted hover:text-text"}`}
+                className={`rounded-full border px-3 py-1 font-medium transition-colors ${sp.sort === "helpful" && sp.verified !== "1" ? "border-primary bg-primary text-on-primary shadow-glow" : "border-surface bg-surface text-text-muted hover:border-primary hover:bg-primary hover:text-on-primary"}`}
               >
                 Most helpful
               </Link>
@@ -360,13 +360,13 @@ export default async function ProfilePage({
                   <li key={r.id}>
                     <Link
                       href={`/products/${r.product.slug}#rv-${r.id}`}
-                      className="group flex h-full gap-3 overflow-hidden rounded-xl border border-border bg-surface p-3.5 shadow-xs transition-all hover:border-primary hover:shadow-md motion-reduce:transition-none"
+                      className="group flex h-full gap-3 overflow-hidden rounded-lg bg-surface p-3.5 shadow-sm transition-all hover:border-primary hover:shadow-md motion-reduce:transition-none"
                     >
                       {thumbUrl && (
                         <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg border border-border bg-bg-subtle">
                           <img src={thumbUrl} alt={r.title} loading="lazy" className="h-full w-full object-cover" />
                           {isVideo && (
-                            <span className="absolute end-1 top-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-surface/90 text-primary">
+                            <span className="absolute end-1 top-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-surface/90 text-link">
                               <Film aria-hidden="true" className="h-3 w-3" />
                             </span>
                           )}
@@ -385,7 +385,7 @@ export default async function ProfilePage({
                             </>
                           )}
                         </div>
-                        <h3 className="mt-1.5 line-clamp-1 text-sm font-semibold text-text group-hover:text-primary">{r.title}</h3>
+                        <h3 className="mt-1.5 line-clamp-1 text-sm font-semibold text-text group-hover:text-link">{r.title}</h3>
                         <p className="mt-0.5 line-clamp-2 text-xs text-text-muted">{r.body}</p>
                         <p className="mt-2 truncate text-[11px] font-medium text-text-muted">{r.product.name}</p>
                       </div>

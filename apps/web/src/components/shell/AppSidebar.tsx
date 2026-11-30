@@ -1,0 +1,133 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { CirclePlus, Ellipsis, LogIn, Settings, ShieldCheck, UserPlus } from "lucide-react";
+import { t } from "@/i18n/en";
+import { useSessionUser } from "@/lib/use-session-user";
+import { Avatar } from "@/components/ui/Avatar";
+import { BrandMark, BrandWordmark } from "@/components/BrandMark";
+import { SignOutButton } from "@/components/SignOutButton";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/primitives/dropdown-menu";
+import { NAV_ITEMS } from "./nav";
+
+/**
+ * ApexFans left sidebar.
+ * - md (tablet): 88px icon rail with tooltips via aria-label/title.
+ * - lg+: 260px rail with logo, labelled nav, "Become a Seller" pill CTA and the signed-in user card.
+ * Active item = surface "card" with purple label/icon; hover = surface fill + purple.
+ */
+export function AppSidebar() {
+  const pathname = usePathname() || "/";
+  const session = useSessionUser();
+  const signedIn = session.kind === "in";
+  const isStaff = signedIn && session.user.role !== "user";
+  const profileHref = signedIn && session.user.handle ? `/u/${session.user.handle}` : "/account/profile";
+
+  const items = NAV_ITEMS.filter((i) => (!i.auth || signedIn) && (!i.staff || isStaff));
+
+  return (
+    <aside
+      aria-label={t("nav.main")}
+      className="sticky top-0 z-30 hidden h-dvh w-[88px] shrink-0 flex-col border-e border-border py-5 md:flex lg:w-[260px]"
+    >
+      <div className="flex h-14 shrink-0 items-center justify-center px-5 lg:justify-start">
+        <Link href="/" aria-label={`${t("app.name")} home`} className="inline-flex items-center rounded-md">
+          <BrandMark className="h-10 w-10 lg:hidden" />
+          <span className="hidden lg:inline-flex"><BrandWordmark /></span>
+        </Link>
+      </div>
+
+      <nav aria-label={t("nav.primary")} className="mt-4 min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-2.5 lg:px-2.5">
+        <ul className="flex flex-col gap-1">
+          {items.map(({ key, label, href, icon: Icon, match }) => {
+            const resolved = key === "profile" ? profileHref : href;
+            const active = match(pathname);
+            return (
+              <li key={key}>
+                <Link
+                  href={resolved}
+                  aria-current={active ? "page" : undefined}
+                  title={label}
+                  className={`group flex min-h-12 items-center justify-center gap-[18px] rounded-md px-[15px] text-[0.95rem] transition-colors duration-base motion-reduce:transition-none lg:justify-start ${
+                    active
+                      ? "bg-surface font-semibold text-link shadow-xs"
+                      : "font-medium text-text-muted hover:bg-[var(--apx-hover-sidebar)] hover:text-link"
+                  }`}
+                >
+                  <Icon
+                    aria-hidden="true"
+                    className={`h-[22px] w-[22px] shrink-0 transition-colors ${active ? "text-link" : "text-text-muted group-hover:text-link"}`}
+                    strokeWidth={1.6}
+                  />
+                  <span className="sr-only lg:not-sr-only lg:truncate">{label}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
+      <div className="shrink-0 px-2.5 pt-4">
+        <Link
+          href="/sellers/new"
+          title="Become a Seller"
+          className="apx-btn apx-btn-pill mx-auto flex h-12 w-12 !p-0 lg:h-auto lg:w-full lg:!px-[1.875rem] lg:!py-3"
+        >
+          <CirclePlus aria-hidden="true" className="h-5 w-5 lg:h-4 lg:w-4" strokeWidth={2} />
+          <span className="sr-only lg:not-sr-only">Become a Seller</span>
+        </Link>
+      </div>
+
+      <div className="mx-2.5 mt-4 shrink-0 border-t border-border pt-4">
+        {session.kind === "loading" && <div aria-hidden="true" className="mx-auto h-11 w-11 rounded-full bg-bg-subtle lg:mx-0 lg:w-full lg:rounded-md" />}
+
+        {session.kind === "out" && (
+          <div className="flex flex-col gap-2">
+            <Link href="/login" title={t("nav.signIn")} className="apx-btn-soft min-h-10 px-3 text-sm">
+              <LogIn aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
+              <span className="sr-only lg:not-sr-only">{t("nav.signIn")}</span>
+            </Link>
+            <Link href="/register" title={t("nav.register")} className="apx-btn min-h-10 px-3 text-sm">
+              <UserPlus aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
+              <span className="sr-only lg:not-sr-only">{t("nav.register")}</span>
+            </Link>
+          </div>
+        )}
+
+        {signedIn && (
+          <div className="flex items-center justify-center gap-3 lg:justify-between lg:px-2">
+            <Link href={profileHref} className="flex min-w-0 items-center gap-3 rounded-md" title={session.user.name}>
+              <Avatar name={session.user.name} src={session.user.image} size="md" />
+              <span className="hidden min-w-0 flex-col lg:flex">
+                <span className="truncate text-[0.95rem] font-semibold leading-tight text-text">{session.user.name}</span>
+                {session.user.handle && <span className="truncate text-xs text-text-muted">@{session.user.handle}</span>}
+              </span>
+            </Link>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                aria-label={t("nav.account")}
+                className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-full text-text-muted outline-hidden transition-colors hover:bg-bg-subtle hover:text-text focus-visible:ring-2 focus-visible:ring-focus lg:inline-flex"
+              >
+                <Ellipsis aria-hidden="true" className="h-5 w-5" strokeWidth={1.75} />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" side="top" className="w-56">
+                <DropdownMenuItem asChild>
+                  <Link href={profileHref}><Avatar name={session.user.name} src={session.user.image} size="sm" />View profile</Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href="/account/profile"><Settings aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />Account settings</Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href="/account/security/2fa/setup"><ShieldCheck aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />Security</Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <div className="px-0.5 py-0.5"><SignOutButton variant="row" /></div>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+}

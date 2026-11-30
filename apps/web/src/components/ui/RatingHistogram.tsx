@@ -19,7 +19,7 @@ export function RatingHistogram({ average, count, histogram }: { average: number
   const h = parseHistogram(histogram);
   const total = Object.values(h).reduce((a, b) => a + b, 0) || count;
   return (
-    <section aria-labelledby="rating-dist" className="grid gap-6 rounded-lg border border-border bg-surface p-4 shadow-sm md:grid-cols-[12rem_1fr] md:p-6" data-testid="rating-histogram">
+    <section aria-labelledby="rating-dist" className="grid gap-6 rounded-lg bg-surface p-4 shadow-sm md:grid-cols-[12rem_1fr] md:p-6" data-testid="rating-histogram">
       <div>
         <h2 id="rating-dist" className="sr-only">{t("histogram.title")}</h2>
         <p className="text-4xl font-bold tabular-nums"><bdi>{average !== null && count > 0 ? average.toFixed(1) : "–"}</bdi></p>

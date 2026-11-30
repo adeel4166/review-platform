@@ -6,6 +6,7 @@ import { Bell, Heart, MessageCircle, UserPlus, X } from "lucide-react";
 import { t } from "@/i18n/en";
 import { Avatar } from "./ui/Avatar";
 import { SignOutButton } from "./SignOutButton";
+import { useSessionUser } from "@/lib/use-session-user";
 
 type State = { kind: "loading" } | { kind: "out" } | { kind: "in"; name: string; handle: string | null };
 
@@ -17,8 +18,8 @@ interface LiveNotif {
   data?: { actorHandle?: string; actorName?: string; kind?: string; preview?: string } | null;
 }
 
-const ghost = "inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-lg px-3 text-sm font-medium text-text transition-colors hover:bg-bg-subtle motion-reduce:transition-none";
-const primary = "inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-lg bg-primary px-3.5 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover motion-reduce:transition-none";
+const ghost = "inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-md px-3.5 text-sm font-semibold text-link transition-colors hover:bg-primary-subtle motion-reduce:transition-none";
+const primary = "inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-md bg-primary px-4 text-sm font-semibold text-on-primary transition-[background-color,box-shadow] hover:bg-primary-hover hover:shadow-glow motion-reduce:transition-none";
 
 function formatToast(n: LiveNotif): { text: string; href: string } {
   const actor = n.data?.actorHandle ? `@${n.data.actorHandle}` : "Someone";
@@ -46,22 +47,11 @@ function formatToast(n: LiveNotif): { text: string; href: string } {
 
 /** Session-aware actions with real-time unread bell badge & live toast alerts. */
 export function HeaderAuth() {
-  const [s, setS] = useState<State>({ kind: "loading" });
+  const session = useSessionUser();
+  const s: State = session.kind === "in" ? { kind: "in", name: session.user.name, handle: session.user.handle } : session;
   const [unread, setUnread] = useState(0);
   const [toast, setToast] = useState<LiveNotif | null>(null);
   const lastSeenId = useRef<string | null>(null);
-
-  useEffect(() => {
-    let live = true;
-    fetch("/api/auth/session", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : {}))
-      .then((b: { user?: { id?: string; name?: string | null; email?: string | null; handle?: string | null } }) => {
-        if (!live) return;
-        setS(b?.user?.id ? { kind: "in", name: b.user.name ?? b.user.email ?? "Me", handle: b.user.handle ?? null } : { kind: "out" });
-      })
-      .catch(() => { if (live) setS({ kind: "out" }); });
-    return () => { live = false; };
-  }, []);
 
   useEffect(() => {
     if (s.kind !== "in") return;
@@ -100,10 +90,10 @@ export function HeaderAuth() {
     };
   }, [s.kind]);
 
-  if (s.kind === "loading") return <span aria-hidden="true" className="inline-block h-9 w-28 shrink-0" />;
+  if (s.kind === "loading") return <span aria-hidden="true" className="inline-block h-11 w-11 shrink-0" />;
   if (s.kind === "out") {
     return (
-      <span className="flex shrink-0 items-center gap-1.5">
+      <span className="flex shrink-0 items-center gap-1.5 md:hidden">
         <Link href="/login" className={ghost}>{t("nav.signIn")}</Link>
         <Link href="/register" className={primary}>{t("nav.register")}</Link>
       </span>
@@ -118,38 +108,38 @@ export function HeaderAuth() {
         <Link
           href="/account/notifications"
           aria-label={unread > 0 ? `${t("notif.h1")} (${unread} unread)` : t("notif.h1")}
-          className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-text transition-colors hover:bg-bg-subtle motion-reduce:transition-none"
+          className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface text-text-muted shadow-xs transition-colors hover:bg-primary-subtle hover:text-link motion-reduce:transition-none"
         >
-          <Bell aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={1.75} />
+          <Bell aria-hidden="true" className="h-5 w-5" strokeWidth={1.6} />
           {unread > 0 && (
-            <span className="absolute end-1 top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold leading-none tabular-nums text-on-primary">
+            <span className="absolute -end-0.5 -top-0.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#f9197f] px-1 text-[10px] font-bold leading-none tabular-nums text-white ring-2 ring-bg">
               {unread > 9 ? "9+" : unread}
             </span>
           )}
         </Link>
-        <Link href={s.handle ? `/u/${s.handle}` : "/account/profile"} className="inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-2 text-sm font-medium text-text transition-colors hover:bg-bg-subtle motion-reduce:transition-none">
+        <Link href={s.handle ? `/u/${s.handle}` : "/account/profile"} className="inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-1 text-sm font-semibold text-text transition-colors hover:bg-bg-subtle motion-reduce:transition-none md:hidden">
           <Avatar name={s.name} size="sm" />
           <span className="hidden max-w-[8rem] truncate sm:inline">{s.handle ? `@${s.handle}` : s.name}</span>
           <span className="sr-only">{t("nav.account")}</span>
         </Link>
-        <SignOutButton variant="icon" />
+        <span className="md:hidden"><SignOutButton variant="icon" /></span>
       </span>
 
       {toast && toastInfo && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed end-4 top-16 z-50 flex max-w-xs items-center gap-2.5 rounded-xl border border-border bg-surface px-3.5 py-2.5 shadow-lg"
+          className="fixed end-4 top-20 z-50 flex max-w-xs items-center gap-3 rounded-lg bg-surface px-4 py-3 shadow-lg ring-1 ring-border"
         >
-          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-bg-subtle text-primary">
+          <span className="apx-tile apx-tile-purple h-9 w-9 rounded-full">
             {toast.type === "POST_LIKED" ? (
               <Heart aria-hidden="true" className="h-4 w-4 fill-current text-danger" />
             ) : toast.type === "POST_COMMENTED" ? (
-              <MessageCircle aria-hidden="true" className="h-4 w-4 text-primary" />
+              <MessageCircle aria-hidden="true" className="h-4 w-4 text-link" />
             ) : toast.type === "NEW_FOLLOWER" ? (
-              <UserPlus aria-hidden="true" className="h-4 w-4 text-primary" />
+              <UserPlus aria-hidden="true" className="h-4 w-4 text-link" />
             ) : (
-              <Bell aria-hidden="true" className="h-4 w-4 text-primary" />
+              <Bell aria-hidden="true" className="h-4 w-4 text-link" />
             )}
           </span>
           <Link href={toastInfo.href} onClick={() => setToast(null)} className="min-w-0 flex-1 text-xs font-medium leading-snug text-text hover:underline">

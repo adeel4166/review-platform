@@ -209,7 +209,7 @@ export function SocialPostActions({
   }
 
   return (
-    <div className="px-4 pb-4 pt-2.5">
+    <div className="apx-dashed-top mx-6 mb-5 mt-5 pt-4">
       {/* Instagram Action Row: Heart · Comment · Share */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-4">
@@ -219,11 +219,11 @@ export function SocialPostActions({
             disabled={likeBusy}
             aria-pressed={liked}
             aria-label={liked ? "Unlike post" : "Like post"}
-            className="inline-flex min-h-target items-center gap-1.5 text-sm font-semibold text-text transition-transform active:scale-95 motion-reduce:transition-none"
+            className="inline-flex min-h-target items-center gap-1.5 text-sm font-semibold text-text-muted transition-transform active:scale-95 motion-reduce:transition-none"
           >
             <Heart
               aria-hidden="true"
-              className={`h-5 w-5 transition-colors ${liked ? "fill-current text-danger" : "text-text hover:text-text-muted"}`}
+              className={`apx-like h-5 w-5 transition-colors ${liked ? "fill-current" : ""}`}
               strokeWidth={1.8}
             />
             <span className="tabular-nums">{likesCount}</span>
@@ -234,7 +234,7 @@ export function SocialPostActions({
             onClick={() => setOpenComments((v) => !v)}
             aria-expanded={openComments}
             aria-label="Toggle comments"
-            className="inline-flex min-h-target items-center gap-1.5 text-sm font-semibold text-text transition-colors hover:text-text-muted"
+            className="inline-flex min-h-target items-center gap-1.5 text-sm font-semibold text-text-muted transition-colors hover:text-link [&_svg]:text-primary-hover"
           >
             <MessageCircle aria-hidden="true" className="h-5 w-5" strokeWidth={1.8} />
             <span className="tabular-nums">{commentsCount}</span>
@@ -244,7 +244,7 @@ export function SocialPostActions({
             type="button"
             onClick={onShare}
             aria-label="Share post"
-            className="inline-flex min-h-target items-center gap-1.5 text-sm font-medium text-text transition-colors hover:text-text-muted"
+            className="inline-flex min-h-target items-center gap-1.5 text-sm font-semibold text-text-muted transition-colors hover:text-text [&_svg]:text-[var(--apx-share)]"
           >
             {copied ? (
               <>
@@ -265,13 +265,13 @@ export function SocialPostActions({
           aria-label={saved ? "Remove from saved" : "Save post"}
           className="inline-flex min-h-target items-center justify-center rounded-lg p-1 text-text transition-transform hover:text-text-muted active:scale-95 motion-reduce:transition-none"
         >
-          <Bookmark aria-hidden="true" className={`h-5 w-5 ${saved ? "fill-current text-primary" : ""}`} strokeWidth={1.8} />
+          <Bookmark aria-hidden="true" className={`h-5 w-5 ${saved ? "fill-current text-link" : ""}`} strokeWidth={1.8} />
         </button>
       </div>
 
       {/* Caption */}
       {caption && (
-        <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-text">
+        <p className="mt-2 whitespace-pre-wrap break-words text-[0.925rem] leading-relaxed text-text-muted">
           <Link href={`/u/${authorHandle}`} className="me-1.5 font-semibold hover:underline">
             @{authorHandle}
           </Link>
@@ -292,7 +292,7 @@ export function SocialPostActions({
 
       {/* Live Instagram-style Comment Thread + Composer */}
       {openComments && (
-        <div className="mt-3 space-y-2.5 border-t border-border pt-3">
+        <div className="mt-4 space-y-3 border-t border-dashed border-border pt-4">
           {!loadedComments ? (
             <p className="text-xs text-text-muted">Loading comments…</p>
           ) : comments.length === 0 ? (
@@ -338,7 +338,7 @@ export function SocialPostActions({
             <button
               type="submit"
               disabled={commentBusy || !draft.trim()}
-              className="shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary-subtle disabled:opacity-40"
+              className="shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold text-link transition-colors hover:bg-primary-subtle disabled:opacity-40"
             >
               {commentBusy ? "…" : "Post"}
             </button>

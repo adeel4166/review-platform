@@ -135,7 +135,7 @@ export function ProfileStatsBar({
           className="fixed inset-0 z-50 flex items-center justify-center bg-bg-inverse/50 p-4 backdrop-blur-xs"
           onClick={(e) => { if (e.target === e.currentTarget) setModal(null); }}
         >
-          <div className="w-full max-w-sm overflow-hidden rounded-2xl border border-border bg-surface shadow-xl">
+          <div className="w-full max-w-sm overflow-hidden rounded-xl bg-surface shadow-xl">
             <div className="flex items-center justify-between border-b border-border px-4 py-3">
               <h2 id="follow-modal-title" className="text-sm font-bold capitalize text-text">
                 {modal}

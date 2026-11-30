@@ -61,7 +61,7 @@ export default async function OwnProfilePage() {
             </Link>
             {isStaff && (
               <Link href="/admin/moderation" className={rowClass}>
-                <span className="flex items-center gap-3"><LayoutDashboard aria-hidden="true" className="h-4 w-4 text-primary" strokeWidth={1.75} />Moderation console</span>
+                <span className="flex items-center gap-3"><LayoutDashboard aria-hidden="true" className="h-4 w-4 text-link" strokeWidth={1.75} />Moderation console</span>
                 <ChevronRight aria-hidden="true" className="h-4 w-4 text-text-muted" />
               </Link>
             )}

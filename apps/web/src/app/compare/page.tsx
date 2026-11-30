@@ -55,7 +55,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
         <>
           {data?.categoriesDiffer && <p role="note" className="mt-3">{t("compare.differ")}</p>}
           {/* Desktop / tablet: real table; header row sticks under the site header while the page scrolls. */}
-          <div className="mt-4 hidden rounded-lg border border-border bg-surface shadow-sm md:block">
+          <div className="mt-4 hidden rounded-lg bg-surface shadow-sm md:block">
             <table className="w-full text-left">
               <caption className="sr-only">{t("compare.caption")}</caption>
               <thead>
@@ -83,7 +83,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
           <p className="mt-3 text-sm text-text-muted md:hidden">{t("compare.swipeHint")}</p>
           <div role="region" aria-label={t("compare.h1")} tabIndex={0} data-testid="compare-swipe" className="-mx-4 mt-2 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-3 md:hidden">
             {items.map((i) => (
-              <section key={i.id} aria-label={i.unavailable ? t("compare.unavailable") : i.name} className="w-[82%] max-w-sm shrink-0 snap-center rounded-lg border border-border bg-surface p-4 shadow-sm">
+              <section key={i.id} aria-label={i.unavailable ? t("compare.unavailable") : i.name} className="w-[82%] max-w-sm shrink-0 snap-center rounded-lg bg-surface p-4 shadow-sm">
                 {!i.unavailable && <div className="mx-auto mb-3 w-32"><ProductThumb name={i.name ?? ""} image={i.primaryImage} sizes="128px" /></div>}
                 <h2 className="font-semibold">{nameOf(i)}</h2>
                 <dl className="mt-3 divide-y divide-border">

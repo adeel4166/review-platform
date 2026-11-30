@@ -13,7 +13,7 @@ export function TabsTrigger({ className, ...props }: React.ComponentProps<typeof
   return (
     <T.Trigger
       className={cn(
-        "inline-flex min-h-target items-center justify-center whitespace-nowrap border-b-2 border-transparent px-3 font-medium text-text-muted outline-hidden transition-colors duration-fast focus-visible:ring-2 focus-visible:ring-focus data-[state=active]:border-primary data-[state=active]:text-text",
+        "inline-flex min-h-target items-center justify-center whitespace-nowrap -mb-px gap-2 border-b-2 border-transparent px-4 text-[0.9rem] font-semibold text-text-muted outline-hidden transition-colors duration-fast hover:text-link focus-visible:ring-2 focus-visible:ring-focus data-[state=active]:border-primary data-[state=active]:text-link",
         className,
       )}
       {...props}

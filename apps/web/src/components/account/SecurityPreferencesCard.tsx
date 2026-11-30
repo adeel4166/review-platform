@@ -37,10 +37,10 @@ export function SecurityPreferencesCard({
   return (
     <div className="space-y-4">
       {/* Email Verification / Email 2FA Card */}
-      <section className="rounded-2xl border border-border bg-surface p-5 shadow-xs sm:p-6">
+      <section className="rounded-lg bg-surface p-5 shadow-sm sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-start gap-3.5">
-            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-subtle text-primary">
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-subtle text-link">
               <Mail aria-hidden="true" className="h-5 w-5" strokeWidth={1.8} />
             </span>
             <div>
@@ -70,7 +70,7 @@ export function SecurityPreferencesCard({
       </section>
 
       {/* Active Sessions Card */}
-      <section className="rounded-2xl border border-border bg-surface p-5 shadow-xs sm:p-6">
+      <section className="rounded-lg bg-surface p-5 shadow-sm sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-start gap-3.5">
             <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-bg-subtle text-text">

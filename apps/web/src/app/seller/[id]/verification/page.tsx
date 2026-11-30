@@ -21,7 +21,7 @@ export default async function SellerVerificationPage({ params }: { params: Promi
   const navItem = (active: boolean) =>
     `flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
       active
-        ? "bg-primary-subtle font-semibold text-primary"
+        ? "bg-primary-subtle font-semibold text-link"
         : "text-text-muted hover:bg-bg-subtle hover:text-text"
     }`;
 
@@ -29,9 +29,9 @@ export default async function SellerVerificationPage({ params }: { params: Promi
     <main className="mx-auto max-w-[1220px] px-4 py-6 md:px-6 md:py-8">
       <div className="grid items-start gap-6 lg:grid-cols-[240px_1fr]">
         <aside aria-label="Seller Hub navigation" className="space-y-4 lg:sticky lg:top-20">
-          <div className="rounded-2xl border border-border bg-surface p-4 shadow-xs">
+          <div className="rounded-lg bg-surface p-4 shadow-sm">
             <div className="flex items-center gap-3">
-              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-subtle text-primary">
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-subtle text-link">
                 <Store aria-hidden="true" className="h-5 w-5" strokeWidth={1.8} />
               </span>
               <div className="min-w-0">
@@ -41,7 +41,7 @@ export default async function SellerVerificationPage({ params }: { params: Promi
             </div>
           </div>
 
-          <nav className="space-y-1 rounded-2xl border border-border bg-surface p-2 shadow-xs">
+          <nav className="space-y-1 rounded-lg bg-surface p-2 shadow-sm">
             <Link href={`/seller/${d.seller.id}`} className={navItem(false)}>
               <BarChart3 className="h-4 w-4" />Overview
             </Link>
@@ -60,13 +60,13 @@ export default async function SellerVerificationPage({ params }: { params: Promi
           </nav>
         </aside>
 
-        <section className="rounded-2xl border border-border bg-surface p-5 shadow-xs sm:p-7">
+        <section className="rounded-lg bg-surface p-5 shadow-sm sm:p-7">
           <Link href={`/seller/${d.seller.id}`} className="mb-4 inline-flex items-center gap-1.5 text-xs font-semibold text-text-muted hover:text-text lg:hidden">
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Back to Seller Hub</span>
           </Link>
           <div className="mb-5 flex items-center gap-3 border-b border-border pb-4">
-            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-subtle text-primary">
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-subtle text-link">
               <ShieldCheck aria-hidden="true" className="h-5 w-5" strokeWidth={1.8} />
             </span>
             <div>

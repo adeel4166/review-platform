@@ -28,17 +28,17 @@ export default async function ProductsPage({ searchParams }: { searchParams: SP 
   const href = (p: number) => `/products?${new URLSearchParams({ ...(q.q ? { q: q.q } : {}), ...(q.category ? { category: q.category } : {}), page: String(p) })}`;
   return (
     <main className="mx-auto max-w-content px-4 py-8 md:px-6 lg:px-8">
-      <div className="rounded-3xl border border-border bg-surface p-6 shadow-xs md:p-8">
-        <h1 className="text-3xl font-bold tracking-tight md:text-4xl">{t("products.title")}</h1>
+      <div className="rounded-lg bg-surface p-6 shadow-sm md:p-8">
+        <h1 className="text-3xl font-bold md:text-[2.4rem]">{t("products.title")}</h1>
         <form role="search" action="/products" className="mt-5 flex max-w-2xl flex-col gap-2 sm:flex-row">
           {q.category && <input type="hidden" name="category" value={q.category} />}
           <label htmlFor="q" className="sr-only">{t("products.search.label")}</label>
           <div className="relative flex-1">
             <Search aria-hidden="true" className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
             <input id="q" name="q" type="search" defaultValue={q.q ?? ""} maxLength={100} placeholder={t("products.search.label")}
-              className="min-h-target w-full min-w-0 rounded-xl border border-border-strong bg-bg-subtle pe-4 ps-10 transition-colors focus:border-primary focus:bg-surface focus:outline-hidden focus:ring-2 focus:ring-focus" />
+              className="min-h-target w-full min-w-0 rounded-md border border-transparent bg-bg pe-4 ps-10 transition-colors focus:outline-hidden focus:ring-2 focus:ring-primary" />
           </div>
-          <button type="submit" className="min-h-target rounded-xl bg-primary px-6 font-semibold text-on-primary shadow-xs transition-colors hover:bg-primary-hover">{t("products.search.submit")}</button>
+          <button type="submit" className="apx-btn apx-btn-pill min-h-target">{t("products.search.submit")}</button>
         </form>
         {cats.length > 0 && (
           <nav aria-label={t("products.filters")} className="mt-5">
@@ -50,7 +50,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: SP 
                 return (
                   <li key={c.slug || "all"}>
                     <Link href={`/products${qs ? `?${qs}` : ""}`} aria-current={on ? "true" : undefined}
-                      className={`inline-flex min-h-target items-center rounded-full border px-4 text-sm font-medium transition-colors ${on ? "border-primary bg-primary-subtle text-on-primary-subtle shadow-xs" : "border-border bg-surface hover:border-border-strong hover:bg-bg-subtle"}`}>
+                      className={`inline-flex min-h-9 items-center rounded-full border px-4 text-[0.85rem] font-semibold transition-colors ${on ? "border-primary bg-primary text-on-primary shadow-glow" : "border-transparent bg-bg text-text-muted hover:bg-primary hover:text-on-primary"}`}>
                       {c.name}
                     </Link>
                   </li>
@@ -77,8 +77,8 @@ export default async function ProductsPage({ searchParams }: { searchParams: SP 
               </li>
             ))}
           </ul>
-          <div className="mt-6 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-surface p-4 shadow-xs">
-            <button type="submit" className="min-h-target rounded-xl border border-border-strong bg-bg-subtle px-5 font-semibold text-text transition-colors hover:bg-surface">{t("compare.go")}</button>
+          <div className="mt-6 flex flex-wrap items-center gap-3 rounded-lg bg-surface p-4 shadow-sm">
+            <button type="submit" className="min-h-target rounded-xl border border-border bg-bg-subtle px-5 font-semibold text-text transition-colors hover:bg-surface">{t("compare.go")}</button>
             <p className="text-sm text-text-muted">{t("compare.hint")}</p>
           </div>
         </form>

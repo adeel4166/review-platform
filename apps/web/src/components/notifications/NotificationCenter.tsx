@@ -70,13 +70,13 @@ function notifMessage(n: Notif): { actor: string | null; action: string; preview
 }
 
 function notifIcon(type: string) {
-  if (type === "POST_LIKED") return { Icon: Heart, cls: "bg-danger-bg text-danger", fill: true };
-  if (type === "POST_COMMENTED") return { Icon: MessageCircle, cls: "bg-primary-subtle text-primary", fill: false };
-  if (type === "NEW_FOLLOWER") return { Icon: UserPlus, cls: "bg-primary-subtle text-primary", fill: false };
-  if (type === "REVIEW_PUBLISHED" || type === "PROOF_VERIFIED") return { Icon: BadgeCheck, cls: "bg-success-bg text-success", fill: false };
-  if (type === "REVIEW_VOTED_HELPFUL" || type === "SELLER_REPLIED") return { Icon: Star, cls: "bg-bg-subtle text-star", fill: false };
-  if (type === "SECURITY_ALERT" || type === "ENFORCEMENT_ISSUED") return { Icon: ShieldAlert, cls: "bg-danger-bg text-danger", fill: false };
-  return { Icon: Bell, cls: "bg-bg-subtle text-text-muted", fill: false };
+  if (type === "POST_LIKED") return { Icon: Heart, cls: "apx-tile-red", fill: true };
+  if (type === "POST_COMMENTED") return { Icon: MessageCircle, cls: "apx-tile-purple", fill: false };
+  if (type === "NEW_FOLLOWER") return { Icon: UserPlus, cls: "apx-tile-blue", fill: false };
+  if (type === "REVIEW_PUBLISHED" || type === "PROOF_VERIFIED") return { Icon: BadgeCheck, cls: "apx-tile-green", fill: false };
+  if (type === "REVIEW_VOTED_HELPFUL" || type === "SELLER_REPLIED") return { Icon: Star, cls: "apx-tile-orange", fill: false };
+  if (type === "SECURITY_ALERT" || type === "ENFORCEMENT_ISSUED") return { Icon: ShieldAlert, cls: "apx-tile-red", fill: false };
+  return { Icon: Bell, cls: "apx-tile-mint", fill: false };
 }
 
 /** Instagram-style Notifications Activity Feed + clean, role-relevant Alert Preferences. */
@@ -141,18 +141,18 @@ export function NotificationCenter({ isSellerOrStaff = false }: { isSellerOrStaf
     <div className="mt-4 space-y-5">
       {/* Clean Tab Switcher: Activity | Alert settings */}
       <div className="flex items-center justify-between gap-3 border-b border-border pb-3">
-        <div role="tablist" aria-label="Notifications view" className="inline-flex rounded-lg border border-border bg-bg-subtle p-1">
+        <div role="tablist" aria-label="Notifications view" className="inline-flex rounded-full bg-surface p-1 shadow-xs">
           <button
             type="button"
             role="tab"
             aria-selected={tab === "activity"}
             onClick={() => setTab("activity")}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors ${tab === "activity" ? "bg-surface text-text shadow-xs" : "text-text-muted hover:text-text"}`}
+            className={`inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[0.85rem] font-semibold transition-colors ${tab === "activity" ? "bg-primary text-on-primary shadow-glow" : "text-text-muted hover:text-link"}`}
           >
             <Bell aria-hidden="true" className="h-3.5 w-3.5" />
             <span>Activity</span>
             {unread > 0 && (
-              <span className="rounded-full bg-danger px-1.5 py-0.5 text-[10px] font-bold leading-none text-on-primary">{unread}</span>
+              <span className="rounded-full bg-[#f9197f] px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">{unread}</span>
             )}
           </button>
           <button
@@ -160,7 +160,7 @@ export function NotificationCenter({ isSellerOrStaff = false }: { isSellerOrStaf
             role="tab"
             aria-selected={tab === "settings"}
             onClick={() => setTab("settings")}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors ${tab === "settings" ? "bg-surface text-text shadow-xs" : "text-text-muted hover:text-text"}`}
+            className={`inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[0.85rem] font-semibold transition-colors ${tab === "settings" ? "bg-primary text-on-primary shadow-glow" : "text-text-muted hover:text-link"}`}
           >
             <Settings aria-hidden="true" className="h-3.5 w-3.5" />
             <span>Preferences</span>
@@ -171,7 +171,7 @@ export function NotificationCenter({ isSellerOrStaff = false }: { isSellerOrStaf
           <button
             type="button"
             onClick={readAll}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs font-semibold text-text transition-colors hover:bg-bg-subtle"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary-subtle px-4 text-[0.8rem] font-semibold text-on-primary-subtle transition-colors hover:bg-primary hover:text-on-primary"
           >
             <CheckCheck aria-hidden="true" className="h-3.5 w-3.5" />
             <span>Mark all read</span>
@@ -182,18 +182,18 @@ export function NotificationCenter({ isSellerOrStaff = false }: { isSellerOrStaf
       {tab === "activity" ? (
         <section aria-label="Activity">
           {/* Filter Pills: All / Unread */}
-          <div className="mb-3 flex items-center gap-2">
+          <div className="mb-5 flex items-center gap-2">
             <button
               type="button"
               onClick={() => setFilter("all")}
-              className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${filter === "all" ? "border-text bg-text text-bg" : "border-border bg-surface text-text-muted hover:text-text"}`}
+              className={`rounded-full border px-3.5 py-1 text-[0.85rem] font-semibold transition-colors ${filter === "all" ? "border-primary bg-primary text-on-primary shadow-glow" : "border-surface bg-surface text-text-muted hover:border-primary hover:bg-primary hover:text-on-primary"}`}
             >
               All
             </button>
             <button
               type="button"
               onClick={() => setFilter("unread")}
-              className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${filter === "unread" ? "border-text bg-text text-bg" : "border-border bg-surface text-text-muted hover:text-text"}`}
+              className={`rounded-full border px-3.5 py-1 text-[0.85rem] font-semibold transition-colors ${filter === "unread" ? "border-primary bg-primary text-on-primary shadow-glow" : "border-surface bg-surface text-text-muted hover:border-primary hover:bg-primary hover:text-on-primary"}`}
             >
               Unread {unread > 0 ? `(${unread})` : ""}
             </button>
@@ -202,8 +202,8 @@ export function NotificationCenter({ isSellerOrStaff = false }: { isSellerOrStaf
           {!items ? (
             <p role="status" className="py-8 text-center text-sm text-text-muted">{t("mod.loading")}</p>
           ) : visibleItems.length === 0 ? (
-            <div className="rounded-xl border border-border bg-bg-subtle/50 px-6 py-10 text-center">
-              <span className="mx-auto inline-flex h-11 w-11 items-center justify-center rounded-full border border-border bg-surface text-text-muted">
+            <div className="rounded-lg bg-surface px-6 py-12 text-center shadow-sm">
+              <span className="apx-tile apx-tile-purple mx-auto h-14 w-14 rounded-2xl">
                 <Bell aria-hidden="true" className="h-5 w-5" strokeWidth={1.75} />
               </span>
               <p className="mt-3 text-sm font-semibold text-text">
@@ -214,7 +214,7 @@ export function NotificationCenter({ isSellerOrStaff = false }: { isSellerOrStaf
               </p>
             </div>
           ) : (
-            <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
+            <ul className="flex flex-col gap-4">
               {visibleItems.map((n) => {
                 const href = notifHref(n);
                 const info = notifMessage(n);
@@ -223,35 +223,35 @@ export function NotificationCenter({ isSellerOrStaff = false }: { isSellerOrStaf
                 const isUnread = !n.readAt;
 
                 const rowContent = (
-                  <div className={`flex items-start gap-3 px-4 py-3.5 transition-colors hover:bg-bg-subtle/60 ${isUnread ? "bg-primary-subtle/25" : ""}`}>
+                  <div className={`apx-nudge flex items-center gap-4 rounded-[13px] bg-surface px-5 py-4 shadow-sm ${isUnread ? "apx-unread-rail" : ""}`}>
                     <div className="relative shrink-0">
                       {n.data?.actorName ? (
-                        <Avatar name={n.data.actorName} size="sm" />
+                        <Avatar name={n.data.actorName} size="lg" className="!h-14 !w-14" />
                       ) : (
-                        <span className={`inline-flex h-9 w-9 items-center justify-center rounded-full ${cls}`}>
-                          <Icon aria-hidden="true" className={`h-4 w-4 ${fill ? "fill-current" : ""}`} />
+                        <span className={`apx-tile h-14 w-14 rounded-2xl ${cls}`}>
+                          <Icon aria-hidden="true" className={`h-6 w-6 ${fill ? "fill-current" : ""}`} strokeWidth={1.6} />
                         </span>
                       )}
                       {n.data?.actorName && (
-                        <span className={`absolute -bottom-1 -end-1 inline-flex h-4 w-4 items-center justify-center rounded-full border border-surface ${cls}`}>
-                          <Icon aria-hidden="true" className={`h-2.5 w-2.5 ${fill ? "fill-current" : ""}`} />
+                        <span className={`apx-tile absolute -bottom-1 -end-1 h-6 w-6 rounded-full ring-2 ring-surface ${cls}`}>
+                          <Icon aria-hidden="true" className={`h-3 w-3 ${fill ? "fill-current" : ""}`} />
                         </span>
                       )}
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm leading-snug text-text">
-                        {info.actor && <span className="me-1 font-semibold">{info.actor}</span>}
+                      <p className="text-[0.94rem] leading-snug text-text">
+                        {info.actor && <span className="me-1 font-bold">{info.actor}</span>}
                         <span>{info.action}</span>
                       </p>
                       {info.preview && (
-                        <p className="mt-0.5 line-clamp-1 text-xs text-text-muted">{info.preview}</p>
+                        <p className="mt-0.5 line-clamp-1 text-[0.85rem] text-text-muted">{info.preview}</p>
                       )}
-                      <p className="mt-1 text-[11px] text-text-muted">{dateLabel}</p>
+                      <p className="mt-1 text-xs text-text-muted">{dateLabel}</p>
                     </div>
 
                     {isUnread && (
-                      <span aria-label="Unread" className="mt-2 h-2 w-2 shrink-0 rounded-full bg-primary" />
+                      <span aria-label="Unread" className="h-2.5 w-2.5 shrink-0 rounded-full bg-primary" />
                     )}
                   </div>
                 );
@@ -291,15 +291,15 @@ export function NotificationCenter({ isSellerOrStaff = false }: { isSellerOrStaf
           {!prefs ? (
             <p role="status" className="text-sm text-text-muted">{t("mod.loading")}</p>
           ) : (
-            <div className="overflow-hidden rounded-xl border border-border bg-surface">
-              <div className="grid grid-cols-[1fr_auto_auto] items-center gap-4 border-b border-border bg-bg-subtle/60 px-4 py-2.5 text-xs font-semibold text-text-muted">
+            <div className="overflow-hidden rounded-lg bg-surface shadow-sm">
+              <div className="grid grid-cols-[1fr_auto_auto] items-center gap-4 border-b border-border bg-bg px-5 py-3 text-xs font-bold uppercase tracking-wide text-text-muted">
                 <span>Alert type</span>
                 <span className="w-14 text-center">In-app</span>
                 <span className="w-14 text-center">Email</span>
               </div>
               <ul className="divide-y divide-border">
                 {groupPrefs(relevantPrefs).map(([type, rows]) => (
-                  <li key={type} className="grid grid-cols-[1fr_auto_auto] items-center gap-4 px-4 py-3">
+                  <li key={type} className="grid grid-cols-[1fr_auto_auto] items-center gap-4 px-5 py-4">
                     <span className="text-sm font-medium text-text">{typeLabel(type)}</span>
                     {rows.map((p) => (
                       <label key={p.channel} className="flex w-14 cursor-pointer justify-center">

@@ -26,9 +26,9 @@ export function CommandPaletteTrigger() {
     <>
       <button type="button" aria-label={t("palette.open")} aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" data-testid="palette-trigger"
         onClick={() => { setLoaded(true); setOpen(true); }}
-        className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-text transition-colors hover:bg-bg-subtle focus-visible:ring-2 focus-visible:ring-focus outline-hidden motion-reduce:transition-none">
-        <Search size={18} strokeWidth={1.75} aria-hidden="true" />
-        <kbd aria-hidden="true" className="hidden whitespace-nowrap rounded-md border border-border bg-bg-subtle px-1.5 py-0.5 font-sans text-[11px] font-medium text-text-muted xl:inline">Ctrl K</kbd>
+        className="inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-surface px-3 text-text-muted shadow-xs transition-colors hover:bg-primary-subtle hover:text-link focus-visible:ring-2 focus-visible:ring-focus outline-hidden motion-reduce:transition-none">
+        <Search size={19} strokeWidth={1.6} aria-hidden="true" className="lg:hidden" />
+        <kbd aria-hidden="true" className="hidden whitespace-nowrap rounded-sm bg-bg px-1.5 py-0.5 font-sans text-[11px] font-bold text-text-muted lg:inline">Ctrl K</kbd>
       </button>
       {loaded && <CommandPalette open={open} onOpenChange={setOpen} />}
     </>

@@ -86,7 +86,7 @@ export default async function SearchPage({
           type="search"
           defaultValue={q}
           placeholder="Search people, posts, reels, products, reviews…"
-          className="h-12 w-full rounded-2xl border border-border bg-surface pe-24 ps-12 text-sm text-text shadow-xs placeholder:text-text-muted focus:border-border-strong focus:outline-hidden focus:ring-2 focus:ring-focus"
+          className="h-12 w-full rounded-lg bg-surface pe-24 ps-12 text-sm text-text shadow-sm placeholder:text-text-muted focus:border-border-strong focus:outline-hidden focus:ring-2 focus:ring-focus"
         />
         {tab !== "all" && <input type="hidden" name="tab" value={tab} />}
         <button
@@ -112,10 +112,10 @@ export default async function SearchPage({
             key={item.id}
             href={`/search?q=${encodeURIComponent(q)}${item.id !== "all" ? `&tab=${item.id}` : ""}`}
             aria-current={tab === item.id ? "page" : undefined}
-            className={`shrink-0 rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors ${
+            className={`shrink-0 rounded-full border px-4 py-1 text-[0.85rem] font-semibold transition-colors ${
               tab === item.id
-                ? "border-text bg-text text-bg"
-                : "border-border bg-surface text-text-muted hover:text-text"
+                ? "border-primary bg-primary text-on-primary shadow-glow"
+                : "border-surface bg-surface text-text-muted hover:border-primary hover:bg-primary hover:text-on-primary"
             }`}
           >
             {item.label}
@@ -193,7 +193,7 @@ export default async function SearchPage({
                         )}
                         {isVideo && (
                           <span className="absolute end-2 top-2 inline-flex items-center gap-1 rounded-full bg-surface/90 px-2 py-0.5 text-[10px] font-semibold text-text">
-                            <Film aria-hidden="true" className="h-3 w-3 text-primary" />
+                            <Film aria-hidden="true" className="h-3 w-3 text-link" />
                             Reel
                           </span>
                         )}

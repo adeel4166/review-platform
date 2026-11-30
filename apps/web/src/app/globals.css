@@ -18,6 +18,217 @@
   ::file-selector-button {
     border-color: var(--color-border);
   }
+
+  /* ApexFans type system: Karla, antialiased, bold headings, soft body copy. */
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    font-family: var(--font-family-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--color-primary) 28%, transparent);
+  }
+
+  /* Lucide icons tuned to the ApexFans (Iconsax-style) outline weight: thin, rounded. */
+  svg.lucide {
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* Thin, theme-aware scrollbars (ApexFans simplebar look). */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--apx-scrollbar) transparent;
+  }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb { background: var(--apx-scrollbar); border-radius: 9999px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+
+  input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
+  input[type="checkbox"], input[type="radio"], input[type="range"], progress { accent-color: var(--color-primary); }
+}
+
+/* ApexFans-only accents that have no semantic token equivalent (decorative; never text-only carriers). */
+:root {
+  --apx-scrollbar: rgb(15 23 42 / 0.18);
+  --apx-hover-sidebar: #ffffff;
+  --apx-like: #f9197f;
+  --apx-share: #00bcd4;
+  --apx-live: linear-gradient(0deg, #d62976, #dd2a7b);
+  --apx-story-ring: linear-gradient(45deg, #f99b4a, #f47b20, #dd2a7b, #9b27b0);
+  --apx-story-live-ring: linear-gradient(30deg, #d62976, #962fbf, #4f5bd5);
+  --apx-widget-gradient: linear-gradient(90deg, #e2d4f9 0%, #cbb3f7 100%);
+  --apx-widget-text: #3d1e6d;
+  --apx-logo-coral: #ec595a;
+  --apx-tile-purple-bg: var(--color-primary-subtle);
+  --apx-tile-purple-fg: #7c4ddb;
+  --apx-tile-green-bg: #e6fcf5;
+  --apx-tile-green-fg: #0ca678;
+  --apx-tile-blue-bg: #e7f5ff;
+  --apx-tile-blue-fg: #228be6;
+  --apx-tile-orange-bg: #fff4e6;
+  --apx-tile-orange-fg: #fd7e14;
+  --apx-tile-red-bg: #f8edf2;
+  --apx-tile-red-fg: #d6336c;
+  --apx-tile-mint-bg: #ebfafd;
+  --apx-tile-mint-fg: #1e95aa;
+}
+:root[data-theme="dark"] {
+  --apx-scrollbar: rgb(255 255 255 / 0.2);
+  --apx-hover-sidebar: var(--color-surface);
+  --apx-story-ring: linear-gradient(45deg, #ffa75b, #f68731, #e83687, #a934be);
+  --apx-story-live-ring: linear-gradient(30deg, #e03783, #a53cd0, #5b68e4);
+  --apx-widget-gradient: linear-gradient(90deg, #543c80 0%, #392361 100%);
+  --apx-widget-text: #e5d9fc;
+  --apx-tile-purple-fg: #c4a5ff;
+  --apx-tile-green-bg: rgb(12 166 120 / 0.15);
+  --apx-tile-green-fg: #39e5a1;
+  --apx-tile-blue-bg: rgb(34 139 230 / 0.15);
+  --apx-tile-blue-fg: #4dadf7;
+  --apx-tile-orange-bg: rgb(253 126 20 / 0.15);
+  --apx-tile-orange-fg: #ff922b;
+  --apx-tile-red-bg: rgb(253 20 109 / 0.15);
+  --apx-tile-red-fg: #eb4982;
+  --apx-tile-mint-bg: rgb(20 226 253 / 0.15);
+  --apx-tile-mint-fg: #2ad3d3;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --apx-scrollbar: rgb(255 255 255 / 0.2);
+    --apx-hover-sidebar: var(--color-surface);
+    --apx-widget-gradient: linear-gradient(90deg, #543c80 0%, #392361 100%);
+    --apx-widget-text: #e5d9fc;
+    --apx-tile-purple-fg: #c4a5ff;
+    --apx-tile-green-bg: rgb(12 166 120 / 0.15);
+    --apx-tile-green-fg: #39e5a1;
+    --apx-tile-blue-bg: rgb(34 139 230 / 0.15);
+    --apx-tile-blue-fg: #4dadf7;
+    --apx-tile-orange-bg: rgb(253 126 20 / 0.15);
+    --apx-tile-orange-fg: #ff922b;
+    --apx-tile-red-bg: rgb(253 20 109 / 0.15);
+    --apx-tile-red-fg: #eb4982;
+    --apx-tile-mint-bg: rgb(20 226 253 / 0.15);
+    --apx-tile-mint-fg: #2ad3d3;
+  }
+}
+
+/* ---------- ApexFans component vocabulary (used across pages) ---------- */
+@layer components {
+  /* Card: white (slate in dark) surface, 16px radius, whisper shadow, no hard border. */
+  .apx-card {
+    background: var(--color-surface);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+  }
+  /* Purple button (btn-purple) and its pill variant (btn-lg-pill). */
+  .apx-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.5rem;
+    padding: 0.375rem 1.25rem;
+    border-radius: var(--radius-md);
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+    font-size: 0.9rem;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background-color var(--motion-base) var(--motion-ease-standard), box-shadow var(--motion-base), transform var(--motion-fast);
+  }
+  .apx-btn:hover { background: var(--color-primary-hover); box-shadow: var(--shadow-glow); }
+  .apx-btn:active { transform: scale(var(--motion-scale-press)); }
+  .apx-btn-pill { border-radius: 9999px; padding: 0.75rem 1.875rem; font-weight: 700; }
+  /* Soft purple chip button (btn-msg). */
+  .apx-btn-soft {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+    border-radius: var(--radius-md);
+    background: var(--color-primary-subtle);
+    color: var(--color-on-primary-subtle);
+    font-weight: 600;
+    transition: background-color var(--motion-base), color var(--motion-base), transform var(--motion-fast);
+  }
+  .apx-btn-soft:hover { background: var(--color-primary-hover); color: var(--color-on-primary); }
+  /* Filter pills (notifications / feed filters). */
+  .apx-pill {
+    display: inline-flex; align-items: center; gap: 0.375rem;
+    min-height: 2rem;
+    padding: 0.25rem 0.875rem;
+    border-radius: 9999px;
+    border: 1px solid var(--color-surface);
+    background: var(--color-surface);
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+    font-weight: 600;
+    transition: background-color var(--motion-base), color var(--motion-base), border-color var(--motion-base);
+  }
+  .apx-pill:hover,
+  .apx-pill[aria-current="page"],
+  .apx-pill[aria-pressed="true"],
+  .apx-pill[aria-selected="true"],
+  .apx-pill[data-state="active"] {
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+    color: var(--color-on-primary);
+  }
+  /* Filled form control (ApexFans --form-control). */
+  .apx-input {
+    width: 100%;
+    min-height: 2.75rem;
+    border-radius: var(--radius-md);
+    border: 1px solid transparent;
+    background: var(--color-bg);
+    color: var(--color-text);
+    padding: 0 1rem;
+    font-size: 0.9rem;
+    transition: box-shadow var(--motion-base), background-color var(--motion-base);
+  }
+  .apx-input::placeholder { color: var(--color-text-muted); }
+  .apx-input:focus { outline: none; box-shadow: 0 0 0 2px var(--color-primary); }
+  /* Coloured icon tiles (icon-purple / -green / -blue / -orange / -red / -mint). */
+  .apx-tile { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; border-radius: var(--radius-md); }
+  .apx-tile-purple { background: var(--apx-tile-purple-bg); color: var(--apx-tile-purple-fg); }
+  .apx-tile-green { background: var(--apx-tile-green-bg); color: var(--apx-tile-green-fg); }
+  .apx-tile-blue { background: var(--apx-tile-blue-bg); color: var(--apx-tile-blue-fg); }
+  .apx-tile-orange { background: var(--apx-tile-orange-bg); color: var(--apx-tile-orange-fg); }
+  .apx-tile-red { background: var(--apx-tile-red-bg); color: var(--apx-tile-red-fg); }
+  .apx-tile-mint { background: var(--apx-tile-mint-bg); color: var(--apx-tile-mint-fg); }
+  /* Round icon action (post composer tools, card menus). */
+  .apx-icon-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 2.25rem; height: 2.25rem; border-radius: 9999px;
+    background: var(--color-bg); color: var(--color-text-muted);
+    transition: background-color var(--motion-base), color var(--motion-base);
+  }
+  .apx-icon-btn:hover { background: var(--color-primary-subtle); color: var(--apx-tile-purple-fg); }
+  /* Story ring avatars. */
+  .apx-story-ring { padding: 2.5px; border-radius: 9999px; background: var(--apx-story-ring); }
+  .apx-story-ring-live { background: var(--apx-story-live-ring); }
+  .apx-story-ring > * { border: 2px solid var(--color-surface); border-radius: 9999px; }
+  .apx-live-badge { background: var(--apx-live); color: #fff; font-size: 0.58rem; font-weight: 700; letter-spacing: 0.04em; padding: 0 0.375rem; border-radius: 0.25rem; }
+  /* Lavender gradient list row (subscription widget). */
+  .apx-widget-row { background: var(--apx-widget-gradient); color: var(--apx-widget-text); border-radius: 9999px; }
+  /* Dashed post footer divider. */
+  .apx-dashed-top { border-top: 1px dashed var(--color-border); }
+  /* Notification / list card with unread purple rail. */
+  .apx-unread-rail { position: relative; overflow: hidden; }
+  .apx-unread-rail::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; width: 4px; background: var(--color-primary); }
+  /* Stat card lift (creator dashboard). */
+  .apx-lift { transition: transform var(--motion-base) var(--motion-ease-standard), box-shadow var(--motion-base); }
+  .apx-lift:hover { transform: translateY(-4px); }
+  .apx-nudge { transition: transform var(--motion-base) var(--motion-ease-standard); }
+  .apx-nudge:hover { transform: translateX(5px); }
+  /* Engagement colours. */
+  .apx-like { color: var(--apx-like); }
+  .apx-share { color: var(--apx-share); }
 }
 
 @view-transition {
@@ -29,10 +240,13 @@
   ::view-transition-new(*) {
     animation: none !important;
   }
+  .apx-lift:hover, .apx-nudge:hover { transform: none; }
 }
 
-/* Neutral literals still used by the QR code, dialog scrim and proof watermark; everything else uses semantic tokens. */
+/* Neutral literals still used by the QR code, dialog scrim and proof watermark; everything else uses semantic tokens.
+   bg-inverse: always-dark media scrim/backdrop (video letterbox, image hover overlays) in both themes. */
 @theme {
   --color-black: #000;
   --color-white: #fff;
+  --color-bg-inverse: #0f172a;
 }

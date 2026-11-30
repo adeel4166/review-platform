@@ -130,7 +130,7 @@ export default async function SellerDashboardPage({
   const navItem = (active: boolean) =>
     `flex items-center justify-between gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
       active
-        ? "bg-primary-subtle font-semibold text-primary"
+        ? "bg-primary-subtle font-semibold text-link"
         : "text-text-muted hover:bg-bg-subtle hover:text-text"
     }`;
 
@@ -139,9 +139,9 @@ export default async function SellerDashboardPage({
       <div className="grid items-start gap-6 lg:grid-cols-[240px_1fr]">
         {/* Dedicated Business Portal Left Sidebar */}
         <aside aria-label="Seller Hub navigation" className="space-y-4 lg:sticky lg:top-20">
-          <div className="rounded-2xl border border-border bg-surface p-4 shadow-xs">
+          <div className="rounded-lg bg-surface p-4 shadow-sm">
             <div className="flex items-center gap-3">
-              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-subtle text-primary">
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-subtle text-link">
                 <Store aria-hidden="true" className="h-5 w-5" strokeWidth={1.8} />
               </span>
               <div className="min-w-0">
@@ -164,7 +164,7 @@ export default async function SellerDashboardPage({
             </Link>
           </div>
 
-          <nav className="space-y-1 rounded-2xl border border-border bg-surface p-2 shadow-xs">
+          <nav className="space-y-1 rounded-lg bg-surface p-2 shadow-sm">
             <Link href={`/seller/${seller.id}`} className={navItem(view === "overview")}>
               <span className="flex items-center gap-2.5"><BarChart3 className="h-4 w-4" />Overview</span>
             </Link>
@@ -193,28 +193,28 @@ export default async function SellerDashboardPage({
             <>
               {/* 4 Business KPI Cards */}
               <section aria-label="Business metrics" className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-                <div className="rounded-2xl border border-border bg-surface p-4 shadow-xs">
+                <div className="rounded-lg bg-surface p-4 shadow-sm">
                   <p className="flex items-center gap-1.5 text-xs font-medium text-text-muted">
-                    <Package aria-hidden="true" className="h-3.5 w-3.5 text-primary" />
+                    <Package aria-hidden="true" className="h-3.5 w-3.5 text-link" />
                     Listed products
                   </p>
                   <p className="mt-2 text-2xl font-bold tabular-nums text-text">{products.length}</p>
                 </div>
-                <div className="rounded-2xl border border-border bg-surface p-4 shadow-xs">
+                <div className="rounded-lg bg-surface p-4 shadow-sm">
                   <p className="flex items-center gap-1.5 text-xs font-medium text-text-muted">
-                    <MousePointerClick aria-hidden="true" className="h-3.5 w-3.5 text-primary" />
+                    <MousePointerClick aria-hidden="true" className="h-3.5 w-3.5 text-link" />
                     Outbound store clicks
                   </p>
                   <p className="mt-2 text-2xl font-bold tabular-nums text-text">{totalClicks}</p>
                 </div>
-                <div className="rounded-2xl border border-border bg-surface p-4 shadow-xs">
+                <div className="rounded-lg bg-surface p-4 shadow-sm">
                   <p className="flex items-center gap-1.5 text-xs font-medium text-text-muted">
                     <Star aria-hidden="true" className="h-3.5 w-3.5 text-star" />
                     Average rating
                   </p>
                   <p className="mt-2 text-2xl font-bold tabular-nums text-text">{avgRating > 0 ? avgRating.toFixed(1) : "—"}</p>
                 </div>
-                <div className="rounded-2xl border border-border bg-surface p-4 shadow-xs">
+                <div className="rounded-lg bg-surface p-4 shadow-sm">
                   <p className="flex items-center gap-1.5 text-xs font-medium text-text-muted">
                     <BadgeCheck aria-hidden="true" className="h-3.5 w-3.5 text-success" />
                     Total reviews
@@ -225,7 +225,7 @@ export default async function SellerDashboardPage({
 
               {/* Rating Breakdown & Quick Actions */}
               <div className="grid gap-6 md:grid-cols-12">
-                <section className="rounded-2xl border border-border bg-surface p-5 shadow-xs md:col-span-7">
+                <section className="rounded-lg bg-surface p-5 shadow-sm md:col-span-7">
                   <h2 className="text-sm font-bold text-text">Rating distribution</h2>
                   <p className="mt-0.5 text-xs text-text-muted">Customer sentiment across all listed products.</p>
                   <ul className="mt-4 space-y-2.5">
@@ -244,7 +244,7 @@ export default async function SellerDashboardPage({
                   </ul>
                 </section>
 
-                <section className="flex flex-col justify-between rounded-2xl border border-border bg-surface p-5 shadow-xs md:col-span-5">
+                <section className="flex flex-col justify-between rounded-lg bg-surface p-5 shadow-sm md:col-span-5">
                   <div>
                     <h2 className="text-sm font-bold text-text">Quick actions</h2>
                     <p className="mt-0.5 text-xs text-text-muted">Grow your storefront and drive verified buyers to your external store.</p>
@@ -256,7 +256,7 @@ export default async function SellerDashboardPage({
                     </Link>
                     {!verified && d.canManage && (
                       <Link href={`/seller/${seller.id}/verification`} className="flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-bg-subtle text-xs font-semibold text-text hover:bg-surface">
-                        <ShieldCheck className="h-4 w-4 text-primary" />
+                        <ShieldCheck className="h-4 w-4 text-link" />
                         Verify brand domain
                       </Link>
                     )}
@@ -288,7 +288,7 @@ export default async function SellerDashboardPage({
           )}
 
           {view === "reviews" && (
-            <section className="rounded-2xl border border-border bg-surface p-5 shadow-xs sm:p-6">
+            <section className="rounded-lg bg-surface p-5 shadow-sm sm:p-6">
               <h2 className="text-xl font-bold tracking-tight text-text">Customer Reviews ({brandReviews.length})</h2>
               <p className="mt-0.5 text-xs text-text-muted">Read verified customer feedback and reply officially on any product page.</p>
               {brandReviews.length === 0 ? (
@@ -311,7 +311,7 @@ export default async function SellerDashboardPage({
                           <span className="text-text-muted">on {r.product.name}</span>
                           {r.verifiedPurchaseAt && <Badge variant="verified">Verified</Badge>}
                         </div>
-                        <Link href={`/products/${r.product.slug}#rv-${r.id}`} className="text-xs font-semibold text-primary hover:underline">
+                        <Link href={`/products/${r.product.slug}#rv-${r.id}`} className="text-xs font-semibold text-link hover:underline">
                           View &amp; Reply →
                         </Link>
                       </div>
@@ -325,7 +325,7 @@ export default async function SellerDashboardPage({
           )}
 
           {view === "team" && (
-            <div className="rounded-2xl border border-border bg-surface p-5 shadow-xs sm:p-6">
+            <div className="rounded-lg bg-surface p-5 shadow-sm sm:p-6">
               <TeamPanel
                 sellerId={seller.id}
                 selfId={d.selfId}

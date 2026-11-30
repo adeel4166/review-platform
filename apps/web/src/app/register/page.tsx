@@ -23,10 +23,10 @@ export default async function RegisterPage({ searchParams }: { searchParams: Pro
         subline="Create your profile to post photos, upload reels, follow reviewers, and share trusted reviews."
       >
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-text">{t("register.title")}</h1>
-          <p className="mt-1.5 text-sm text-text-muted">
+          <h1 className="text-[2rem] font-bold leading-tight text-text">{t("register.title")}</h1>
+          <p className="mt-2 text-sm text-text-muted">
             {t("register.haveAccount")}{" "}
-            <Link className="font-semibold text-primary hover:underline" href={loginHref}>
+            <Link className="font-semibold text-link hover:underline" href={loginHref}>
               {t("register.signIn")}
             </Link>
           </p>

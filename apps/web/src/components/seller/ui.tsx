@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { t } from "@/i18n/en";
 
-export const field = "mt-1 block w-full min-h-target rounded-md border border-border-strong bg-surface px-3 py-2";
-export const primaryBtn = "inline-flex min-h-target items-center justify-center rounded-md bg-primary px-4 py-2 font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-60";
-export const secondaryBtn = "inline-flex min-h-target items-center justify-center rounded-md border border-border-strong bg-surface px-4 py-2 font-medium disabled:opacity-60";
+export const field = "mt-1 block w-full min-h-target rounded-md border border-transparent bg-bg px-3 py-2 focus:outline-hidden focus:ring-2 focus:ring-primary";
+export const primaryBtn = "inline-flex min-h-target items-center justify-center rounded-md bg-primary px-5 py-2 text-[0.9rem] font-semibold text-on-primary transition-[background-color,box-shadow] hover:bg-primary-hover hover:shadow-glow disabled:opacity-60";
+export const secondaryBtn = "inline-flex min-h-target items-center justify-center rounded-md bg-primary-subtle px-5 py-2 text-[0.9rem] font-semibold text-on-primary-subtle transition-colors hover:bg-primary hover:text-on-primary disabled:opacity-60";
 
 /** Copy button with a polite live-region confirmation (WCAG 4.1.3); falls back to a message when the clipboard is blocked. */
 export function CopyButton({ text, what }: { text: string; what: string }) {

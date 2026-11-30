@@ -6,8 +6,8 @@ import { AlertCircle, Eye, EyeOff } from "lucide-react";
 import { t } from "@/i18n/en";
 
 const MIN_PASSWORD = 10;
-const field = "mt-1.5 block h-11 w-full rounded-lg border border-transparent bg-bg-subtle px-3.5 text-sm text-text transition-colors placeholder:text-text-muted/80 focus:border-border-strong focus:bg-surface focus:outline-hidden focus:ring-2 focus:ring-focus motion-reduce:transition-none";
-const button = "inline-flex h-11 w-full items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary shadow-xs transition-colors hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-focus outline-hidden motion-reduce:transition-none";
+const field = "mt-2 block h-12 w-full rounded-md border border-transparent bg-bg px-4 text-[0.9rem] text-text transition-shadow placeholder:text-text-muted/80 focus:outline-hidden focus:ring-2 focus:ring-primary motion-reduce:transition-none";
+const button = "inline-flex h-12 w-full items-center justify-center rounded-md bg-primary px-4 text-[0.95rem] font-bold text-on-primary transition-[background-color,box-shadow,transform] hover:-translate-y-px hover:bg-primary-hover hover:shadow-glow focus-visible:ring-2 focus-visible:ring-focus outline-hidden motion-reduce:transition-none motion-reduce:hover:translate-y-0";
 
 type Errors = Partial<Record<"email" | "password" | "displayName" | "handle", string>>;
 
@@ -16,7 +16,7 @@ function PasswordField({ id, autoComplete, placeholder = "Enter your password", 
   const describedBy = [hint ? `${id}-hint` : "", error ? `${id}-error` : ""].filter(Boolean).join(" ") || undefined;
   return (
     <div>
-      <label htmlFor={id} className="block text-xs font-semibold text-text-muted">{t("auth.password")}</label>
+      <label htmlFor={id} className="block text-sm font-semibold text-text">{t("auth.password")}</label>
       {hint && <p id={`${id}-hint`} className="mt-0.5 text-xs text-text-muted">{hint}</p>}
       <div className="relative">
         <input
@@ -34,7 +34,7 @@ function PasswordField({ id, autoComplete, placeholder = "Enter your password", 
           aria-pressed={shown}
           aria-label={shown ? t("auth.password.hide") : t("auth.password.show")}
           onClick={() => setShown((s) => !s)}
-          className="absolute end-1 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface hover:text-text motion-reduce:transition-none"
+          className="absolute end-1 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-primary-subtle hover:text-link motion-reduce:transition-none"
         >
           {shown ? <EyeOff aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} /> : <Eye aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />}
         </button>
@@ -55,7 +55,7 @@ function TextField({ id, name, label, type = "text", autoComplete, placeholder, 
   const describedBy = [hint ? `${id}-hint` : "", error ? `${id}-error` : ""].filter(Boolean).join(" ") || undefined;
   return (
     <div>
-      <label htmlFor={id} className="block text-xs font-semibold text-text-muted">{label}</label>
+      <label htmlFor={id} className="block text-sm font-semibold text-text">{label}</label>
       {hint && <p id={`${id}-hint`} className="mt-0.5 text-xs text-text-muted">{hint}</p>}
       <input
         id={id}
@@ -116,13 +116,13 @@ function Summary({ s }: { s: ReturnType<typeof useAuthState> }) {
   return (
     <div ref={s.summaryRef} tabIndex={-1} className="focus:outline-none">
       {s.formError && (
-        <p role="alert" className="flex items-start gap-2 rounded-lg border border-danger/30 bg-danger-bg px-3.5 py-2.5 text-sm text-danger">
+        <p role="alert" className="flex items-start gap-2 rounded-md bg-danger-bg px-3.5 py-2.5 text-sm text-danger">
           <AlertCircle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{s.formError}</span>
         </p>
       )}
       {msgs.length > 0 && (
-        <div role="alert" className="rounded-lg border border-danger/30 bg-danger-bg px-3.5 py-2.5 text-sm text-danger">
+        <div role="alert" className="rounded-md bg-danger-bg px-3.5 py-2.5 text-sm text-danger">
           <p className="font-semibold">{t("auth.errorSummary")}</p>
           <ul className="mt-1 list-disc pl-5 text-xs">{msgs.map((m) => <li key={m}>{m}</li>)}</ul>
         </div>
@@ -160,7 +160,7 @@ export function LoginForm({ callbackUrl, hideFooterLink = false }: { callbackUrl
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate aria-busy={s.busy} className="mt-5 space-y-4">
+    <form onSubmit={onSubmit} noValidate aria-busy={s.busy} className="mt-7 space-y-5">
       <Summary s={s} />
       <TextField id="email" name="email" label={t("auth.email")} type="email" autoComplete="username" placeholder="you@example.com" error={s.errors.email} />
       <PasswordField id="password" autoComplete="current-password" placeholder="••••••••" error={s.errors.password} />
@@ -224,7 +224,7 @@ export function RegisterForm({ callbackUrl, hideFooterLink = false }: { callback
 
   if (sent) {
     return (
-      <div className="mt-5 space-y-4 rounded-lg border border-success/30 bg-success-bg p-4 text-sm text-success">
+      <div className="mt-5 space-y-4 rounded-md bg-success-bg p-4 text-sm text-success">
         <p role="status" className="leading-relaxed">{t("register.sent")}</p>
         <Link className="inline-block font-semibold text-link hover:underline" href={callbackUrl === "/" ? "/login" : `/login?callbackUrl=${encodeURIComponent(callbackUrl)}`}>
           {t("register.signIn")}
@@ -234,7 +234,7 @@ export function RegisterForm({ callbackUrl, hideFooterLink = false }: { callback
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate aria-busy={s.busy} className="mt-5 space-y-4">
+    <form onSubmit={onSubmit} noValidate aria-busy={s.busy} className="mt-7 space-y-5">
       <Summary s={s} />
       <div className="grid gap-3.5 sm:grid-cols-2">
         <TextField id="displayName" name="displayName" label={t("auth.displayName")} autoComplete="name" placeholder="Full name" error={s.errors.displayName} />

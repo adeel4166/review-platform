@@ -14,7 +14,7 @@ export interface QueueClaim {
 type Action = "approve" | "reject" | "request_info" | "spot_check_pass" | "spot_check_fail";
 
 const TABS: ClaimTab[] = ["review", "contested", "spot_check"];
-const btn = "min-h-target rounded-md border border-border-strong bg-surface px-3 font-medium disabled:opacity-60";
+const btn = "min-h-target rounded-md border border-border bg-surface hover:border-primary hover:text-link px-3 font-medium disabled:opacity-60";
 
 export function errorKeyFor(e: unknown): MessageKey {
   const code = e instanceof ApiError ? e.code : "";

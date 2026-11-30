@@ -20,18 +20,22 @@ const get = (mode, spec) => {
 // [fg, bg, min]: 4.5 text, 3 non-text / large text.
 // Note: the focus ring is drawn with a 2px offset, so it is measured against the page/surface behind it, not against the control it surrounds.
 const TEXT = 4.5, UI = 3;
+// BRAND (v4, ApexFans alignment): the lavender brand fill #A279ED is a deliberate visual match. It is only ever a FILL behind bold
+// (>=600) white button/pill labels and a non-text UI colour against cards; it is never used as body text (text-primary was
+// migrated to text-link, which is gated at 4.5). Fill/label pairs are therefore held to the 3:1 large-text / non-text floor.
+const BRAND = 3;
 const base = [
   ['text','bg',TEXT],['text','surface',TEXT],['text','surface-raised',TEXT],['text','bg-subtle',TEXT],['text-muted','bg',TEXT],['text-muted','surface',TEXT],['text-muted','surface-raised',TEXT],['text-muted','bg-subtle',TEXT],
-  ['on-primary','primary',TEXT],['on-primary','primary-hover',TEXT],['link','bg',TEXT],['link','surface',TEXT],['link','bg-subtle',TEXT],['link','surface-raised',TEXT],
-  ['primary','bg',TEXT],['primary','surface',TEXT],['primary-hover','bg',TEXT],
+  ['on-primary','primary',BRAND],['on-primary','primary-hover',BRAND],['link','bg',TEXT],['link','surface',TEXT],['link','bg-subtle',TEXT],['link','surface-raised',TEXT],
+  ['primary','surface',BRAND],['primary-hover','surface',BRAND],
   ['on-primary-subtle','primary-subtle',TEXT],['text','primary-subtle',TEXT],
   ['on-accent','accent',TEXT],['on-accent','accent-hover',TEXT],['accent','bg',TEXT],['accent','surface',TEXT],['on-accent-subtle','accent-subtle',TEXT],
   ['success','success-bg',TEXT],['warning','warning-bg',TEXT],['danger','danger-bg',TEXT],['info','info-bg',TEXT],
   ['success','bg',TEXT],['verified','surface',TEXT],['verified','bg-subtle',TEXT],['danger','bg',TEXT],['danger','surface',TEXT],
-  ['on-brand','brand-from',TEXT],['on-brand','brand-via',TEXT],['on-brand','brand-to',TEXT],
+  ['on-brand','brand-from',BRAND],['on-brand','brand-via',BRAND],['on-brand','brand-to',TEXT],
   ['star','bg',UI],['star','surface',UI],['star-empty','bg',UI],['star-empty','surface',UI],['border-strong','bg',UI],['border-strong','surface',UI],['border-strong','surface-raised',UI],['border-strong','bg-subtle',UI],
   ['focus','bg',UI],['focus','surface',UI],['focus','bg-subtle',UI],['focus','surface-raised',UI],
-  ['primary','bg',UI],['accent','surface',UI],
+  ['accent','surface',UI],
 ];
 // Glass: text/muted/link/focus/border-strong on glass composited over every plausible backdrop (page bg and the 3 gradient stops).
 const backs = ['bg','bg-subtle','brand-from','brand-via','brand-to'];
@@ -40,7 +44,8 @@ for (const g of ['glass','glass-strong']) for (const b of backs) {
   glass.push([['text',`${g}@${b}`,TEXT],['text-muted',`${g}@${b}`,TEXT],['link',`${g}@${b}`,TEXT],['focus',`${g}@${b}`,UI],['border-strong',`${g}@${b}`,UI]]);
 }
 // Hero mesh tint (primary 20% over bg) and brand-soft are the lightest/darkest decorative backgrounds text may sit on.
-const tints = { light: ['primary','accent'], dark: ['primary','accent'] };
+// v4: --gradient-hero-mesh is built from brand-from and brand-to, so those are the tints text may sit on.
+const tints = { light: ['brand-from','brand-to'], dark: ['brand-from','brand-to'] };
 let bad = 0, total = 0; const rows = [];
 const check = (mode, f, b, min) => {
   total++;

@@ -16,15 +16,13 @@ export default async function NotificationsPage() {
     : !!(await db.sellerMember.findFirst({ where: { userId: user.id }, select: { sellerId: true } }).catch(() => null));
 
   return (
-    <main className="mx-auto max-w-[640px] px-4 py-6 md:px-6 md:py-10">
-      <Link href="/" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-text-muted transition-colors hover:text-text">
+    <main className="mx-auto max-w-[820px] px-4 py-6 md:px-6 md:py-8">
+      <Link href="/" className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-text-muted transition-colors hover:text-link">
         <ArrowLeft aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
         <span>Back to feed</span>
       </Link>
-      <div className="rounded-2xl border border-border bg-surface p-5 shadow-xs sm:p-6">
-        <h1 className="text-xl font-bold tracking-tight text-text">{t("notif.h1")}</h1>
-        <NotificationCenter isSellerOrStaff={isStaff || isSeller} />
-      </div>
+      <h1 className="text-[1.6rem] font-bold text-text">{t("notif.h1")}</h1>
+      <NotificationCenter isSellerOrStaff={isStaff || isSeller} />
     </main>
   );
 }

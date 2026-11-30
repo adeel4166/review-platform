@@ -13,7 +13,7 @@ export function DashboardNav({ sellerId, current }: { sellerId: string; current:
       <ul className="flex flex-wrap gap-x-1">
         {items.map((i) => (
           <li key={i.key}><Link href={i.href} aria-current={i.key === current ? "page" : undefined}
-            className={`inline-flex min-h-target items-center border-b-2 px-3 ${i.key === current ? "border-primary font-semibold" : "border-transparent text-text-muted hover:text-text"}`}>{i.label}</Link></li>
+            className={`-mb-px inline-flex min-h-target items-center border-b-2 px-4 text-[0.9rem] font-semibold transition-colors ${i.key === current ? "border-primary text-link" : "border-transparent text-text-muted hover:text-link"}`}>{i.label}</Link></li>
         ))}
       </ul>
     </nav>

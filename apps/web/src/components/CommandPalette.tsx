@@ -208,8 +208,8 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
               onClick={() => setTab(t.id)}
               className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
                 tab === t.id
-                  ? "bg-text text-bg"
-                  : "bg-surface text-text-muted ring-1 ring-border hover:text-text"
+                  ? "bg-primary text-on-primary"
+                  : "bg-bg text-text-muted hover:bg-primary-subtle hover:text-link"
               }`}
             >
               {t.label}
@@ -229,7 +229,7 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
                       <Clock aria-hidden="true" className="h-3.5 w-3.5" />
                       Recent
                     </h2>
-                    <button type="button" onClick={clearRecents} className="text-xs font-semibold text-primary hover:underline">
+                    <button type="button" onClick={clearRecents} className="text-xs font-semibold text-link hover:underline">
                       Clear all
                     </button>
                   </div>
@@ -298,7 +298,7 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
                         key={c.slug}
                         href={`/products?category=${encodeURIComponent(c.slug)}`}
                         onClick={() => onOpenChange(false)}
-                        className="rounded-full border border-border bg-bg-subtle px-3 py-1 text-xs font-medium text-text hover:border-primary hover:text-primary"
+                        className="rounded-full border border-border bg-bg-subtle px-3 py-1 text-xs font-medium text-text hover:border-primary hover:text-link"
                       >
                         #{c.name}
                       </Link>
@@ -447,7 +447,7 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
             <button
               type="button"
               onClick={() => go(`/search?q=${encodeURIComponent(trimmed)}${tab !== "all" ? `&tab=${tab}` : ""}`, trimmed)}
-              className="flex w-full items-center justify-between text-xs font-semibold text-primary hover:underline"
+              className="flex w-full items-center justify-between text-xs font-semibold text-link hover:underline"
             >
               <span>See all results for &ldquo;{trimmed}&rdquo;</span>
               <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />

@@ -16,7 +16,7 @@ export function AiSummaryCard({ summary }: { summary: AiSummaryData | null | und
   if (!summary || (summary.pros.length === 0 && summary.cons.length === 0 && !summary.overview)) return null;
   const label = summary.sourceReviewCount === 1 ? t("aiSummary.labelOne") : t("aiSummary.label", { count: summary.sourceReviewCount });
   return (
-    <section aria-labelledby="ai-summary-h" data-testid="ai-summary" className="mt-6 rounded-lg border border-border bg-surface p-4 shadow-sm md:p-6">
+    <section aria-labelledby="ai-summary-h" data-testid="ai-summary" className="mt-6 rounded-lg bg-surface p-4 shadow-sm md:p-6">
       <div className="flex flex-wrap items-center gap-2">
         <h2 id="ai-summary-h" className="text-xl font-semibold">{t("aiSummary.title")}</h2>
         <span data-testid="ai-summary-label" className="inline-flex items-center gap-1 rounded-full bg-primary-subtle px-2.5 py-0.5 text-sm font-medium text-on-primary-subtle">
