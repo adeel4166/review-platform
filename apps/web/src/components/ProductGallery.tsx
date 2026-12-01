@@ -9,7 +9,7 @@ import { ProductThumb, type ProductImageData } from "./ui/ProductCard";
 
 const GalleryLightbox = dynamic(() => import("./GalleryLightbox"), { ssr: false });
 
-const nav = "inline-flex h-11 w-11 items-center justify-center rounded-full border border-border bg-surface hover:border-primary hover:text-link text-text shadow-sm hover:bg-bg-subtle";
+const nav = "inline-flex h-11 w-11 items-center justify-center rounded-full bg-surface/95 text-text shadow-sm backdrop-blur transition-colors hover:text-link";
 const alt = (img: ProductImageData, name: string, n: number) => img.alt || t("product.imageAlt", { name, n });
 
 /** Gallery: main stage (first image `priority`, fixed aspect → no CLS), thumbs, prev/next, counter, and a full-screen lightbox. No autoplay. */
@@ -22,7 +22,7 @@ export function ProductGallery({ name, images, transitionName }: { name: string;
   if (total === 0) {
     return (
       <div role="region" aria-roledescription="gallery" aria-label={t("product.gallery.label", { name })}>
-        <ProductThumb name={name} transitionName={transitionName} className="max-w-[14rem] md:max-w-none" />
+        <ProductThumb name={name} transitionName={transitionName} className="w-full" />
         <p className="mt-2 text-sm text-text-muted">{t("product.noImage")}</p>
       </div>
     );
@@ -31,9 +31,9 @@ export function ProductGallery({ name, images, transitionName }: { name: string;
   const cur = images[i]!;
   return (
     <div role="region" aria-roledescription="gallery" aria-label={t("product.gallery.label", { name })}>
-      <div className="relative aspect-square w-full overflow-hidden rounded-2xl bg-bg-subtle ring-1 ring-inset ring-border md:aspect-[4/3]" style={transitionName ? { viewTransitionName: transitionName } : undefined}>
+      <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-surface shadow-sm" style={transitionName ? { viewTransitionName: transitionName } : undefined}>
         <SafeImage fallback={<div aria-hidden="true" className="absolute inset-0 flex items-center justify-center bg-bg-subtle text-3xl font-semibold text-text-muted">{name.trim().slice(0, 1).toUpperCase() || "?"}</div>} key={cur.url} src={cur.url} alt={alt(cur, name, i + 1)} fill priority={i === 0} sizes="(min-width:1024px) 58vw, 100vw" unoptimized={cur.url.endsWith(".svg")} className="object-contain motion-safe:animate-in motion-safe:fade-in" />
-        <span className="absolute bottom-2 start-2 rounded-full bg-surface px-3 py-1 text-sm tabular-nums shadow-sm ring-1 ring-border" aria-live="polite">{t("product.gallery.counter", { n: i + 1, total })}</span>
+        {total > 1 && <span className="absolute bottom-3 start-3 rounded-full bg-surface/95 px-3 py-1 text-xs font-bold tabular-nums shadow-sm" aria-live="polite">{t("product.gallery.counter", { n: i + 1, total })}</span>}
         <button type="button" ref={trigger} className={`${nav} absolute end-2 top-2`} aria-haspopup="dialog" aria-label={t("product.gallery.open", { n: i + 1 })} onClick={() => setOpen(true)}><Maximize2 aria-hidden="true" className="h-5 w-5" /></button>
         {open && <GalleryLightbox name={name} img={cur} i={i} total={total} zoom={zoom} setZoom={setZoom} go={go} onClose={() => { setOpen(false); setZoom(1); trigger.current?.focus(); }} />}
         {total > 1 && (
@@ -44,11 +44,11 @@ export function ProductGallery({ name, images, transitionName }: { name: string;
         )}
       </div>
       {total > 1 && (
-        <ul className="mt-3 flex snap-x gap-2 overflow-x-auto pb-1">
+        <ul className="apx-strip mt-3 flex snap-x gap-2 overflow-x-auto">
           {images.map((img, n) => (
             <li key={img.url} className="shrink-0 snap-start">
               <button type="button" onClick={() => { setI(n); setZoom(1); }} aria-current={n === i ? "true" : undefined} aria-label={t("product.gallery.show", { n: n + 1, total, alt: alt(img, name, n + 1) })}
-                className={`relative block h-16 w-16 overflow-hidden rounded-lg bg-bg-subtle ${n === i ? "border-2 border-primary" : "border border-border"}`}>
+                className={`relative block h-16 w-16 overflow-hidden rounded-md bg-bg ${n === i ? "ring-2 ring-primary" : "opacity-80 hover:opacity-100"}`}>
                 <SafeImage fallback={<div aria-hidden="true" className="absolute inset-0 flex items-center justify-center bg-bg-subtle text-3xl font-semibold text-text-muted">{name.trim().slice(0, 1).toUpperCase() || "?"}</div>} src={img.url} alt="" fill sizes="64px" unoptimized={img.url.endsWith(".svg")} className="object-cover" />
               </button>
             </li>

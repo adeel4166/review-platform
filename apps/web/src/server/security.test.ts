@@ -34,6 +34,16 @@ describe("security headers", () => {
     expect(csp).toMatch(/img-src 'self' https:\/\/cdn\.example\.com data:/);
     expect(csp).not.toContain("unsafe-eval");
   });
+  it("only the read-only /embed/ widgets may be framed by other sites", async () => {
+    const embed = await middleware(mk("/embed/products/abc"));
+    expect(embed.headers.get("content-security-policy")).toContain("frame-ancestors *");
+    expect(embed.headers.get("x-frame-options")).toBeNull();
+    for (const path of ["/embedded", "/products/abc/embed", "/api/embed/x"]) {
+      const res = await middleware(mk(path));
+      expect(res.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+      expect(res.headers.get("x-frame-options")).toBe("DENY");
+    }
+  });
   it("uses a fresh nonce per request", async () => {
     const n = (r: Response) => r.headers.get("content-security-policy")!.match(/nonce-([^']+)/)![1];
     expect(n(await middleware(mk("/")))).not.toBe(n(await middleware(mk("/"))));

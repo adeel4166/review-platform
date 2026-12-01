@@ -52,9 +52,9 @@ export function PostFollowButton({
       onClick={toggle}
       disabled={busy}
       aria-pressed={!!followId}
-      className={`shrink-0 rounded-lg px-3 py-1 text-xs font-semibold transition-colors disabled:opacity-60 ${
+      className={`inline-flex h-8 shrink-0 items-center rounded-full px-4 text-xs font-bold transition-colors disabled:opacity-60 ${
         followId
-          ? "border border-border bg-bg-subtle text-text hover:bg-surface"
+          ? "bg-bg text-text-muted hover:bg-primary-subtle hover:text-link"
           : "bg-primary text-on-primary hover:bg-primary-hover"
       }`}
     >

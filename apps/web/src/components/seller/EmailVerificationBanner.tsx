@@ -10,11 +10,17 @@ export function EmailVerificationBanner() {
   const [show, setShow] = useState(false);
   useEffect(() => {
     let live = true;
-    fetch("/api/auth/verify-email/status", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : { unverified: false }))
-      .then((b: { unverified?: boolean }) => { if (live) setShow(b.unverified === true); })
-      .catch(() => undefined);
-    return () => { live = false; };
+    const check = () =>
+      fetch("/api/auth/verify-email/status", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : { unverified: false }))
+        .then((b: { unverified?: boolean }) => { if (live) setShow(b.unverified === true); })
+        .catch(() => undefined);
+    void check();
+    // The email is usually confirmed in another tab (the mail link): re-check when the user comes back, so the banner goes away.
+    const onFocus = () => { if (document.visibilityState === "visible") void check(); };
+    document.addEventListener("visibilitychange", onFocus);
+    window.addEventListener("focus", onFocus);
+    return () => { live = false; document.removeEventListener("visibilitychange", onFocus); window.removeEventListener("focus", onFocus); };
   }, []);
   async function resend() {
     setBusy(true);

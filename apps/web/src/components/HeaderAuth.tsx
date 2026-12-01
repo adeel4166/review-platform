@@ -4,8 +4,6 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Bell, Heart, MessageCircle, UserPlus, X } from "lucide-react";
 import { t } from "@/i18n/en";
-import { Avatar } from "./ui/Avatar";
-import { SignOutButton } from "./SignOutButton";
 import { useSessionUser } from "@/lib/use-session-user";
 
 type State = { kind: "loading" } | { kind: "out" } | { kind: "in"; name: string; handle: string | null };
@@ -18,8 +16,6 @@ interface LiveNotif {
   data?: { actorHandle?: string; actorName?: string; kind?: string; preview?: string } | null;
 }
 
-const ghost = "inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-md px-3.5 text-sm font-semibold text-link transition-colors hover:bg-primary-subtle motion-reduce:transition-none";
-const primary = "inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-md bg-primary px-4 text-sm font-semibold text-on-primary transition-[background-color,box-shadow] hover:bg-primary-hover hover:shadow-glow motion-reduce:transition-none";
 
 function formatToast(n: LiveNotif): { text: string; href: string } {
   const actor = n.data?.actorHandle ? `@${n.data.actorHandle}` : "Someone";
@@ -90,13 +86,13 @@ export function HeaderAuth() {
     };
   }, [s.kind]);
 
-  if (s.kind === "loading") return <span aria-hidden="true" className="inline-block h-11 w-11 shrink-0" />;
+  if (s.kind === "loading") return <span aria-hidden="true" className="inline-block h-10 w-10 shrink-0" />;
   if (s.kind === "out") {
+    // Phones only: the sidebar carries sign-in on md+, the menu sheet carries "Create account".
     return (
-      <span className="flex shrink-0 items-center gap-1.5 md:hidden">
-        <Link href="/login" className={ghost}>{t("nav.signIn")}</Link>
-        <Link href="/register" className={primary}>{t("nav.register")}</Link>
-      </span>
+      <Link href="/login" className="inline-flex h-9 shrink-0 items-center rounded-full bg-primary px-4 text-sm font-bold text-on-primary transition-colors hover:bg-primary-hover md:hidden">
+        {t("nav.signIn")}
+      </Link>
     );
   }
 
@@ -104,32 +100,24 @@ export function HeaderAuth() {
 
   return (
     <>
-      <span className="flex shrink-0 items-center gap-1">
-        <Link
-          href="/account/notifications"
-          aria-label={unread > 0 ? `${t("notif.h1")} (${unread} unread)` : t("notif.h1")}
-          className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface text-text-muted shadow-xs transition-colors hover:bg-primary-subtle hover:text-link motion-reduce:transition-none"
-        >
-          <Bell aria-hidden="true" className="h-5 w-5" strokeWidth={1.6} />
-          {unread > 0 && (
-            <span className="absolute -end-0.5 -top-0.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#f9197f] px-1 text-[10px] font-bold leading-none tabular-nums text-white ring-2 ring-bg">
-              {unread > 9 ? "9+" : unread}
-            </span>
-          )}
-        </Link>
-        <Link href={s.handle ? `/u/${s.handle}` : "/account/profile"} className="inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-1 text-sm font-semibold text-text transition-colors hover:bg-bg-subtle motion-reduce:transition-none md:hidden">
-          <Avatar name={s.name} size="sm" />
-          <span className="hidden max-w-[8rem] truncate sm:inline">{s.handle ? `@${s.handle}` : s.name}</span>
-          <span className="sr-only">{t("nav.account")}</span>
-        </Link>
-        <span className="md:hidden"><SignOutButton variant="icon" /></span>
-      </span>
+      <Link
+        href="/account/notifications"
+        aria-label={unread > 0 ? `${t("notif.h1")} (${unread} unread)` : t("notif.h1")}
+        className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-text transition-colors hover:bg-surface hover:text-link motion-reduce:transition-none md:h-11 md:w-11 md:bg-surface md:text-text-muted md:shadow-xs md:hover:bg-primary-subtle"
+      >
+        <Bell aria-hidden="true" className="h-6 w-6 md:h-5 md:w-5" strokeWidth={1.6} />
+        {unread > 0 && (
+          <span className="absolute end-0.5 top-0.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#f9197f] px-1 text-[10px] font-bold leading-none tabular-nums text-white ring-2 ring-bg md:-end-0.5 md:-top-0.5">
+            {unread > 9 ? "9+" : unread}
+          </span>
+        )}
+      </Link>
 
       {toast && toastInfo && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed end-4 top-20 z-50 flex max-w-xs items-center gap-3 rounded-lg bg-surface px-4 py-3 shadow-lg ring-1 ring-border"
+          className="fixed inset-x-3 top-[4.25rem] z-50 flex items-center gap-3 rounded-lg bg-surface px-4 py-3 shadow-lg ring-1 ring-border md:inset-x-auto md:end-4 md:top-20 md:max-w-xs"
         >
           <span className="apx-tile apx-tile-purple h-9 w-9 rounded-full">
             {toast.type === "POST_LIKED" ? (

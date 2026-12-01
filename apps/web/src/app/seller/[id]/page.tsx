@@ -17,6 +17,7 @@ import { auth } from "@/server/auth";
 import { db } from "@/server/db";
 import { getImageResolver } from "@/server/storage";
 import { getSellerDashboard } from "@/server/seller-views";
+import { getImportSettings } from "@/server/product-import/settings";
 import { SellerVerifiedBadge } from "@/components/seller/SellerVerifiedBadge";
 import { SellerProductsPanel, type SellerProductItem } from "@/components/seller/SellerProductsPanel";
 import { OwnershipPanel } from "@/components/seller/OwnershipPanel";
@@ -56,7 +57,7 @@ export default async function SellerDashboardPage({
   const verified = seller.status === "VERIFIED" && !!seller.verifiedDomain;
   const resolver = getImageResolver();
 
-  const [products, brandReviews] = await Promise.all([
+  const [products, brandReviews, importSettings] = await Promise.all([
     db.product.findMany({
       where: { sellerId: seller.id },
       orderBy: { createdAt: "desc" },
@@ -93,6 +94,8 @@ export default async function SellerDashboardPage({
         product: { select: { slug: true, name: true } },
       },
     }),
+    // Not yet migrated / DB hiccup: hide the import box instead of failing the whole dashboard.
+    getImportSettings(db).catch(() => null),
   ]);
 
   const totalClicks = products.reduce((sum, p) => sum + p.outboundClicks, 0);
@@ -178,6 +181,9 @@ export default async function SellerDashboardPage({
             </Link>
             <Link href={`/seller/${seller.id}?view=team`} className={navItem(view === "team")}>
               <span className="flex items-center gap-2.5"><Users className="h-4 w-4" />Team &amp; Access</span>
+            </Link>
+            <Link href={`/seller/${seller.id}/analytics`} className={navItem(false)}>
+              <span className="flex items-center gap-2.5"><BarChart3 className="h-4 w-4" />Analytics</span>
             </Link>
             {d.canManage && (
               <Link href={`/seller/${seller.id}/verification`} className={navItem(false)}>
@@ -274,6 +280,7 @@ export default async function SellerDashboardPage({
                 sellerName={seller.name}
                 canManage={d.canManage}
                 products={mappedProducts}
+                amazonImport={importSettings?.enabled ?? false}
               />
             </>
           )}
@@ -284,6 +291,7 @@ export default async function SellerDashboardPage({
               sellerName={seller.name}
               canManage={d.canManage}
               products={mappedProducts}
+              amazonImport={importSettings?.enabled ?? false}
             />
           )}
 

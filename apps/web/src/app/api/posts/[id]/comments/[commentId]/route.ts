@@ -1,10 +1,12 @@
 import { db } from "@/server/db";
 import { HttpError, handle, json } from "@/server/http";
-import { requireUser } from "@/server/session";
+import { requireTwoFactor, requireUser } from "@/server/session";
+
+const STAFF_ROLES: ReadonlySet<string> = new Set(["moderator", "senior_moderator", "admin", "super_admin"]);
 
 export const runtime = "nodejs";
 
-/** Delete a comment (allowed for comment author, post owner, or staff). */
+/** Delete a comment: its author, the post owner, or moderation staff with a verified second factor (staff removals are audited). */
 export async function DELETE(
   _req: Request,
   { params }: { params: Promise<{ id: string; commentId: string }> },
@@ -19,13 +21,20 @@ export async function DELETE(
     });
     if (!comment) throw new HttpError(404, "not_found", "Comment not found");
 
-    const allowed = actor.id === comment.authorId || actor.id === comment.post.authorId || actor.role !== "user";
-    if (!allowed) throw new HttpError(403, "forbidden", "You cannot delete this comment");
+    const isParticipant = actor.id === comment.authorId || actor.id === comment.post.authorId;
+    if (!isParticipant) {
+      if (!STAFF_ROLES.has(actor.role)) throw new HttpError(403, "forbidden", "You cannot delete this comment");
+      requireTwoFactor(actor);
+    }
+    const asStaff = !isParticipant;
 
     const commentsCount = await db.$transaction(async (tx) => {
       await tx.socialPostComment.delete({ where: { id: commentId } });
       const count = await tx.socialPostComment.count({ where: { postId: id } });
       await tx.socialPost.update({ where: { id }, data: { commentsCount: count } });
+      if (asStaff) {
+        await tx.auditLog.create({ data: { actorType: "STAFF", actorId: actor.id, action: "comment.remove", entityType: "SocialPostComment", entityId: commentId, metadata: { postId: id } } });
+      }
       return count;
     });
 

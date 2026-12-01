@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import type { Metadata } from "next";
+import { siteUrl } from "@/server/seo";
 import { headers } from "next/headers";
 import { Karla } from "next/font/google";
 import { t } from "@/i18n/en";
@@ -14,7 +16,14 @@ import "./globals.css";
 const karla = Karla({ subsets: ["latin"], display: "swap", variable: "--font-karla", adjustFontFallback: true });
 const karlaExt = Karla({ subsets: ["latin-ext"], display: "swap", preload: false, variable: "--font-karla-ext", adjustFontFallback: false });
 
-export const metadata = { title: t("app.name") };
+const origin = siteUrl();
+export const metadata: Metadata = {
+  title: t("app.name"),
+  description: `${t("home.tagline")} ${t("home.sub")}`,
+  ...(origin ? { metadataBase: new URL(origin) } : {}),
+  openGraph: { siteName: t("app.name"), type: "website", locale: "en", title: t("app.name"), description: `${t("home.tagline")} ${t("home.sub")}` },
+  twitter: { card: "summary_large_image" },
+};
 export const viewport = {
   width: "device-width",
   initialScale: 1,

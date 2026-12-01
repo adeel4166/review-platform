@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, Bell, ChevronRight, FileText, LayoutDashboard, Shield, Store, Trash2, User } from "lucide-react";
+import { CircleUserRound, Bell, ChevronRight, Download, FileText, LayoutDashboard, Shield, Store, Trash2, User, UserX } from "lucide-react";
 import { db } from "@/server/db";
 import { t } from "@/i18n/en";
 import { getOwnProfile } from "@/server/social";
@@ -20,14 +20,14 @@ export default async function OwnProfilePage() {
     getOwnProfile(db, u.id),
     db.sellerMember.findFirst({ where: { userId: u.id }, select: { sellerId: true } }).then((r) => !!r).catch(() => false),
   ]);
-  const isStaff = ["moderator", "senior_moderator", "admin", "super_admin"].includes(u.role);
+  const isStaff = u.role === "admin" || u.role === "super_admin"; // the /admin console is admin-only
 
   return (
     <main className="mx-auto max-w-[920px] px-4 py-6 md:px-6 md:py-10">
       <div className="mb-6 flex items-center justify-between gap-3">
-        <Link href={`/u/${p.handle}`} className="inline-flex items-center gap-1.5 text-sm font-medium text-text-muted transition-colors hover:text-text">
-          <ArrowLeft aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-          <span>@{p.handle}</span>
+        <Link href={`/u/${p.handle}`} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary-subtle px-4 text-sm font-semibold text-on-primary-subtle transition-colors hover:bg-primary hover:text-on-primary">
+          <CircleUserRound aria-hidden="true" className="h-4 w-4" strokeWidth={1.9} />
+          <span>View public profile</span>
         </Link>
         <TrustBand band={p.band} />
       </div>
@@ -56,9 +56,18 @@ export default async function OwnProfilePage() {
               <ChevronRight aria-hidden="true" className="h-4 w-4 text-text-muted" />
             </Link>
             <Link href="/account/security/2fa/setup" className={rowClass}>
-              <span className="flex items-center gap-3"><Shield aria-hidden="true" className="h-4 w-4 text-text-muted" strokeWidth={1.75} />Two-factor security</span>
+              <span className="flex items-center gap-3"><Shield aria-hidden="true" className="h-4 w-4 text-text-muted" strokeWidth={1.75} />Security &amp; two-factor</span>
               <ChevronRight aria-hidden="true" className="h-4 w-4 text-text-muted" />
             </Link>
+            <Link href="/account/blocked" className={rowClass}>
+              <span className="flex items-center gap-3"><UserX aria-hidden="true" className="h-4 w-4 text-text-muted" strokeWidth={1.75} />Blocked accounts</span>
+              <ChevronRight aria-hidden="true" className="h-4 w-4 text-text-muted" />
+            </Link>
+            {/* Plain download link: the API returns the account's own data as JSON (limited to once a day). */}
+            <a href="/api/account/export" download="my-review-platform-data.json" className={rowClass}>
+              <span className="flex items-center gap-3"><Download aria-hidden="true" className="h-4 w-4 text-text-muted" strokeWidth={1.75} />Download my data</span>
+              <ChevronRight aria-hidden="true" className="h-4 w-4 text-text-muted" />
+            </a>
             {isStaff && (
               <Link href="/admin/moderation" className={rowClass}>
                 <span className="flex items-center gap-3"><LayoutDashboard aria-hidden="true" className="h-4 w-4 text-link" strokeWidth={1.75} />Moderation console</span>
@@ -67,12 +76,12 @@ export default async function OwnProfilePage() {
             )}
             {isSeller ? (
               <Link href="/seller" className={rowClass}>
-                <span className="flex items-center gap-3"><Store aria-hidden="true" className="h-4 w-4 text-text-muted" strokeWidth={1.75} />Seller dashboard</span>
+                <span className="flex items-center gap-3"><Store aria-hidden="true" className="h-4 w-4 text-text-muted" strokeWidth={1.75} />Seller Hub</span>
                 <ChevronRight aria-hidden="true" className="h-4 w-4 text-text-muted" />
               </Link>
             ) : (
               <Link href="/sellers/new" className={rowClass}>
-                <span className="flex items-center gap-3 text-text-muted"><Store aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />Switch to seller account</span>
+                <span className="flex items-center gap-3 text-text-muted"><Store aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />Set up a business</span>
                 <ChevronRight aria-hidden="true" className="h-4 w-4 text-text-muted" />
               </Link>
             )}

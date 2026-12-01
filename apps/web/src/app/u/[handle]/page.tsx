@@ -7,6 +7,7 @@ import { t } from "@/i18n/en";
 import { getPublicProfile, listUserPosts, listUserReviews, type UserPostItem } from "@/server/social";
 import { optionalUserId } from "@/server/viewer";
 import { FollowButton } from "@/components/profile/FollowButton";
+import { BlockButton } from "@/components/profile/BlockButton";
 import { ProfileAvatarUploader, ProfileCoverBanner } from "@/components/profile/ProfileMediaControls";
 import { ProfileStatsBar } from "@/components/profile/ProfileStatsBar";
 import { Badge } from "@/components/ui/Badge";
@@ -70,6 +71,9 @@ export default async function ProfilePage({
     : null;
 
   const isOwn = !!viewer && !!target && viewer === target.id;
+  const blockedByViewer = viewer && target && !isOwn
+    ? !!(await db.userBlock.findFirst({ where: { blockerId: viewer, blockedId: target.id }, select: { blockerId: true } }).catch(() => null))
+    : false;
   const ownSeller = isOwn
     ? await db.sellerMember.findFirst({ where: { userId: viewer }, select: { sellerId: true } }).catch(() => null)
     : null;
@@ -136,9 +140,12 @@ export default async function ProfilePage({
           {/* Row 3: Exact Instagram 2-column full-width Action Buttons */}
           <div className="mt-4 grid grid-cols-2 gap-2 sm:max-w-md">
             {viewer && target && !isOwn ? (
-              <div className="col-span-2">
-                <FollowButton userId={target.id} handle={profile.handle} followId={follow?.id ?? null} />
-              </div>
+              <>
+                <div className="col-span-2">
+                  <FollowButton userId={target.id} handle={profile.handle} followId={follow?.id ?? null} />
+                </div>
+                <BlockButton userId={target.id} handle={profile.handle} initiallyBlocked={blockedByViewer} />
+              </>
             ) : !viewer ? (
               <Link
                 className="apx-btn col-span-2 h-10"

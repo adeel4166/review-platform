@@ -35,7 +35,7 @@ describe("admin shell a11y", () => {
     expect(html).toContain("Staff</span>");
   });
   it("covers all seven required queues", () => {
-    expect(STAFF_LINKS.map(([h]) => h).sort()).toEqual(["/admin/appeals", "/admin/approvals", "/admin/enforcement", "/admin/media", "/admin/moderation", "/admin/proofs", "/admin/seller-claims"]);
+    expect(STAFF_LINKS.map(([h]) => h).sort()).toEqual(["/admin/appeals", "/admin/approvals", "/admin/business-plans", "/admin/enforcement", "/admin/media", "/admin/moderation", "/admin/product-approvals", "/admin/product-import", "/admin/proofs", "/admin/seller-claims"]);
   });
   it("queue table has caption, column headers and a keyboard-reachable button per row", () => {
     const html = renderToStaticMarkup(createElement(QueueList, { items: [item], onOpen: () => undefined }));

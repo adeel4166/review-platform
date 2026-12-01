@@ -164,6 +164,7 @@ export function LoginForm({ callbackUrl, hideFooterLink = false }: { callbackUrl
       <Summary s={s} />
       <TextField id="email" name="email" label={t("auth.email")} type="email" autoComplete="username" placeholder="you@example.com" error={s.errors.email} />
       <PasswordField id="password" autoComplete="current-password" placeholder="••••••••" error={s.errors.password} />
+      <p className="-mt-2 text-end text-sm"><Link className="font-semibold text-link hover:underline" href="/forgot-password">{t("reset.forgotLink")}</Link></p>
       <button type="submit" className={button} aria-disabled={s.busy}>{s.busy ? t("login.submitting") : t("login.submit")}</button>
       {!hideFooterLink && (
         <p className="pt-1 text-center text-sm text-text-muted">

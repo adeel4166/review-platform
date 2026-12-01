@@ -44,7 +44,7 @@ export function FeedPostActions({ reviewId, productSlug, helpfulCount }: { revie
   };
 
   return (
-    <div className="apx-dashed-top mx-6 mt-5 flex items-center justify-between pt-3">
+    <div className="apx-dashed-top mx-4 mt-4 sm:mx-6 sm:mt-5 flex items-center justify-between pt-3">
       <div className="flex items-center gap-4">
         <Link
           href={`/products/${productSlug}#rv-${reviewId}`}

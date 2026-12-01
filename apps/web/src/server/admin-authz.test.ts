@@ -56,6 +56,15 @@ const ADMIN_ROUTES: AdminRoute[] = [
   { file: "media/[id]/decide/route.ts", method: "POST", withId: true },
   // V3-04: product image approval (ADR-0034 D11)
   { file: "product-images/[id]/decide/route.ts", method: "POST", withId: true },
+  // Seller "Import from Amazon" policy (ADMIN tier, both handlers)
+  { file: "product-import/route.ts", method: "GET", withId: false },
+  { file: "product-import/route.ts", method: "PUT", withId: false },
+  // Phase 0: seller listings from unverified businesses wait for admin approval
+  { file: "product-approvals/route.ts", method: "GET", withId: false },
+  { file: "product-approvals/[id]/decide/route.ts", method: "POST", withId: true },
+  // Phase 4: business plans and sponsored placement
+  { file: "business-plans/route.ts", method: "GET", withId: false },
+  { file: "business-plans/route.ts", method: "POST", withId: false },
   // Staff role management: SUPER_ADMIN only (ADR-0003, SEC-09e). Both handlers are covered.
   { file: "staff/[id]/roles/route.ts", method: "POST", withId: true, superOnly: true },
   { file: "staff/[id]/roles/route.ts", method: "DELETE", withId: true, superOnly: true },

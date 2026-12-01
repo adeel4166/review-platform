@@ -46,6 +46,27 @@ export const limitLogin = (req: Request, email: string) => {
 export const limitRegister = (req: Request) =>
   enforce([closed({ key: `register:h:${ipOf(req)}`, rule: rule(rateConfig().RATE_REGISTER_PER_HOUR, HOUR) })]);
 
+/** Forgot-password request and confirm: per IP, fail closed (mail flooding / token guessing). */
+export const limitPasswordReset = (req: Request) =>
+  enforce([closed({ key: `pwreset:h:${ipOf(req)}`, rule: rule(10, HOUR) })]);
+
+/** Outbound click counting: one counted click per visitor (IP) per product per hour. Never blocks the redirect itself. */
+export async function isFirstClick(req: Request, productId: string): Promise<boolean> {
+  try {
+    // "closed" = falls back to the in-process limiter when Redis is down, so de-duplication still works (the redirect never waits on it).
+    await enforce([closed({ key: `go:h:${ipOf(req)}:${productId}`, rule: rule(1, HOUR) })]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Comments, likes and bookmarks: per user, fail-open (spam / like-farming brakes, not a security boundary). */
+export const limitComment = (userId: string) =>
+  enforce([{ key: `comment:m:${userId}`, rule: rule(10, MIN) }, { key: `comment:d:${userId}`, rule: rule(300, DAY) }]);
+export const limitReaction = (userId: string) =>
+  enforce([{ key: `react:m:${userId}`, rule: rule(60, MIN) }, { key: `react:d:${userId}`, rule: rule(2000, DAY) }]);
+
 /** Token confirmation and resend: per IP, fail closed (token guessing / mail flooding). */
 export const limitVerifyEmail = (req: Request) =>
   enforce([closed({ key: `verify:h:${ipOf(req)}`, rule: rule(30, HOUR) })]);

@@ -226,6 +226,14 @@
   .apx-lift:hover { transform: translateY(-4px); }
   .apx-nudge { transition: transform var(--motion-base) var(--motion-ease-standard); }
   .apx-nudge:hover { transform: translateX(5px); }
+  /* Horizontal chip / story strips: swipeable without a visible scrollbar, soft fade at the trailing edge. */
+  .apx-strip { scrollbar-width: none; -ms-overflow-style: none; overscroll-behavior-x: contain; scroll-snap-type: x proximity; }
+  .apx-strip::-webkit-scrollbar { display: none; }
+  .apx-strip > * { scroll-snap-align: start; }
+  .apx-fade-end { mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+  /* Bottom-sheet slide (mobile menu). */
+  @keyframes apx-sheet-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  .apx-sheet[data-state="open"] { animation: apx-sheet-in var(--motion-slow) var(--motion-ease-enter); }
   /* Engagement colours. */
   .apx-like { color: var(--apx-like); }
   .apx-share { color: var(--apx-share); }

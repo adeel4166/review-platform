@@ -245,7 +245,8 @@ describe("public rendering rule (RPL-006) and staff removal", () => {
   it("shown only when PUBLISHED, sellerId = product.sellerId and the seller is VERIFIED; DTO has no author", async () => {
     const m = await publicRepliesFor(h.db, "A", ["rA"]);
     expect(m.get("rA")).toBeDefined();
-    expect(Object.keys(m.get("rA")!).sort()).toEqual(["body", "editedAt", "publishedAt", "seller"]);
+    // `id` is the reply's own id (needed to report it), never the author's identity.
+    expect(Object.keys(m.get("rA")!).sort()).toEqual(["body", "editedAt", "id", "publishedAt", "seller"]);
   });
   it("hidden for non-PUBLISHED status, an unclaimed or re-assigned product", async () => {
     expect((await publicRepliesFor(h.db, null, ["rA"])).size).toBe(0);

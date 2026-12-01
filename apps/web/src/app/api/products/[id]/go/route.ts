@@ -1,22 +1,30 @@
 import { NextResponse } from "next/server";
 import { db } from "@/server/db";
+import { isBotUserAgent, safeStoreUrl } from "@/server/outbound";
+import { isFirstClick } from "@/server/ratelimit";
+import { recordClickDay } from "@/server/business-plans";
 
 export const runtime = "nodejs";
 
 /**
  * Outbound Buy-Link Redirect & Click Tracker:
- * Increments Product.outboundClicks in MySQL and redirects the buyer straight to the seller's external store
- * (Amazon, Walmart, Shopify, Daraz, Official Store, etc.).
+ * Redirects the buyer to the seller's external store (Amazon, Walmart, Shopify, Daraz, Official Store, etc.). The stored link is
+ * re-checked at redirect time (links saved before the safety rules, or edited directly in the DB, never redirect anywhere unsafe).
+ * Product.outboundClicks counts shoppers, not traffic: bots/link previews are skipped and each visitor counts once per hour.
  */
-export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const product = await db.product.findFirst({
     where: { id, status: "ACTIVE" },
     select: { id: true, slug: true, purchaseUrl: true },
   });
-  if (!product || !product.purchaseUrl || !/^https?:\/\//i.test(product.purchaseUrl)) {
+  const target = product?.purchaseUrl ? safeStoreUrl(product.purchaseUrl) : null;
+  if (!product || !target) {
     return NextResponse.json({ error: { code: "not_found", message: "Purchase link not available" } }, { status: 404 });
   }
-  await db.product.update({ where: { id: product.id }, data: { outboundClicks: { increment: 1 } } }).catch(() => undefined);
-  return NextResponse.redirect(product.purchaseUrl, { status: 302 });
+  if (!isBotUserAgent(req.headers.get("user-agent")) && (await isFirstClick(req, product.id))) {
+    await db.product.update({ where: { id: product.id }, data: { outboundClicks: { increment: 1 } } }).catch(() => undefined);
+    await recordClickDay(db, product.id);
+  }
+  return NextResponse.redirect(target, { status: 302 });
 }

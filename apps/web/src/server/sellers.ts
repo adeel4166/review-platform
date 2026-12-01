@@ -34,7 +34,7 @@ function audit(tx: Tx, actor: { id: string; type?: "USER" | "STAFF" | "SYSTEM" }
   return tx.auditLog.create({ data: { actorType: actor.type ?? "USER", actorId: actor.id, action, entityType, entityId, metadata } });
 }
 
-const activeSuspensionWhere = (sellerId: string, now: Date) => ({
+export const activeSuspensionWhere = (sellerId: string, now: Date) => ({
   subjectSellerId: sellerId,
   type: "SELLER_SUSPENSION" as const,
   status: "ACTIVE" as const,

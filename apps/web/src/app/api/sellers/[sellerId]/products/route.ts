@@ -4,6 +4,10 @@ import { cloudinaryConfigFromEnv, systemClock, uploadOptimizedToCloudinary } fro
 import { db } from "@/server/db";
 import { HttpError, handle, json } from "@/server/http";
 import { requireUser } from "@/server/session";
+import { auditProductChange, authorizeSellerProducts, initialProductStatus } from "@/server/seller-products";
+import { detectUploadMime } from "@/server/upload-checks";
+import { safeStoreUrl } from "@/server/outbound";
+import { downloadAmazonImage, parseImportedImageUrls, parseSpecs } from "@/server/product-import/images";
 
 export const runtime = "nodejs";
 
@@ -20,45 +24,25 @@ const productInput = z.object({
   priceLabel: z.string().trim().max(40).optional(),
 });
 
-function normalizeUrl(raw?: string): string | null {
-  if (!raw) return null;
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
-  try {
-    const u = new URL(withProto);
-    if (u.protocol !== "http:" && u.protocol !== "https:") return null;
-    return u.toString();
-  } catch {
-    return null;
-  }
-}
+/** Shared safety rules for store links (server/outbound.ts): public http(s) domains only. */
+const normalizeUrl = (raw?: string): string | null => (raw ? safeStoreUrl(raw) : null);
 
 const slugify = (s: string) =>
   s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "product";
 
 /**
  * Dedicated Seller Product Creation Endpoint:
- * Only active OWNER/MANAGER of the seller (or staff) can add products to their storefront catalog.
+ * Only OWNER/MANAGER of an active seller (or ADMIN staff with 2FA) can add products. Unverified sellers' listings start PENDING
+ * and go live after admin approval (/admin/product-approvals); verified sellers publish immediately.
  */
 export async function POST(req: Request, { params }: { params: Promise<{ sellerId: string }> }) {
   return handle(async () => {
     const actor = await requireUser();
     const { sellerId } = await params;
 
-    const seller = await db.seller.findUnique({ where: { id: sellerId }, select: { id: true, name: true } });
-    if (!seller) throw new HttpError(404, "not_found", "Seller not found");
-
-    const isStaff = actor.role !== "user";
-    if (!isStaff) {
-      const mem = await db.sellerMember.findUnique({
-        where: { sellerId_userId: { sellerId, userId: actor.id } },
-        select: { role: true },
-      });
-      if (!mem || (mem.role !== "OWNER" && mem.role !== "MANAGER")) {
-        throw new HttpError(403, "forbidden", "Only seller owners and managers can add products");
-      }
-    }
+    const access = await authorizeSellerProducts(db, actor, sellerId);
+    const { seller } = access;
+    const status = initialProductStatus(access);
 
     const fd = await req.formData();
     const getStr = (k: string) => { const v = fd.get(k); return typeof v === "string" && v.trim() !== "" ? v : undefined; };
@@ -73,13 +57,35 @@ export async function POST(req: Request, { params }: { params: Promise<{ sellerI
     });
     const cleanPurchaseUrl = normalizeUrl(input.purchaseUrl);
     if (input.purchaseUrl && !cleanPurchaseUrl) {
-      throw new HttpError(400, "invalid_url", "Enter a valid store link (e.g. https://amazon.com/dp/...)");
+      throw new HttpError(400, "invalid_url", "Enter the full public address of the store page, e.g. https://amazon.com/dp/... (no short links, IP addresses or private sites).");
     }
 
     const maybeFile = fd.get("image");
     const imageFile = maybeFile && typeof maybeFile !== "string" && maybeFile.size > 0 ? maybeFile : null;
+    // Amazon import: photos the seller picked in the import preview (Amazon CDN only) and the scraped spec table.
+    const importedImageUrls = imageFile ? [] : parseImportedImageUrls(getStr("importedImageUrls"));
+    const specs = parseSpecs(getStr("specs"));
 
-    let uploaded: {
+    const sources: { body: Buffer; contentType: string }[] = [];
+    if (imageFile) {
+      if (!IMAGE_MIMES.has(imageFile.type)) {
+        throw new HttpError(415, "unsupported_media_type", "Only JPEG, PNG, or WebP product images are supported");
+      }
+      if (imageFile.size > MAX_IMAGE_BYTES) {
+        throw new HttpError(413, "too_large", "Product image exceeds 10 MB limit");
+      }
+      const body = Buffer.from(await imageFile.arrayBuffer());
+      sources.push({ body, contentType: detectUploadMime(body, "IMAGE") });
+    } else if (importedImageUrls.length) {
+      const downloaded = await Promise.all(importedImageUrls.map((u) => downloadAmazonImage(u)));
+      // Same byte check as direct uploads; an Amazon CDN response that is not a real image is skipped, never stored.
+      for (const d of downloaded) {
+        if (!d) continue;
+        try { sources.push({ body: d.body, contentType: detectUploadMime(d.body, "IMAGE") }); } catch { /* not an image: skip */ }
+      }
+    }
+
+    const uploads: {
       publicId: string;
       format: string;
       key: string;
@@ -88,34 +94,29 @@ export async function POST(req: Request, { params }: { params: Promise<{ sellerI
       height: number | null;
       declaredMime: string;
       sha256: string;
-    } | null = null;
+    }[] = [];
 
-    if (imageFile) {
-      if (!IMAGE_MIMES.has(imageFile.type)) {
-        throw new HttpError(415, "unsupported_media_type", "Only JPEG, PNG, or WebP product images are supported");
-      }
-      if (imageFile.size > MAX_IMAGE_BYTES) {
-        throw new HttpError(413, "too_large", "Product image exceeds 10 MB limit");
-      }
+    if (sources.length) {
       const cld = cloudinaryConfigFromEnv();
       if (!cld) throw new HttpError(503, "media_unavailable", "Cloudinary media storage is not configured");
-      const rawBuf = Buffer.from(await imageFile.arrayBuffer());
-      const slug = randomBytes(8).toString("hex");
-      const res = await uploadOptimizedToCloudinary(cld, systemClock, {
-        key: `m/${slug}/medium.webp`,
-        body: rawBuf,
-        contentType: imageFile.type,
-      });
-      uploaded = {
-        publicId: res.publicId,
-        format: res.format,
-        key: res.key,
-        bytes: res.bytes,
-        width: res.width,
-        height: res.height,
-        declaredMime: imageFile.type,
-        sha256: createHash("sha256").update(rawBuf).digest("hex"),
-      };
+      for (const src of sources) {
+        const slug = randomBytes(8).toString("hex");
+        const res = await uploadOptimizedToCloudinary(cld, systemClock, {
+          key: `m/${slug}/medium.webp`,
+          body: src.body,
+          contentType: src.contentType,
+        });
+        uploads.push({
+          publicId: res.publicId,
+          format: res.format,
+          key: res.key,
+          bytes: res.bytes,
+          width: res.width,
+          height: res.height,
+          declaredMime: src.contentType,
+          sha256: createHash("sha256").update(src.body).digest("hex"),
+        });
+      }
     }
 
     const now = systemClock.now();
@@ -141,15 +142,17 @@ export async function POST(req: Request, { params }: { params: Promise<{ sellerI
           purchaseUrl: cleanPurchaseUrl,
           storePlatform: input.storePlatform ?? (cleanPurchaseUrl ? "Official Store" : null),
           priceLabel: input.priceLabel ?? null,
+          priceUpdatedAt: input.priceLabel ? systemClock.now() : null,
+          ...(specs ? { specs } : {}),
           categoryId: category.id,
           sellerId: seller.id,
-          status: "ACTIVE",
+          status,
           createdById: actor.id,
         },
         select: { id: true, slug: true, name: true, status: true },
       });
 
-      if (uploaded) {
+      for (const [position, uploaded] of uploads.entries()) {
         const asset = await tx.mediaAsset.create({
           data: {
             ownerId: actor.id,
@@ -162,13 +165,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ sellerI
             sizeBytes: uploaded.bytes,
             width: uploaded.width,
             height: uploaded.height,
-            ingestKey: `in/${product.id}/product`,
+            ingestKey: position === 0 ? `in/${product.id}/product` : `in/${product.id}/product-${position}`,
             thumbKey: uploaded.key,
             mediumKey: uploaded.key,
             sha256: uploaded.sha256,
-            virusScannedAt: now,
+            // Re-encoded to WebP by Cloudinary (metadata dropped). Not virus-scanned; cleared only by a human: an admin in the
+            // approval queue (unverified sellers), or at creation when a verified business or staff lists it.
             metadataStripped: true,
-            moderationClearedAt: now,
+            moderationClearedAt: status === "ACTIVE" ? now : null,
             promotedAt: now,
             processedAt: now,
           },
@@ -183,14 +187,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ sellerI
             width: uploaded.width,
             height: uploaded.height,
             alt: product.name,
-            isPrimary: true,
-            position: 0,
+            isPrimary: position === 0,
+            position,
             publishedAt: now,
             createdById: actor.id,
           },
         });
       }
 
+      await auditProductChange(tx as unknown as typeof db, actor, access.asStaff, "product.create", product.id, { sellerId: seller.id, status, images: uploads.length });
       return product;
     });
 

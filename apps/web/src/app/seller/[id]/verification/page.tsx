@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft, BarChart3, MessageSquare, Package, ShieldCheck, Store, Users } from "lucide-react";
+import { BarChart3, MessageSquare, Package, ShieldCheck, Store, Users } from "lucide-react";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db";
 import { getSellerDashboard } from "@/server/seller-views";
@@ -61,10 +61,6 @@ export default async function SellerVerificationPage({ params }: { params: Promi
         </aside>
 
         <section className="rounded-lg bg-surface p-5 shadow-sm sm:p-7">
-          <Link href={`/seller/${d.seller.id}`} className="mb-4 inline-flex items-center gap-1.5 text-xs font-semibold text-text-muted hover:text-text lg:hidden">
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Back to Seller Hub</span>
-          </Link>
           <div className="mb-5 flex items-center gap-3 border-b border-border pb-4">
             <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-subtle text-link">
               <ShieldCheck aria-hidden="true" className="h-5 w-5" strokeWidth={1.8} />

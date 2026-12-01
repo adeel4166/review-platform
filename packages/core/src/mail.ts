@@ -1,7 +1,7 @@
 import nodemailer from "nodemailer";
 
 /** Mail provider interface (ADR-0016 §3.5). Only the worker sends mail; the web app never holds SMTP credentials. */
-export type MailTemplateId = "verify_account" | "account_exists" | "seller_invitation" | "claim_notice" | "ownership_transfer" | "claim_business_email" | "security_alert";
+export type MailTemplateId = "verify_account" | "account_exists" | "seller_invitation" | "claim_notice" | "ownership_transfer" | "claim_business_email" | "security_alert" | "password_reset";
 
 export interface RenderedMail { to: string; subject: string; text: string; html: string }
 
@@ -34,6 +34,17 @@ export function renderMail(template: MailTemplateId, to: string, vars: Record<st
         subject: "Confirm your email address",
         text: `Confirm your email to finish setting up your account (link valid for 24 hours):\n\n${url}\n\nIf you did not sign up, ignore this message.`,
         html: `<div style="font-family:Inter,system-ui,-apple-system,sans-serif;max-width:520px;margin:24px auto;padding:24px;border:1px solid #d5dae8;border-radius:12px;background:#ffffff;color:#151a2e"><h2 style="margin:0 0 12px;font-size:20px">Confirm your email address</h2><p style="margin:0 0 20px;line-height:1.5;color:#4b5470">Click the button below to verify your email and finish setting up your Review Platform account. This link is valid for 24 hours.</p><p style="margin:0 0 20px"><a href="${esc(url)}" style="display:inline-block;padding:12px 24px;border-radius:8px;background:#4f46e5;color:#ffffff;font-weight:600;text-decoration:none">Confirm email</a></p><p style="margin:0;font-size:12px;color:#4b5470;word-break:break-all">Or copy this link: ${esc(url)}</p><p style="margin:16px 0 0;font-size:12px;color:#4b5470">If you did not sign up, you can safely ignore this message.</p></div>`,
+      };
+    case "password_reset":
+      return {
+        to,
+        subject: "Reset your password",
+        text: `Someone asked to reset the password for your account. If it was you, choose a new password here (link valid for 1 hour, single use):
+
+${url}
+
+If it was not you, ignore this message: your password stays the same.`,
+        html: `<div style="font-family:Inter,system-ui,-apple-system,sans-serif;max-width:520px;margin:24px auto;padding:24px;border:1px solid #d5dae8;border-radius:12px;background:#ffffff;color:#151a2e"><h2 style="margin:0 0 12px;font-size:20px">Reset your password</h2><p style="margin:0 0 20px;line-height:1.5;color:#4b5470">Someone asked to reset the password for your Review Platform account. If it was you, choose a new password. This link works once and expires in 1 hour.</p><p style="margin:0 0 20px"><a href="${esc(url)}" style="display:inline-block;padding:12px 24px;border-radius:8px;background:#4f46e5;color:#ffffff;font-weight:600;text-decoration:none">Choose a new password</a></p><p style="margin:0;font-size:12px;color:#4b5470;word-break:break-all">Or copy this link: ${esc(url)}</p><p style="margin:16px 0 0;font-size:12px;color:#4b5470">If it was not you, ignore this message: your password stays the same.</p></div>`,
       };
     case "account_exists":
       return {

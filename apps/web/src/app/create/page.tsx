@@ -13,9 +13,8 @@ export default async function CreatePostPage({ searchParams }: { searchParams: P
   const sp = await searchParams;
   const rawMode = sp.mode?.toUpperCase();
   const initialMode = rawMode === "REEL" || rawMode === "REVIEW" ? rawMode : "PHOTO";
-  const isStaff = user.role !== "user";
 
-  const [products, sellerMembership, profileRow] = await Promise.all([
+  const [products, profileRow] = await Promise.all([
     db.product
       .findMany({
         where: { status: "ACTIVE" },
@@ -24,13 +23,11 @@ export default async function CreatePostPage({ searchParams }: { searchParams: P
         select: { id: true, name: true, brandName: true, category: { select: { name: true } } },
       })
       .catch(() => []),
-    isStaff
-      ? Promise.resolve(null)
-      : db.sellerMember.findFirst({ where: { userId: user.id }, select: { sellerId: true } }).catch(() => null),
     db.user.findUnique({ where: { id: user.id }, select: { handle: true, displayName: true, avatarKey: true } }).catch(() => null),
   ]);
 
-  const canCreateProduct = isStaff || !!sellerMembership;
+  // Reviews attach only to existing catalog products; sellers list new products from their Seller Hub (moderated there).
+  const canCreateProduct = false;
   const cloud = process.env.MEDIA_PUBLIC_STORE === "cloudinary" ? process.env.CLOUDINARY_CLOUD_NAME?.trim() : undefined;
   const avatarUrl = profileRow?.avatarKey && cloud ? cloudinaryDeliveryUrl(cloud, profileRow.avatarKey) : null;
 

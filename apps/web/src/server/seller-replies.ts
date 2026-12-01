@@ -150,13 +150,13 @@ export async function listSellerReplies(db: Db, actor: Actor, sellerId: string, 
  * VERIFIED. The DTO has no author identity. Returns a map reviewId -> reply DTO.
  */
 export async function publicRepliesFor(db: Pick<Db, "sellerReply">, productSellerId: string | null | undefined, reviewIds: string[]) {
-  const out = new Map<string, { body: string; seller: { name: string; slug: string }; publishedAt: Date | null; editedAt: Date | null }>();
+  const out = new Map<string, { id: string; body: string; seller: { name: string; slug: string }; publishedAt: Date | null; editedAt: Date | null }>();
   if (!productSellerId || reviewIds.length === 0) return out;
   const rows = await db.sellerReply.findMany({
     where: { reviewId: { in: reviewIds }, status: "PUBLISHED", sellerId: productSellerId, seller: { status: "VERIFIED" } },
-    select: { reviewId: true, body: true, publishedAt: true, editedAt: true, seller: { select: { name: true, slug: true } } },
+    select: { id: true, reviewId: true, body: true, publishedAt: true, editedAt: true, seller: { select: { name: true, slug: true } } },
   });
-  for (const r of rows) out.set(r.reviewId, { body: r.body, seller: r.seller, publishedAt: r.publishedAt, editedAt: r.editedAt });
+  for (const r of rows) out.set(r.reviewId, { id: r.id, body: r.body, seller: r.seller, publishedAt: r.publishedAt, editedAt: r.editedAt });
   return out;
 }
 

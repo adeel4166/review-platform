@@ -1,8 +1,35 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { REMOVAL_REASON_CODES, validateModerationConfig, type AuditRec, type CaseGuard, type CasePatch, type CaseRec, type Clock, type DecisionRec, type ModerationConfig, type OutboxRec, type Store, type Target, type TargetRec, type TxStore } from "@rp/core";
+import { REMOVAL_REASON_CODES, evaluateRules, validateModerationConfig, type AuditRec, type CaseGuard, type CasePatch, type CaseRec, type Clock, type DecisionRec, type ModerationConfig, type OutboxRec, type Store, type Target, type TargetRec, type TxStore } from "@rp/core";
 import type { AssessPort, AssessSubject } from "./assess";
 import type { BurstPort } from "../trust/routing";
 import { routeReview } from "../trust/routing";
+
+const envList = (k: string) => (process.env[k] ?? "").split(",").map((v) => v.trim().toLowerCase()).filter(Boolean);
+const normText = (t: string) => t.toLowerCase().replace(/\s+/g, " ").trim();
+
+/**
+ * Deterministic rules (pipeline §2.2 step 1, core/moderation/rules.ts), run on every case before the AI call. A hit never rejects on
+ * its own here: it forces the case to a human (extraForceUnsure), because rule ids are not public removal reasons.
+ * - blocklist / bad link hosts: operator lists from env MODERATION_BLOCKLIST and MODERATION_BAD_URL_HOSTS (comma-separated);
+ * - duplicate text: the same body already posted on this product by a different author (copy-paste review farms);
+ * - banned media: attached files whose SHA-256 is in BannedMediaHash.
+ */
+export async function ruleFlags(db: any, i: { text: string; body: string; productId?: string; authorId?: string; reviewId?: string; mediaSha256?: string[] }): Promise<string[]> {
+  const knownTextHashes = new Set<string>();
+  if (i.productId && i.authorId && normText(i.body).length >= 40) {
+    const dup = await db.review.findFirst({ where: { productId: i.productId, authorId: { not: i.authorId }, id: { not: i.reviewId }, body: i.body, status: { not: "DELETED" } }, select: { id: true } }).catch(() => null);
+    if (dup) knownTextHashes.add("dup");
+  }
+  const shas = (i.mediaSha256 ?? []).filter(Boolean);
+  const banned = shas.length ? await db.bannedMediaHash.findMany({ where: { sha256: { in: shas } }, select: { sha256: true } }).catch(() => []) : [];
+  const hits = evaluateRules(
+    { blocklist: envList("MODERATION_BLOCKLIST"), badUrlHosts: envList("MODERATION_BAD_URL_HOSTS"), bannedMediaSha256: new Set(banned.map((b: { sha256: string }) => b.sha256)), knownTextHashes },
+    { text: i.text, textHash: knownTextHashes.size ? "dup" : undefined, mediaSha256: shas },
+  );
+  const flags = new Set<string>();
+  for (const h of hits) flags.add(h.id.startsWith("blocklist:") ? "RULE_BLOCKLIST" : h.id.startsWith("bad_url:") ? "RULE_BAD_URL" : h.id === "duplicate_text" ? "RULE_DUPLICATE_TEXT" : "RULE_BANNED_MEDIA");
+  return [...flags];
+}
 
 /** Prisma adapter for the M6 engine's Store (conditional updates, one transaction per transition, MOD-020). `db` is a PrismaClient. */
 const subjectWhere = (t: Target) => (t.type === "REVIEW" ? { reviewId: t.id } : t.type === "SELLER_REPLY" ? { sellerReplyId: t.id } : { mediaAssetId: t.id });
@@ -112,10 +139,11 @@ export function prismaAssessPort(db: any, clock: Clock, route?: { burst: BurstPo
       ]);
       const extra = { rescanCount: c.rescanCount ?? 0, hasHumanDecision: humanDecisions > 0, priorDecisionsAllAiUnavailable: priorDecisions.length > 0 && priorDecisions.every((d: any) => !!d.failureCode) };
       if (c.reviewId) {
-        const r = await db.review.findUnique({ where: { id: c.reviewId }, select: { id: true, status: true, currentVersion: true, title: true, body: true, rating: true, productId: true, authorId: true, language: true, author: { select: { trustBand: true } }, media: { select: { status: true, failureReason: true } } } });
+        const r = await db.review.findUnique({ where: { id: c.reviewId }, select: { id: true, status: true, currentVersion: true, title: true, body: true, rating: true, productId: true, authorId: true, language: true, author: { select: { trustBand: true } }, media: { select: { status: true, failureReason: true, sha256: true } } } });
         if (!r) return null;
         let extraForceUnsure: string[] = [];
         if (route && r.status === "PENDING") extraForceUnsure = (await routeReview(route, clock, { productId: r.productId, reviewId: r.id, authorId: r.authorId, text: `${r.title} ${r.body}`, authorBand: r.author?.trustBand })).extraForceUnsure;
+        extraForceUnsure = [...extraForceUnsure, ...(await ruleFlags(db, { text: `${r.title} ${r.body}`, body: r.body, productId: r.productId, authorId: r.authorId, reviewId: r.id, mediaSha256: (r.media ?? []).map((m: { sha256: string | null }) => m.sha256 ?? "") }))];
         const lastHour = await db.review.count({ where: { productId: r.productId, createdAt: { gte: new Date(clock.now().getTime() - 3_600_000) } } });
         const prior = await db.moderationCase.count({ where: { reviewId: r.id, id: { not: caseId }, status: "RESOLVED", decisions: { some: { source: "HUMAN" } } } }).catch(() => 0);
         return { ...base, ...extra, target: { type: "REVIEW", id: r.id }, targetVersion: r.currentVersion, targetStatus: r.status, content: { title: r.title, body: r.body, rating: r.rating }, trustBand: r.author?.trustBand ?? "NEW", contentType: "REVIEW", media: mediaState(r.media ?? []), hasExternalLink: LINK.test(`${r.title} ${r.body}`), productReviewsLastHour: lastHour, resubmitAfterHuman: prior > 0, unsupportedLanguage: false, ruleHits: [], extraForceUnsure };
@@ -123,7 +151,7 @@ export function prismaAssessPort(db: any, clock: Clock, route?: { burst: BurstPo
       if (c.sellerReplyId) {
         const r = await db.sellerReply.findUnique({ where: { id: c.sellerReplyId }, select: { id: true, status: true, version: true, body: true } });
         if (!r) return null;
-        return { ...base, ...extra, target: { type: "SELLER_REPLY", id: r.id }, targetVersion: r.version, targetStatus: r.status, content: { body: r.body }, trustBand: "MEDIUM", contentType: "SELLER_REPLY", media: "NONE", hasExternalLink: LINK.test(r.body), productReviewsLastHour: 0, resubmitAfterHuman: false, unsupportedLanguage: false, ruleHits: [] };
+        return { ...base, ...extra, target: { type: "SELLER_REPLY", id: r.id }, targetVersion: r.version, targetStatus: r.status, content: { body: r.body }, trustBand: "MEDIUM", contentType: "SELLER_REPLY", media: "NONE", hasExternalLink: LINK.test(r.body), productReviewsLastHour: 0, resubmitAfterHuman: false, unsupportedLanguage: false, ruleHits: [], extraForceUnsure: await ruleFlags(db, { text: r.body, body: r.body }) };
       }
       return null;
     },

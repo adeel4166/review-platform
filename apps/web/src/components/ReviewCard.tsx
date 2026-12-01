@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { t } from "@/i18n/en";
+import { t, type MessageKey } from "@/i18n/en";
 import { Stars } from "./Stars";
 import { Avatar } from "./ui/Avatar";
 import { VerifiedBadge } from "./VerifiedBadge";
@@ -18,6 +18,7 @@ export interface PublicReview {
   title: string;
   body: string;
   incentive?: string | null;
+  invited?: boolean;
   verifiedBuyer?: boolean;
   /** Set only by a staff proof decision (ADR-0008); `verificationMethod` drives the label suffix. */
   verifiedPurchaseAt?: string | Date | null;
@@ -29,7 +30,7 @@ export interface PublicReview {
   publishedAt: string | Date | null;
   author: { handle: string; displayName: string };
   /** Published reply of the product's verified seller (server decides; never carries author identity). */
-  reply?: { body: string; seller: { name: string; slug: string }; publishedAt: string | Date | null; editedAt: string | Date | null } | null;
+  reply?: { id?: string; body: string; seller: { name: string; slug: string }; publishedAt: string | Date | null; editedAt: string | Date | null } | null;
   media: PublicMedia[];
 }
 
@@ -49,7 +50,12 @@ export function ReviewCard({ review: r, replyBox, ownBox, viewer }: { review: Pu
       <div className="mt-3 flex items-center gap-2"><Stars value={r.rating} /><span aria-hidden="true" className="rounded-full bg-bg-subtle px-2 py-0.5 text-sm font-semibold tabular-nums">{r.rating}.0</span></div>
       <h3 id={`rv-${r.id}`} className="mt-1 text-lg font-semibold">{r.title}</h3>
       <p className="mt-2 whitespace-pre-line break-words">{r.body}</p>
-      {r.incentive && r.incentive !== "NONE" && <p className="mt-2 text-sm text-text-muted">{t("review.incentive")}</p>}
+      {r.invited && <p className="mt-2 me-2 inline-flex rounded-full bg-bg-subtle px-2.5 py-0.5 text-xs font-semibold text-text-muted" title="The business invited this customer to leave a review. Invited reviews are moderated like every other review and may be positive or negative.">Invited by the business</p>}
+      {r.incentive && r.incentive !== "NONE" && (
+        <p data-testid="incentive-label" className="mt-2 inline-flex rounded-full bg-warning-bg px-2.5 py-0.5 text-xs font-semibold text-warning">
+          {t(`review.incentive.${r.incentive}` as MessageKey)}
+        </p>
+      )}
       {r.media.length > 0 && (
         <ul aria-label={t("review.gallery")} className="mt-3 flex flex-wrap gap-2">
           {r.media.map((m, i) => m.kind === "VIDEO" && m.videoUrl ? (
@@ -82,6 +88,9 @@ export function ReviewCard({ review: r, replyBox, ownBox, viewer }: { review: Pu
         <section aria-label={t("reply.by", { seller: r.reply.seller.name })} className="mt-4 rounded-md border-l-4 border-primary bg-bg-subtle p-3" data-testid="public-reply">
           <p className="text-sm font-medium">{t("reply.by", { seller: r.reply.seller.name })}{r.reply.editedAt ? <span className="text-text-muted"> · {t("reply.edited")}</span> : null}</p>
           <p className="mt-1 whitespace-pre-line break-words">{r.reply.body}</p>
+          {viewer && r.reply.id && (
+            <div className="mt-1"><ReportDialog target="reply" reviewId={r.reply.id} reviewTitle={t("reply.by", { seller: r.reply.seller.name })} signedIn={viewer.signedIn} loginHref={viewer.loginHref} /></div>
+          )}
         </section>
       )}
       {replyBox}

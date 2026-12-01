@@ -7,9 +7,10 @@ import { INCENTIVE_VALUES, type ReviewInput, type reviewEditInput } from "./vali
 import type { z } from "zod";
 import { MEDIA_MAX_PER_REVIEW, systemClock } from "@rp/core";
 import type { Actor } from "./session";
+import { assertNotProductInsider } from "./review-integrity";
 
 const publicSelect = {
-  id: true, productId: true, rating: true, title: true, body: true, incentive: true, verifiedBuyer: true, verifiedPurchaseAt: true, verificationMethod: true,
+  id: true, productId: true, rating: true, title: true, body: true, incentive: true, invited: true, verifiedBuyer: true, verifiedPurchaseAt: true, verificationMethod: true,
   helpfulCount: true, notHelpfulCount: true, publishedAt: true, editedAt: true,
   author: { select: { handle: true, displayName: true } }, // never expose email
 } as const;
@@ -48,15 +49,17 @@ export async function listPublishedReviews(db: Db, productId: string, page: numb
 
 /** New reviews always start PENDING; the review, its first revision and the outbox event commit atomically. */
 export async function createReview(db: Db, userId: string, productId: string, input: ReviewInput) {
-  const product = await db.product.findFirst({ where: { id: productId, status: "ACTIVE" }, select: { id: true } });
+  const product = await db.product.findFirst({ where: { id: productId, status: "ACTIVE" }, select: { id: true, sellerId: true, createdById: true } });
   if (!product) throw new HttpError(404, "not_found", "Product not found");
+  await assertNotProductInsider(db, userId, product);
   try {
     return await db.$transaction(async (tx) => {
       const review = await tx.review.create({
         data: {
-          productId, authorId: userId, rating: input.rating, title: input.title, body: input.body,
+          productId, authorId: userId, rating: input.rating, title: input.title, body: input.body, incentive: input.incentive ?? "NONE",
+          invited: !!input.invited && !!product.sellerId,
           status: "PENDING",
-          revisions: { create: { version: 1, rating: input.rating, title: input.title, body: input.body, editorId: userId, status: "PENDING" } },
+          revisions: { create: { version: 1, rating: input.rating, title: input.title, body: input.body, incentive: input.incentive ?? "NONE", editorId: userId, status: "PENDING" } },
         },
         select: ownSelect,
       });

@@ -1,3 +1,5 @@
+import { AMAZON_IMAGE_ORIGINS } from "./product-import/hosts";
+
 /** Security response headers + nonce CSP. Edge-safe. Used by src/middleware.ts. */
 export function storageOrigin(env: Record<string, string | undefined> = process.env): string {
   const raw = env.S3_PUBLIC_ENDPOINT ?? env.S3_ENDPOINT ?? "";
@@ -8,32 +10,38 @@ export function storageOrigin(env: Record<string, string | undefined> = process.
   }
 }
 
-export function buildCsp(nonce: string, opts: { dev?: boolean; storage?: string } = {}): string {
+/** Read-only review widgets under /embed/ are meant to be framed by sellers' own sites; every other page refuses framing. */
+export const isEmbedPath = (pathname: string) => pathname.startsWith("/embed/");
+
+export function buildCsp(nonce: string, opts: { dev?: boolean; storage?: string; embeddable?: boolean } = {}): string {
   const dev = opts.dev ?? process.env.NODE_ENV !== "production";
   const storage = [opts.storage ?? storageOrigin(), process.env.MEDIA_PUBLIC_STORE === "cloudinary" ? "https://res.cloudinary.com" : ""].filter(Boolean).join(" ");
   const media = ["'self'", storage, "data:", "blob:"].filter(Boolean).join(" ");
+  // Amazon's image CDN: the seller "Import from Amazon" preview shows candidate photos before they are re-hosted.
+  const images = [media, ...AMAZON_IMAGE_ORIGINS].join(" ");
   return [
     "default-src 'self'",
     // 'strict-dynamic' lets nonce'd Next scripts load their chunks; dev needs eval for React refresh.
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
     `style-src 'self' 'unsafe-inline'`, // Tailwind/Next inline styles; scripts are the XSS-critical part
-    `img-src ${media}`,
+    `img-src ${images}`,
     `media-src 'self' ${storage}`.trim(),
     `connect-src 'self' ${storage}${dev ? " ws: wss:" : ""}`.trim(),
     "font-src 'self' data:",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    "frame-ancestors 'none'",
+    opts.embeddable ? "frame-ancestors *" : "frame-ancestors 'none'",
   ].join("; ");
 }
 
 export function securityHeaders(nonce: string, pathname = "/", env: Record<string, string | undefined> = process.env): Record<string, string> {
   const https = (env.APP_URL ?? "").trim().toLowerCase().startsWith("https://");
+  const embeddable = isEmbedPath(pathname);
   return {
-    "Content-Security-Policy": buildCsp(nonce),
+    "Content-Security-Policy": buildCsp(nonce, { embeddable }),
     "X-Content-Type-Options": "nosniff",
-    "X-Frame-Options": "DENY",
+    ...(embeddable ? {} : { "X-Frame-Options": "DENY" }),
     "Referrer-Policy": pathname.startsWith("/api/media") || pathname.includes("/media") ? "no-referrer" : "strict-origin-when-cross-origin",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
     // SEC-LIVE-09: emit HSTS whenever served behind HTTPS (APP_URL=https://...).

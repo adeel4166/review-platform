@@ -1,6 +1,5 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, Shield, Smartphone } from "lucide-react";
+import { Shield, Smartphone } from "lucide-react";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db";
 import { TwoFactorSetup } from "@/components/account/TwoFactorSetup";
@@ -25,10 +24,6 @@ export default async function TwoFactorSetupPage() {
   return (
     <main className="mx-auto max-w-[820px] space-y-6 px-4 py-6 md:px-6 md:py-10">
       <div>
-        <Link href="/account/profile" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-text-muted transition-colors hover:text-text">
-          <ArrowLeft aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-          <span>Back to settings</span>
-        </Link>
         <div className="flex items-center gap-3">
           <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-primary-subtle text-link">
             <Shield aria-hidden="true" className="h-5 w-5" strokeWidth={1.8} />

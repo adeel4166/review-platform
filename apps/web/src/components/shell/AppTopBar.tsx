@@ -2,32 +2,69 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Search } from "lucide-react";
+import { ChevronLeft, Search } from "lucide-react";
 import { t } from "@/i18n/en";
 import { BrandWordmark } from "@/components/BrandMark";
 import { HeaderAuth } from "@/components/HeaderAuth";
 import { CommandPaletteTrigger } from "@/components/CommandPaletteTrigger";
+import { MobileMenuSheet } from "./MobileMenuSheet";
 import { pageTitleFor } from "./nav";
 
+/** Top-level destinations reachable from the bottom bar: no back arrow on phones. */
+const ROOTS = new Set(["/", "/products", "/search", "/create"]);
+
 /**
- * ApexFans sticky content header: page icon + title on the left (md+), wordmark on phones,
- * filled "Search…" box and session actions on the right. Sits on the page canvas with a hairline bottom border.
+ * Sticky content header.
+ * - Phones (Instagram pattern): wordmark on Home, otherwise back arrow + page title; right side is just
+ *   notifications and the menu sheet (search, create and profile live in the bottom bar).
+ * - md+: page icon + title on the left; search box (lg), Ctrl K palette and notifications on the right.
  */
 export function AppTopBar() {
   const pathname = usePathname() || "/";
   const { label, icon: Icon } = pageTitleFor(pathname);
-  return (
-    <header className="sticky top-0 z-20 border-b border-border bg-bg/90 backdrop-blur-md supports-[backdrop-filter]:bg-bg/80">
-      <div className="mx-auto flex h-16 max-w-[1180px] items-center justify-between gap-3 px-4 md:h-[70px] md:px-6 lg:px-8">
-        <Link href="/" aria-label={`${t("app.name")} home`} className="inline-flex shrink-0 items-center md:hidden">
-          <BrandWordmark className="!text-[1.2rem]" />
-        </Link>
-        <p className="hidden min-w-0 items-center gap-2.5 text-[1.2rem] font-bold text-text md:flex">
-          <Icon aria-hidden="true" className="h-5 w-5 shrink-0 text-text-muted" strokeWidth={1.75} />
-          <span className="truncate">{label}</span>
-        </p>
+  const isHome = pathname === "/";
+  const showBack = !ROOTS.has(pathname);
 
-        <div className="flex shrink-0 items-center gap-1.5 md:gap-2.5">
+  function goBack() {
+    // history.back() is handled by the app router (popstate); a fresh tab with no history falls back to Home.
+    if (window.history.length > 1) window.history.back();
+    else window.location.assign("/");
+  }
+
+  return (
+    <header className="sticky top-0 z-30 border-b border-border bg-bg/90 backdrop-blur-md supports-[backdrop-filter]:bg-bg/80">
+      <div className="mx-auto flex h-14 max-w-[1180px] items-center justify-between gap-2 px-3 md:h-[70px] md:gap-3 md:px-6 lg:px-8">
+        {/* Phone left side */}
+        <div className="flex min-w-0 flex-1 items-center gap-1 md:hidden">
+          {isHome ? (
+            <Link href="/" aria-label={`${t("app.name")} home`} className="inline-flex shrink-0 items-center ps-1">
+              <BrandWordmark className="!text-[1.2rem]" />
+            </Link>
+          ) : (
+            <>
+              {showBack && (
+                <button type="button" onClick={goBack} aria-label="Go back" className="-ms-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-text transition-colors hover:bg-surface">
+                  <ChevronLeft aria-hidden="true" className="h-6 w-6" strokeWidth={1.8} />
+                </button>
+              )}
+              <p className={`truncate text-[1.1rem] font-bold text-text ${showBack ? "" : "ps-1"}`}>{label}</p>
+            </>
+          )}
+        </div>
+
+        {/* md+ left side */}
+        <div className="hidden min-w-0 items-center gap-2 md:flex">
+          {showBack ? (
+            <button type="button" onClick={goBack} aria-label="Go back" title="Back" className="-ms-2 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface hover:text-link">
+              <ChevronLeft aria-hidden="true" className="h-[22px] w-[22px]" strokeWidth={1.9} />
+            </button>
+          ) : (
+            <Icon aria-hidden="true" className="h-5 w-5 shrink-0 text-text-muted" strokeWidth={1.75} />
+          )}
+          <p className="truncate text-[1.2rem] font-bold text-text">{label}</p>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-0.5 md:gap-2.5">
           <form role="search" action="/search" className="hidden w-64 lg:block xl:w-80">
             <label htmlFor="hdr-q" className="sr-only">Search people, posts, products</label>
             <div className="relative">
@@ -44,8 +81,10 @@ export function AppTopBar() {
               </button>
             </div>
           </form>
-          <CommandPaletteTrigger />
+          {/* Ctrl/Cmd+K stays bound at every size; the button only shows where the inline search box is hidden. */}
+          <span className="hidden md:inline-flex lg:hidden"><CommandPaletteTrigger /></span>
           <HeaderAuth />
+          <span className="md:hidden"><MobileMenuSheet /></span>
         </div>
       </div>
     </header>

@@ -406,7 +406,7 @@ export function CreatePostComposer({
                 </div>
 
                 {!isPreviewVideo && (
-                  <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                  <div className="apx-strip flex items-center gap-1.5 overflow-x-auto">
                     <Sparkles aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-on-primary/70" />
                     {FILTERS.map((f) => (
                       <button

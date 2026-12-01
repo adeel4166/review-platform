@@ -53,6 +53,8 @@ export async function notifyUser(
   now = systemClock.now(),
 ) {
   if (!input.recipientId || input.recipientId === input.actorId) return;
+  // Someone you blocked never reaches you through notifications (and you never get pinged about people you blocked).
+  if (await isBlockedEitherWay(db, input.recipientId, input.actorId)) return;
   const pref = await db.notificationPreference.findUnique({
     where: { userId_type_channel: { userId: input.recipientId, type: input.type, channel: "IN_APP" } },
     select: { enabled: true },
@@ -77,4 +79,11 @@ export async function notifyUser(
       createdAt: now,
     },
   });
+}
+
+/** True when either user has blocked the other. Social actions between them are refused and never notify. */
+export async function isBlockedEitherWay(db: Db, a: string, b: string): Promise<boolean> {
+  if (!a || !b || a === b) return false;
+  const row = await db.userBlock.findFirst({ where: { OR: [{ blockerId: a, blockedId: b }, { blockerId: b, blockedId: a }] }, select: { blockerId: true } });
+  return !!row;
 }

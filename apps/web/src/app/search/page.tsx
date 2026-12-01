@@ -98,7 +98,7 @@ export default async function SearchPage({
       </form>
 
       {/* Instagram-style Category Tabs */}
-      <nav aria-label="Search categories" className="mt-4 flex items-center gap-2 overflow-x-auto pb-1">
+      <nav aria-label="Search categories" className="apx-strip apx-fade-end mt-4 flex items-center gap-2 overflow-x-auto">
         {(
           [
             { id: "all", label: "All" },

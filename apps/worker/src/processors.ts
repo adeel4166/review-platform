@@ -2,7 +2,7 @@ import { DelayedError, type Job } from "bullmq";
 import { Breaker, DailyCap, RedisDailyCap, DEFAULT_GEMINI_MODEL, geminiSummaryCall, summaryEnabled, summaryJobSchemas, QUEUES, cloudinaryConfigFromEnv, createCloudinaryStore, createMailProvider, createS3Store, routePublicBucket, loadEnv, mediaBuckets, mediaJobSchema, moderationJobSchema, type QueueName } from "@rp/core";
 import { prisma } from "@rp/db";
 import { assertNoAutoVerify, parseOrderRefKeys, systemClock } from "@rp/core";
-import { sendAccountExistsEmail, sendSecurityAlertEmail, sendNotificationEmail, type SecurityAlertDb, sendClaimBusinessEmail, type ClaimEmailDeps, sendSellerInvitationEmail, sendVerificationEmail, type EmailDb, type EmailDbInvitations } from "./email";
+import { sendAccountExistsEmail, sendPasswordResetEmail, sendSecurityAlertEmail, sendNotificationEmail, type SecurityAlertDb, sendClaimBusinessEmail, type ClaimEmailDeps, sendSellerInvitationEmail, sendVerificationEmail, type EmailDb, type EmailDbInvitations } from "./email";
 import { reminderDelayMs, sendTransferCancelLinks, type TransferNotifyDb } from "./ownership-transfer-email";
 import { markMediaFailed, processMedia, type MediaDb } from "./media";
 import { createClamd } from "./media/clamd";
@@ -161,6 +161,7 @@ export const processors: Partial<Record<QueueName, Processor>> = {
       outcome = await sendNotificationEmail({ db: prisma as unknown as SecurityAlertDb, mail: getMail() }, (job.data ?? {}) as { userId?: string; type?: string }, key);
     } else if (job.name === "auth.security_alert") outcome = await sendSecurityAlertEmail({ db: prisma as unknown as SecurityAlertDb, mail: getMail() }, (job.data ?? {}) as { userId?: string; kind?: string; remaining?: number }, key); // SEC-M3B-01
     else if (job.name === "user.email_verification_requested" && data.tokenId) outcome = await sendVerificationEmail(d, data.tokenId, key);
+    else if (job.name === "user.password_reset_requested" && data.tokenId) outcome = await sendPasswordResetEmail(d, data.tokenId, key);
     else if (job.name === "user.registration_conflict" && data.userId) outcome = await sendAccountExistsEmail(d, data.userId, key);
     else if (job.name === "seller.invitation_created" && data.invitationId) outcome = await sendSellerInvitationEmail(d, data.invitationId, key);
     else if (job.name === "claim.business_email_token_requested" && data.tokenId) outcome = await sendClaimBusinessEmail(d as unknown as ClaimEmailDeps, data.tokenId, key);

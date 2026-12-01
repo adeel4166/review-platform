@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Film } from "lucide-react";
+import { Film } from "lucide-react";
 import { cloudinaryDeliveryUrl } from "@rp/core";
 import { db } from "@/server/db";
 import { optionalUserId } from "@/server/viewer";
@@ -52,15 +52,6 @@ export default async function SocialPostPage({ params }: { params: Promise<{ id:
 
   return (
     <main className="mx-auto max-w-[600px] px-4 py-6 md:px-6 md:py-10">
-      <div className="mb-4 flex items-center justify-between">
-        <Link
-          href={`/u/${post.author.handle}${isVideo ? "?tab=reels" : ""}`}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-text-muted transition-colors hover:text-text"
-        >
-          <ArrowLeft aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-          <span>@{post.author.handle}</span>
-        </Link>
-      </div>
 
       <article className="overflow-hidden rounded-lg bg-surface shadow-sm">
         <header className="flex items-center justify-between gap-3 px-4 py-3">

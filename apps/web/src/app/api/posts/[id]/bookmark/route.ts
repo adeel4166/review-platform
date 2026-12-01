@@ -1,6 +1,7 @@
 import { db } from "@/server/db";
 import { HttpError, handle, json } from "@/server/http";
 import { requireUser } from "@/server/session";
+import { limitReaction } from "@/server/ratelimit";
 
 export const runtime = "nodejs";
 
@@ -8,6 +9,7 @@ export const runtime = "nodejs";
 export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   return handle(async () => {
     const actor = await requireUser();
+    await limitReaction(actor.id);
     const { id } = await params;
 
     const post = await db.socialPost.findFirst({

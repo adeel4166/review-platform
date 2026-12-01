@@ -5,6 +5,9 @@ import { db } from "@/server/db";
 import { HttpError, handle, json, readJson } from "@/server/http";
 import { limitReviewWrite } from "@/server/ratelimit";
 import { requireUser } from "@/server/session";
+import { assertNotProductInsider } from "@/server/review-integrity";
+import { detectUploadMime } from "@/server/upload-checks";
+import { assertAllowedText } from "@/server/content-rules";
 
 export const runtime = "nodejs";
 
@@ -36,10 +39,7 @@ const reviewPostInput = z.object({
   rating: z.coerce.number().int().min(1).max(5),
   title: z.string().trim().min(3).max(140),
   body: z.string().trim().min(10).max(10_000),
-}).refine((v) => !!v.productId || !!v.productName, { message: "Select an existing product or enter a product name" });
-
-const slugify = (s: string) =>
-  s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64) || "item";
+}).refine((v) => !!v.productId || !!v.productName, { message: "Select an existing product to review" });
 
 /**
  * Unified Instagram-style Create Studio endpoint (role-guarded via requireUser + rate-limited):
@@ -82,6 +82,7 @@ export async function POST(req: Request) {
     // Branch 1: Standalone Instagram-style Photo Post or Video Reel
     if (rawMode === "PHOTO" || rawMode === "REEL") {
       const input = socialPostInput.parse({ mode: rawMode, caption: rawFields.caption ?? "" });
+      assertAllowedText(input.caption ?? "");
       if (!mediaFile) {
         throw new HttpError(400, "media_required", input.mode === "REEL" ? "Please select a video for your reel" : "Please select a photo to share");
       }
@@ -101,6 +102,7 @@ export async function POST(req: Request) {
       if (!cld) throw new HttpError(503, "media_unavailable", "Cloudinary media storage is not configured");
 
       const rawBuf = Buffer.from(await mediaFile.arrayBuffer());
+      detectUploadMime(rawBuf, isVideo ? "VIDEO" : "IMAGE");
       const assetSlug = randomBytes(10).toString("hex");
       const targetKey = isVideo ? `p/${assetSlug}/reel.mp4` : `p/${assetSlug}/photo.webp`;
       let res;
@@ -139,6 +141,7 @@ export async function POST(req: Request) {
     // Branch 1b: External Purchase Review (bought on Amazon, Daraz, local store, etc. — does NOT create a catalog product)
     if (rawMode === "EXTERNAL_REVIEW") {
       const input = externalReviewInput.parse(rawFields);
+      assertAllowedText(`${input.storeName} ${input.itemName} ${input.title} ${input.body}`);
       let mediaKey = "";
       let mediaMime = "text/plain";
       let sizeBytes = 0;
@@ -156,6 +159,7 @@ export async function POST(req: Request) {
         const cld = cloudinaryConfigFromEnv();
         if (!cld) throw new HttpError(503, "media_unavailable", "Cloudinary media storage is not configured");
         const rawBuf = Buffer.from(await mediaFile.arrayBuffer());
+        detectUploadMime(rawBuf, isVideo ? "VIDEO" : "IMAGE");
         const assetSlug = randomBytes(10).toString("hex");
         const targetKey = isVideo ? `p/${assetSlug}/reel.mp4` : `p/${assetSlug}/photo.webp`;
         const res = await uploadOptimizedToCloudinary(cld, systemClock, { key: targetKey, body: rawBuf, contentType: mediaFile.type });
@@ -189,6 +193,14 @@ export async function POST(req: Request) {
 
     // Branch 2: Product Review (with optional Cloudinary photo/video)
     const input = reviewPostInput.parse(rawFields);
+    // Reviews attach only to an existing ACTIVE catalog product; the composer no longer creates catalog entries (sellers list
+    // products from their Seller Hub, where they are moderated). Checked before any media upload so nothing is orphaned.
+    if (!input.productId) {
+      throw new HttpError(400, "product_required", "Select an existing product to review. Sellers add new products from their Seller Hub.");
+    }
+    const reviewedProduct = await db.product.findFirst({ where: { id: input.productId, status: "ACTIVE" }, select: { id: true, slug: true, sellerId: true, createdById: true } });
+    if (!reviewedProduct) throw new HttpError(404, "not_found", "Product not found");
+    await assertNotProductInsider(db, actor.id, reviewedProduct);
 
     let uploadedMedia: {
       kind: "IMAGE" | "VIDEO";
@@ -211,6 +223,7 @@ export async function POST(req: Request) {
       const cld = cloudinaryConfigFromEnv();
       if (!cld) throw new HttpError(503, "media_unavailable", "Cloudinary media storage is not configured");
       const rawBuf = Buffer.from(await mediaFile.arrayBuffer());
+      const sniffedMime = detectUploadMime(rawBuf, isVideo ? "VIDEO" : "IMAGE");
       const assetSlug = randomBytes(10).toString("hex");
       const targetKey = isVideo ? `m/${assetSlug}/video.mp4` : `m/${assetSlug}/medium.webp`;
       let res;
@@ -223,7 +236,7 @@ export async function POST(req: Request) {
       uploadedMedia = {
         kind: isVideo ? "VIDEO" : "IMAGE",
         declaredMime: mediaFile.type,
-        detectedMime: isVideo ? "video/mp4" : `image/${res.format}`,
+        detectedMime: sniffedMime,
         key: res.key,
         bytes: res.bytes,
         width: res.width,
@@ -233,56 +246,12 @@ export async function POST(req: Request) {
       };
     }
 
-    let productId = input.productId;
-    let productSlug = "";
-
-    if (productId) {
-      const existing = await db.product.findFirst({ where: { id: productId, status: "ACTIVE" }, select: { id: true, slug: true, sellerId: true } });
-      if (!existing) throw new HttpError(404, "not_found", "Product not found");
-      if (existing.sellerId) {
-        const ownSeller = await db.sellerMember.findUnique({ where: { sellerId_userId: { sellerId: existing.sellerId, userId: actor.id } }, select: { userId: true } });
-        if (ownSeller) throw new HttpError(403, "seller_self_review", "Sellers cannot review their own products");
-      }
-      productSlug = existing.slug;
-    } else {
-      // Strict role guard: only Staff/Admins or active Sellers may add new products to the catalog.
-      const isStaff = actor.role !== "user";
-      const isSeller = isStaff ? false : !!(await db.sellerMember.findFirst({ where: { userId: actor.id }, select: { sellerId: true } }));
-      if (!isStaff && !isSeller) {
-        throw new HttpError(403, "forbidden", "Only sellers and admins can add new products. Please select an existing product to review.");
-      }
-      const catName = input.categoryName || "General";
-      const catSlug = slugify(catName);
-      const category = await db.category.upsert({
-        where: { slug: catSlug },
-        update: {},
-        create: { slug: catSlug, name: catName, position: 0 },
-        select: { id: true },
-      });
-      const baseSlug = slugify(input.productName!);
-      const existingBySlug = await db.product.findUnique({ where: { slug: baseSlug }, select: { id: true, slug: true } });
-      if (existingBySlug) {
-        productId = existingBySlug.id;
-        productSlug = existingBySlug.slug;
-      } else {
-        const created = await db.product.create({
-          data: {
-            slug: baseSlug,
-            name: input.productName!,
-            brandName: input.brandName || null,
-            categoryId: category.id,
-            status: "ACTIVE",
-            createdById: actor.id,
-          },
-          select: { id: true, slug: true },
-        });
-        productId = created.id;
-        productSlug = created.slug;
-      }
-    }
+    const productId = reviewedProduct.id;
+    const productSlug = reviewedProduct.slug;
 
     let publishNow = false;
-    if (process.env.NODE_ENV !== "production" && (process.env.MODERATION_PROVIDER ?? "mock") === "mock") {
+    // Local-demo shortcut only: needs an explicit opt-in so a staging/preview deploy can never publish unmoderated reviews.
+    if (process.env.NODE_ENV !== "production" && process.env.DEV_AUTO_PUBLISH === "true" && (process.env.MODERATION_PROVIDER ?? "mock") === "mock") {
       const assessment = await new MockModerationProvider().assess({ title: input.title, body: input.body, rating: input.rating });
       if (assessment.score <= 0.2 && assessment.confidence >= 0.7) publishNow = true;
     }
@@ -331,9 +300,9 @@ export async function POST(req: Request) {
               mediumKey: uploadedMedia.kind === "IMAGE" ? uploadedMedia.key : null,
               videoKey: uploadedMedia.kind === "VIDEO" ? uploadedMedia.key : null,
               sha256: uploadedMedia.sha256,
-              virusScannedAt: now,
+              // Re-encoded by Cloudinary (metadata dropped). Not virus-scanned and not separately cleared: the media is
+              // only shown once moderators publish the review it belongs to (readyMediaUrls requires a PUBLISHED review).
               metadataStripped: true,
-              moderationClearedAt: now,
               promotedAt: now,
               processedAt: now,
               attachedInVersion: 1,

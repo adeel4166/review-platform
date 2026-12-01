@@ -44,8 +44,15 @@ export const notifHref = (n: { type: string; entityType: string | null; entityId
   if (n.type === "NEW_FOLLOWER" && n.data?.actorHandle) return `/u/${n.data.actorHandle}`;
   if (n.entityType === "ModerationCase" && n.entityId) return `/decisions/${n.entityId}`;
   if (n.entityType === "Appeal" && n.entityId) return `/appeals/${n.entityId}`;
+  // Notifications about the user's own reviews, proofs and reports land on "My reviews", where each item shows its status.
+  if (OWN_CONTENT_TYPES.has(n.type)) return "/account/submissions";
+  if (SELLER_ONLY_TYPES.has(n.type)) return "/seller";
+  if (n.type === "SECURITY_ALERT") return "/account/security/2fa/setup";
+  if (n.type === "FOLLOWED_PRODUCT_REVIEWED") return "/products";
   return null;
 };
+
+const OWN_CONTENT_TYPES = new Set(["REVIEW_PUBLISHED", "REVIEW_VOTED_HELPFUL", "SELLER_REPLIED", "PROOF_VERIFIED", "PROOF_REJECTED", "VERIFIED_LABEL_REVOKED", "REPORT_RESOLVED", "MEDIA_REJECTED"]);
 
 function notifMessage(n: Notif): { actor: string | null; action: string; preview: string | null } {
   const actor = n.data?.actorHandle ? `@${n.data.actorHandle}` : null;

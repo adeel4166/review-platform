@@ -42,6 +42,23 @@ export async function sendVerificationEmail(d: EmailDeps, tokenId: string, jobKe
   return "SENT";
 }
 
+/** notifications `user.password_reset_requested` {tokenId}: same token pattern as the account link, 1 h expiry set by the web app. */
+export async function sendPasswordResetEmail(d: EmailDeps, tokenId: string, jobKey: string): Promise<EmailOutcome> {
+  const now = (d.now ?? (() => systemClock.now()))();
+  const row = await d.db.emailVerificationToken.findUnique({ where: { id: tokenId } });
+  if (!row || row.purpose !== "PASSWORD_RESET" || row.consumedAt || row.invalidatedAt || row.expiresAt <= now) return "SKIPPED";
+  const raw = generateEmailToken();
+  // The expiry chosen at request time (1 h) is never extended by a retry; a retry rotates the hash so the last mailed link wins.
+  const claimed = await d.db.emailVerificationToken.updateMany({
+    where: { id: row.id, consumedAt: null, invalidatedAt: null, expiresAt: { gt: now } },
+    data: { tokenHash: hashEmailToken(raw) },
+  });
+  if (claimed.count !== 1) return "SKIPPED";
+  await d.mail.send(renderMail("password_reset", row.email, { url: `${d.baseUrl ?? appUrl()}/reset-password?token=${raw}` }), { idempotencyKey: jobKey });
+  await d.db.emailVerificationToken.updateMany({ where: { id: row.id }, data: { sentAt: now } });
+  return "SENT";
+}
+
 /** notifications `user.registration_conflict` {userId}: "someone tried to register", at most one per hour. No token inside. */
 export async function sendAccountExistsEmail(d: EmailDeps, userId: string, jobKey: string): Promise<EmailOutcome> {
   const now = (d.now ?? (() => systemClock.now()))();

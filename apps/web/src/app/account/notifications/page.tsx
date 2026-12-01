@@ -1,5 +1,3 @@
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { db } from "@/server/db";
 import { pageUser } from "@/server/page-auth";
@@ -17,11 +15,7 @@ export default async function NotificationsPage() {
 
   return (
     <main className="mx-auto max-w-[820px] px-4 py-6 md:px-6 md:py-8">
-      <Link href="/" className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-text-muted transition-colors hover:text-link">
-        <ArrowLeft aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-        <span>Back to feed</span>
-      </Link>
-      <h1 className="text-[1.6rem] font-bold text-text">{t("notif.h1")}</h1>
+      <h1 className="text-[1.6rem] font-bold text-text max-md:sr-only">{t("notif.h1")}</h1>
       <NotificationCenter isSellerOrStaff={isStaff || isSeller} />
     </main>
   );

@@ -15,14 +15,14 @@ export function parseHistogram(raw: unknown): Record<1 | 2 | 3 | 4 | 5, number> 
 }
 
 /** Summary + 5→1 distribution. Every bar has a text count, so it is not colour-only. */
-export function RatingHistogram({ average, count, histogram }: { average: number | null; count: number; histogram: unknown }) {
+export function RatingHistogram({ average, count, histogram, stacked = false }: { average: number | null; count: number; histogram: unknown; stacked?: boolean }) {
   const h = parseHistogram(histogram);
   const total = Object.values(h).reduce((a, b) => a + b, 0) || count;
   return (
-    <section aria-labelledby="rating-dist" className="grid gap-6 rounded-lg bg-surface p-4 shadow-sm md:grid-cols-[12rem_1fr] md:p-6" data-testid="rating-histogram">
+    <section aria-labelledby="rating-dist" className={`grid gap-5 rounded-lg bg-surface p-5 shadow-sm md:p-6 ${stacked ? "" : "md:grid-cols-[12rem_1fr]"}`} data-testid="rating-histogram">
       <div>
         <h2 id="rating-dist" className="sr-only">{t("histogram.title")}</h2>
-        <p className="text-4xl font-bold tabular-nums"><bdi>{average !== null && count > 0 ? average.toFixed(1) : "–"}</bdi></p>
+        <p className="text-[2.6rem] font-bold leading-none tabular-nums"><bdi>{average !== null && count > 0 ? average.toFixed(1) : "–"}</bdi></p>
         {average !== null && count > 0 && <Stars value={average} />}
         <p className="mt-1 text-sm text-text-muted">{t("histogram.basedOn", { count })}</p>
       </div>

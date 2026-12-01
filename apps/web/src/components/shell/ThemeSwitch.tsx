@@ -2,36 +2,63 @@
 
 import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
-import { Moon, Sun } from "lucide-react";
+import { Monitor, Moon, Sun } from "lucide-react";
 import { t } from "@/i18n/en";
 
+const OPTIONS = [
+  { value: "light", label: () => t("theme.light"), icon: Sun },
+  { value: "dark", label: () => t("theme.dark"), icon: Moon },
+  { value: "system", label: () => t("theme.system"), icon: Monitor },
+] as const;
+
 /**
- * ApexFans floating light/dark switch (bottom-right pill). Writes an explicit theme; the full
- * System / Light / Dark menu stays available in the command palette and ThemeToggle.
+ * Appearance control that lives inside navigation (sidebar footer, mobile menu) instead of floating over content.
+ * - "segmented": Light / Dark / System pill row with labels (lg sidebar, mobile menu sheet).
+ * - "icon": single round button that flips light <-> dark (md icon rail).
  */
-export function ThemeSwitch() {
-  const { resolvedTheme, setTheme } = useTheme();
+export function ThemeSwitch({ variant = "segmented", className = "" }: { variant?: "segmented" | "icon"; className?: string }) {
+  const { theme = "system", resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+  const current = mounted ? theme : "system";
   const dark = mounted && resolvedTheme === "dark";
 
-  const btn = (active: boolean) =>
-    `inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors duration-base motion-reduce:transition-none ${
-      active ? "bg-primary text-on-primary shadow-glow" : "text-text-muted hover:text-text"
-    }`;
+  if (variant === "icon") {
+    const Icon = dark ? Sun : Moon;
+    const next = dark ? t("theme.light") : t("theme.dark");
+    return (
+      <button
+        type="button"
+        onClick={() => setTheme(dark ? "light" : "dark")}
+        aria-label={`${t("theme.label")}: ${next}`}
+        title={next}
+        className={`inline-flex h-11 w-11 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface hover:text-link motion-reduce:transition-none ${className}`}
+      >
+        <Icon aria-hidden="true" className="h-5 w-5" strokeWidth={1.7} />
+      </button>
+    );
+  }
 
   return (
-    <div
-      role="group"
-      aria-label={t("theme.label")}
-      className="fixed bottom-20 end-4 z-40 flex items-center gap-1 rounded-full bg-surface p-1 shadow-lg ring-1 ring-border md:bottom-5 md:end-5"
-    >
-      <button type="button" aria-pressed={mounted ? !dark : undefined} aria-label={t("theme.light")} onClick={() => setTheme("light")} className={btn(mounted && !dark)}>
-        <Sun aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={1.75} />
-      </button>
-      <button type="button" aria-pressed={mounted ? dark : undefined} aria-label={t("theme.dark")} onClick={() => setTheme("dark")} className={btn(dark)}>
-        <Moon aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={1.75} />
-      </button>
+    <div role="radiogroup" aria-label={t("theme.label")} className={`grid grid-cols-3 gap-1 rounded-full bg-bg-subtle p-1 ${className}`}>
+      {OPTIONS.map(({ value, label, icon: Icon }) => {
+        const on = current === value;
+        return (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => setTheme(value)}
+            className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-full text-xs font-semibold transition-colors duration-base motion-reduce:transition-none ${
+              on ? "bg-surface text-link shadow-xs" : "text-text-muted hover:text-text"
+            }`}
+          >
+            <Icon aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.9} />
+            <span>{label()}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }

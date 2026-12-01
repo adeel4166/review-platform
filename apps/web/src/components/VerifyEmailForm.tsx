@@ -16,7 +16,14 @@ export function VerifyEmailForm({ token }: { token: string }) {
       setState("bad");
     }
   }
-  if (state === "ok") return <p role="status" className="mt-6">{t("verify.done")} <Link className="text-link underline" href="/login">{t("register.signIn")}</Link></p>;
+  if (state === "ok") {
+    return (
+      <div role="status" className="mt-6 space-y-4">
+        <p className="rounded-md bg-success-bg p-4 text-success">{t("verify.done")}</p>
+        <Link className="inline-flex min-h-target w-full items-center justify-center rounded-md bg-primary px-4 py-2 font-semibold text-on-primary hover:bg-primary-hover" href="/login">{t("register.signIn")}</Link>
+      </div>
+    );
+  }
   return (
     <form className="mt-6 space-y-4" onSubmit={(e) => { e.preventDefault(); if (token && password.length >= 10 && state !== "busy") void confirm(); }}>
       {state === "bad" && <p role="alert" className="rounded-md border border-danger bg-danger-bg p-3 text-danger">{t("verify.invalid")}</p>}

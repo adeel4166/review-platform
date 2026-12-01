@@ -178,6 +178,7 @@ model User {
   socialPostLikes      SocialPostLike[]            @relation("SocialPostLikeUser")
   socialPostComments   SocialPostComment[]         @relation("SocialPostCommentAuthor")
   socialPostBookmarks  SocialPostBookmark[]        @relation("SocialPostBookmarkUser")
+  productImports       ProductImportLog[]          @relation("ProductImportUser")
 
   @@index([status])
   @@map("users")
@@ -224,7 +225,12 @@ model Product {
   purchaseUrl   String?       @db.VarChar(500)
   storePlatform String?       @db.VarChar(40)
   priceLabel    String?       @db.VarChar(40)
+  /// When priceLabel was last set (shown as "price as of"; prices are seller snapshots, never live).
+  priceUpdatedAt DateTime?    @db.DateTime(3)
   outboundClicks Int          @default(0)
+  /// Paid placement end (Phase 4). Shown only in the labelled "Sponsored" row; never changes ratings or review order.
+  sponsoredUntil DateTime?    @db.DateTime(3)
+  clickDays      ProductClickDaily[]
   categoryId    String
   gtin          String?       @unique @db.VarChar(14)
   mpn           String?       @db.VarChar(64)
@@ -258,6 +264,8 @@ model Product {
   @@index([sellerId])
   @@index([categoryId, status])
   @@index([status, createdAt])
+  @@index([status, ratingAverage]) // "Top rated" sort
+  @@index([status, reviewCount]) // "Most reviewed" sort
   @@map("products")
 }
 
@@ -269,6 +277,8 @@ model Review {
   rating             Int                  @db.TinyInt // 1..5, CHECK in migration
   title              String               @db.VarChar(150)
   body               String               @db.Text
+  /// Written through the business's own "invite customers" link (shown as "Invited by the business"; moderated like any review).
+  invited            Boolean             @default(false)
   incentive          IncentiveDisclosure  @default(NONE)
   language           String?              @db.VarChar(16)
   status             ContentStatus        @default(PENDING)
@@ -533,6 +543,7 @@ model BannedMediaHash {
 enum EmailTokenPurpose {
   ACCOUNT_EMAIL // prove control of User.email
   CLAIM_BUSINESS_EMAIL // reserved for M3-06 claim checks
+  PASSWORD_RESET // forgot-password link (1 h, single use, revokes every session on use)
 }
 
 /// ADR-0016. The web app inserts the row with tokenHash NULL; the worker generates the raw token, stores only
@@ -562,6 +573,11 @@ model EmailVerificationToken {
 // M3-04: sellers, memberships, invitations, enforcement, ownership claims (docs/architecture/m3-sellers-spec.md §2).
 // FKs on CHECK-carrying columns are Restrict/Restrict (MySQL ER 3823).
 // ---------------------------------------------------------------------------------------------------------------
+
+enum SellerPlan {
+  FREE
+  PRO
+}
 
 enum SellerStatus {
   UNVERIFIED
@@ -670,6 +686,11 @@ model Seller {
   trustBand       TrustBand    @default(LOW)
   trustComputedAt DateTime?    @db.DateTime(3)
   closedAt        DateTime?    @db.DateTime(3)
+  /// Business plan (Phase 4). PRO is activated by an admin (manual billing until a payment provider is chosen).
+  plan            SellerPlan   @default(FREE)
+  planUntil       DateTime?    @db.DateTime(3)
+  planRequestedAt DateTime?    @db.DateTime(3)
+  billingSubscriptions BillingSubscription[]
   createdById     String
   createdAt       DateTime     @default(now()) @db.DateTime(3)
   updatedAt       DateTime     @updatedAt @db.DateTime(3)
@@ -685,6 +706,7 @@ model Seller {
   ownershipClaims    SellerOwnershipClaim[]    @relation("ClaimSeller")
   products           Product[]
   enforcementActions EnforcementAction[]
+  productImports     ProductImportLog[]
 
   @@unique([verifiedClaimId, id])
   @@index([status])
@@ -1848,4 +1870,120 @@ model SocialPostBookmark {
   @@id([postId, userId])
   @@index([userId, createdAt(sort: Desc)])
   @@map("social_post_bookmarks")
+}
+
+enum ProductImportSource {
+  CREATORS_API
+  SCRAPER_API
+  DIRECT
+}
+
+enum ProductImportAi {
+  GEMINI
+  GROQ
+  NONE
+}
+
+enum ProductImportStatus {
+  SUCCESS
+  FAILED
+}
+
+/// Platform-wide Amazon product import policy (single row, id "global"). Admin-editable; API keys never live here (env only).
+model ProductImportSettings {
+  id                 String   @id @default("global") @db.VarChar(16)
+  enabled            Boolean  @default(true)
+  /// Use the official Amazon Creators API for marketplaces whose credentials are configured (e.g. FR_AMAZON_*).
+  officialApiEnabled Boolean  @default(true)
+  /// Allow ScraperAPI (or a direct request when no key is set) for every other marketplace and as API fallback.
+  scraperEnabled     Boolean  @default(true)
+  /// Rewrite imported titles/descriptions with AI (Gemini first, Groq once Gemini hits its limit).
+  aiEnhanceEnabled   Boolean  @default(true)
+  /// Gemini calls allowed per rolling 24 h before switching to Groq (free tier is ~20/day).
+  geminiDailyLimit   Int      @default(20)
+  /// Imports one seller may run per rolling 24 h.
+  sellerDailyLimit   Int      @default(25)
+  /// Append the platform Associate tag (partnerTags[marketplace]) to imported Amazon buy links.
+  appendPartnerTag   Boolean  @default(false)
+  /// { "FR": "mytag-21", "US": "mytag-20", ... }
+  partnerTags        Json?
+  updatedById        String?
+  updatedAt          DateTime @updatedAt @db.DateTime(3)
+
+  @@map("product_import_settings")
+}
+
+/// One row per import attempt: drives seller quotas, the Gemini daily budget and the admin activity view.
+model ProductImportLog {
+  id          String               @id @default(cuid())
+  sellerId    String
+  userId      String?
+  asin        String               @db.VarChar(10)
+  marketplace String               @db.VarChar(4)
+  source      ProductImportSource?
+  aiProvider  ProductImportAi      @default(NONE)
+  status      ProductImportStatus
+  errorCode   String?              @db.VarChar(64)
+  durationMs  Int                  @default(0)
+  createdAt   DateTime             @default(now()) @db.DateTime(3)
+
+  seller Seller @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  user   User?  @relation("ProductImportUser", fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([sellerId, createdAt])
+  @@index([aiProvider, createdAt])
+  @@index([createdAt])
+  @@map("product_import_logs")
+}
+
+/// Phase 4: counted shopper clicks per product per UTC day (bots and repeat clicks excluded, see /api/products/[id]/go).
+model ProductClickDaily {
+  productId String
+  day       DateTime @db.Date
+  clicks    Int      @default(0)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([productId, day])
+  @@map("product_click_daily")
+}
+
+/// Phase 4 billing: one row per checkout a business owner starts with a payment provider (Safepay first).
+/// `reference` is ours (sent to the provider, echoed in webhooks); `providerSubscriptionId` is learned from the first webhook.
+model BillingSubscription {
+  id                     String    @id @default(cuid())
+  sellerId               String
+  provider               String    @db.VarChar(16)
+  reference              String    @unique @db.VarChar(64)
+  providerSubscriptionId String?   @unique @db.VarChar(128)
+  planId                 String    @db.VarChar(128)
+  /// CHECKOUT_STARTED | ACTIVE | PAST_DUE | CANCELED | ENDED
+  status                 String    @default("CHECKOUT_STARTED") @db.VarChar(20)
+  lastPaidAt             DateTime? @db.DateTime(3)
+  createdById            String
+  createdAt              DateTime  @default(now()) @db.DateTime(3)
+  updatedAt              DateTime  @updatedAt @db.DateTime(3)
+
+  seller Seller @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+
+  @@index([sellerId, createdAt])
+  @@map("billing_subscriptions")
+}
+
+/// Every verified provider webhook, stored once (idempotency by provider event id) for audit and replay.
+/// Events that cannot be matched to a subscription stay UNMATCHED for an admin to resolve.
+model BillingEvent {
+  id              String    @id @default(cuid())
+  provider        String    @db.VarChar(16)
+  providerEventId String    @db.VarChar(128)
+  type            String    @db.VarChar(64)
+  subscriptionId  String?
+  /// PROCESSED | IGNORED | UNMATCHED
+  outcome         String    @db.VarChar(16)
+  payload         Json
+  createdAt       DateTime  @default(now()) @db.DateTime(3)
+
+  @@unique([provider, providerEventId])
+  @@index([outcome, createdAt])
+  @@map("billing_events")
 }

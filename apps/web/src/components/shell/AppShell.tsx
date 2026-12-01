@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { AppSidebar } from "./AppSidebar";
 import { AppTopBar } from "./AppTopBar";
-import { ThemeSwitch } from "./ThemeSwitch";
 import { isChromeless } from "./nav";
 
 /**
@@ -16,23 +15,19 @@ export function AppShell({ children, banner, footer, bottomNav }: { children: Re
   const pathname = usePathname() || "/";
   if (isChromeless(pathname)) {
     return (
-      <>
-        <div id="main" tabIndex={-1} className="min-h-dvh outline-hidden">{children}</div>
-        <ThemeSwitch />
-      </>
+      <div id="main" tabIndex={-1} className="min-h-dvh outline-hidden">{children}</div>
     );
   }
   return (
     <div className="flex min-h-dvh">
       <AppSidebar />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
         <AppTopBar />
         {banner}
-        <div id="main" tabIndex={-1} className="min-h-[60vh] flex-1 pb-24 outline-hidden md:pb-0">{children}</div>
+        <div id="main" tabIndex={-1} className="min-h-[60vh] flex-1 outline-hidden">{children}</div>
         {footer}
       </div>
       {bottomNav}
-      <ThemeSwitch />
     </div>
   );
 }

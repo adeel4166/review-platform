@@ -28,6 +28,18 @@ export async function readJson(req: Request): Promise<unknown> {
   }
 }
 
+/**
+ * Validation errors reach people through forms that show `error.message`, so it must read as plain language: a schema's own custom
+ * message ("Product name is required") is kept; zod's generic wording ("Too small: expected string…") becomes "Please check …".
+ */
+export function friendlyValidationMessage(e: ZodError): string {
+  const first = e.issues[0];
+  if (!first) return "Please check the form and try again.";
+  if (!/^(invalid|too (small|big)|expected|unrecognized|required)/i.test(first.message)) return first.message;
+  const field = first.path.map(String).filter((p) => !/^\d+$/.test(p)).pop();
+  return field ? `Please check the "${field.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase()}" field.` : "Please check the form and try again.";
+}
+
 /** Wraps a route handler: maps validation/HTTP errors to JSON responses, hides internals on 500. */
 export async function handle(fn: () => Promise<Response>): Promise<Response> {
   try {
@@ -36,7 +48,7 @@ export async function handle(fn: () => Promise<Response>): Promise<Response> {
     if (e instanceof HttpError) return json({ error: { code: e.code, message: e.message, ...(e.details ?? {}) } }, e.status, e.headers);
     if (e instanceof ZodError) {
       return json(
-        { error: { code: "validation_error", message: "Invalid input", issues: e.issues.map((i) => ({ path: i.path.join("."), message: i.message })) } },
+        { error: { code: "validation_error", message: friendlyValidationMessage(e), issues: e.issues.map((i) => ({ path: i.path.join("."), message: i.message })) } },
         400,
       );
     }

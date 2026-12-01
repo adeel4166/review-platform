@@ -1,86 +1,127 @@
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { Search, SlidersHorizontal } from "lucide-react";
 import { db } from "@/server/db";
 import { getImageResolver } from "@/server/storage";
-import { listProducts } from "@/server/products";
+import { listProducts, listSponsored } from "@/server/products";
 import { listCategoryCounts } from "@/server/home-stats";
 import { productListQuery } from "@/server/validation";
 import { Pagination } from "@/components/Pagination";
 import { ProductCard } from "@/components/ui/ProductCard";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { CompareToggle, CompareTray, SortSelect } from "@/components/products/StorefrontControls";
+import { SORTS } from "@/components/products/sorts";
 import { t } from "@/i18n/en";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: `${t("products.title")} · ${t("app.name")}` };
 
 type SP = Promise<Record<string, string | string[] | undefined>>;
+const PAGE_SIZE = 16;
 
+/** Storefront collection page (Shopify pattern): collection header, search + category chips + sort toolbar, 2/3/4-up product grid, floating compare tray. */
 export default async function ProductsPage({ searchParams }: { searchParams: SP }) {
   const raw = Object.fromEntries(Object.entries(await searchParams).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]));
-  const parsed = productListQuery.safeParse({ ...raw, pageSize: 12 });
-  const q = parsed.success ? parsed.data : productListQuery.parse({ pageSize: 12 });
-  const [listRes, cats] = await Promise.all([
-    listProducts(db, q, getImageResolver()).catch(() => ({ items: [], total: 0, page: 1, pageSize: 12 })),
+  const parsed = productListQuery.safeParse({ ...raw, pageSize: PAGE_SIZE });
+  const q = parsed.success ? parsed.data : productListQuery.parse({ pageSize: PAGE_SIZE });
+  const [listRes, cats, sponsored] = await Promise.all([
+    listProducts(db, q, getImageResolver()).catch(() => ({ items: [], total: 0, page: 1, pageSize: PAGE_SIZE })),
     listCategoryCounts(db, 12),
+    q.page === 1 && !q.q ? listSponsored(db, q.category, getImageResolver()).catch(() => []) : Promise.resolve([]),
   ]);
   const { items, total, page, pageSize } = listRes;
   const pages = Math.max(1, Math.ceil(total / pageSize));
-  const href = (p: number) => `/products?${new URLSearchParams({ ...(q.q ? { q: q.q } : {}), ...(q.category ? { category: q.category } : {}), page: String(p) })}`;
+  const sort = q.sort ?? "new";
+  const qsFor = (over: Record<string, string | undefined>) => {
+    const p = new URLSearchParams();
+    const merged = { q: q.q, category: q.category, sort: q.sort, ...over };
+    for (const [k, v] of Object.entries(merged)) if (v && !(k === "sort" && v === "new")) p.set(k, v);
+    const s = p.toString();
+    return `/products${s ? `?${s}` : ""}`;
+  };
+  const href = (p: number) => qsFor({ page: p > 1 ? String(p) : undefined });
+  const activeCat = cats.find((c) => c.slug === q.category);
+  const heading = activeCat?.name ?? (q.q ? `“${q.q}”` : "Shop all products");
+  const sortHrefs = Object.fromEntries(SORTS.map((s) => [s.value, qsFor({ sort: s.value })]));
+
   return (
-    <main className="mx-auto max-w-content px-4 py-8 md:px-6 lg:px-8">
-      <div className="rounded-lg bg-surface p-6 shadow-sm md:p-8">
-        <h1 className="text-3xl font-bold md:text-[2.4rem]">{t("products.title")}</h1>
-        <form role="search" action="/products" className="mt-5 flex max-w-2xl flex-col gap-2 sm:flex-row">
-          {q.category && <input type="hidden" name="category" value={q.category} />}
-          <label htmlFor="q" className="sr-only">{t("products.search.label")}</label>
-          <div className="relative flex-1">
-            <Search aria-hidden="true" className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
+    <main className="mx-auto max-w-[1180px] px-3 pb-10 pt-5 sm:px-4 md:px-6 md:pt-8 lg:px-8">
+      {/* Collection header */}
+      <header className="flex flex-col gap-1">
+        {(q.q || activeCat) && <p className="text-xs font-bold uppercase tracking-[0.12em] text-link">{q.q ? t("nav.search") : t("products.category.label")}</p>}
+        <h1 className="text-[1.75rem] font-bold leading-tight text-text md:text-[2.4rem]">{heading}</h1>
+        <p className="text-sm text-text-muted" role="status">{t("products.count", { total })} · honest reviews from real buyers</p>
+      </header>
+
+      {/* Toolbar: search, categories, sort */}
+      <div className="sticky top-14 z-20 -mx-3 mt-5 bg-bg/90 px-3 py-3 backdrop-blur-md sm:-mx-4 sm:px-4 md:top-[70px] md:-mx-6 md:px-6 lg:-mx-8 lg:px-8">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+          <form role="search" action="/products" className="relative w-full lg:max-w-sm">
+            {q.category && <input type="hidden" name="category" value={q.category} />}
+            {q.sort && <input type="hidden" name="sort" value={q.sort} />}
+            <label htmlFor="q" className="sr-only">{t("products.search.label")}</label>
+            <Search aria-hidden="true" className="pointer-events-none absolute start-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-text-muted" strokeWidth={1.8} />
             <input id="q" name="q" type="search" defaultValue={q.q ?? ""} maxLength={100} placeholder={t("products.search.label")}
-              className="min-h-target w-full min-w-0 rounded-md border border-transparent bg-bg pe-4 ps-10 transition-colors focus:outline-hidden focus:ring-2 focus:ring-primary" />
+              className="h-11 w-full rounded-full border-0 bg-surface pe-24 ps-11 text-sm text-text shadow-xs outline-hidden placeholder:text-text-muted focus:ring-2 focus:ring-primary" />
+            <button type="submit" className="absolute end-1 top-1/2 inline-flex h-9 -translate-y-1/2 items-center rounded-full bg-primary px-4 text-sm font-bold text-on-primary transition-colors hover:bg-primary-hover">{t("products.search.submit")}</button>
+          </form>
+
+          <div className="flex min-w-0 items-center gap-2 lg:flex-1">
+            {cats.length > 0 && (
+              <nav aria-label={t("products.filters")} className="min-w-0 flex-1">
+                <h2 className="sr-only">{t("products.category.label")}</h2>
+                <ul className="apx-strip apx-fade-end flex gap-2 overflow-x-auto pe-6">
+                  {[{ slug: "", name: t("products.category.all") }, ...cats].map((c) => {
+                    const on = (q.category ?? "") === c.slug;
+                    return (
+                      <li key={c.slug || "all"} className="shrink-0">
+                        <Link href={qsFor({ category: c.slug || undefined, page: undefined })} aria-current={on ? "true" : undefined}
+                          className={`inline-flex h-10 items-center rounded-full px-4 text-[0.85rem] font-semibold transition-colors ${on ? "bg-text text-bg" : "bg-surface text-text-muted shadow-xs hover:text-text"}`}>
+                          {c.name}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </nav>
+            )}
+            <SortSelect value={sort} hrefFor={sortHrefs} />
           </div>
-          <button type="submit" className="apx-btn apx-btn-pill min-h-target">{t("products.search.submit")}</button>
-        </form>
-        {cats.length > 0 && (
-          <nav aria-label={t("products.filters")} className="mt-5">
-            <h2 className="sr-only">{t("products.category.label")}</h2>
-            <ul className="flex flex-wrap gap-2">
-              {[{ slug: "", name: t("products.category.all") }, ...cats].map((c) => {
-                const on = (q.category ?? "") === c.slug;
-                const qs = new URLSearchParams({ ...(q.q ? { q: q.q } : {}), ...(c.slug ? { category: c.slug } : {}) }).toString();
-                return (
-                  <li key={c.slug || "all"}>
-                    <Link href={`/products${qs ? `?${qs}` : ""}`} aria-current={on ? "true" : undefined}
-                      className={`inline-flex min-h-9 items-center rounded-full border px-4 text-[0.85rem] font-semibold transition-colors ${on ? "border-primary bg-primary text-on-primary shadow-glow" : "border-transparent bg-bg text-text-muted hover:bg-primary hover:text-on-primary"}`}>
-                      {c.name}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </nav>
-        )}
+        </div>
       </div>
 
-      <p className="mt-5 text-sm font-medium text-text-muted" role="status">{t("products.count", { total })}</p>
       {items.length === 0 ? (
         <div className="mt-6">
           <EmptyState title={t("products.empty")} description={t("products.emptyHint")}
-            action={q.q ? <Link href="/products" className="inline-flex min-h-target items-center rounded-xl bg-primary px-5 font-semibold text-on-primary">{t("products.filter.clear")}</Link> : undefined} />
+            action={(q.q || q.category) ? <Link href="/products" className="apx-btn apx-btn-pill">{t("products.filter.clear")}</Link> : undefined} />
         </div>
       ) : (
         <form action="/compare" method="get" className="mt-4">
+          {sponsored.length > 0 && (
+            <section aria-labelledby="sponsored-h" className="mb-8 rounded-lg bg-bg-subtle p-4">
+              <h2 id="sponsored-h" className="text-xs font-bold uppercase tracking-[0.12em] text-text-muted">
+                Sponsored <span className="font-medium normal-case tracking-normal">· paid placement, not a ranking. Reviews and ratings are unaffected.</span>
+              </h2>
+              <ul className="mt-3 grid grid-cols-2 gap-x-3 gap-y-7 sm:gap-x-5 md:grid-cols-3 xl:grid-cols-4">
+                {sponsored.map((p) => <li key={`sp-${p.id}`} className="relative"><ProductCard product={p} /></li>)}
+              </ul>
+            </section>
+          )}
           <h2 className="sr-only">{t("products.results")}</h2>
-          <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid grid-cols-2 gap-x-3 gap-y-7 sm:gap-x-5 md:grid-cols-3 xl:grid-cols-4">
             {items.map((p, i) => (
               <li key={p.id}>
-                <ProductCard product={p} priority={i < 3} extra={<label className="inline-flex min-h-target cursor-pointer items-center gap-2 text-sm text-text-muted hover:text-text"><input type="checkbox" name="ids" value={p.id} className="h-4.5 w-4.5 rounded-sm accent-primary" />{t("compare.add")}<span className="sr-only">: {p.name}</span></label>} />
+                <ProductCard product={p} priority={i < 4} extra={<CompareToggle id={p.id} name={p.name} />} />
               </li>
             ))}
           </ul>
-          <div className="mt-6 flex flex-wrap items-center gap-3 rounded-lg bg-surface p-4 shadow-sm">
-            <button type="submit" className="min-h-target rounded-xl border border-border bg-bg-subtle px-5 font-semibold text-text transition-colors hover:bg-surface">{t("compare.go")}</button>
-            <p className="text-sm text-text-muted">{t("compare.hint")}</p>
-          </div>
+          <p className="mt-8 flex items-center justify-center gap-2 text-center text-xs text-text-muted">
+            <SlidersHorizontal aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.8} />
+            Tap <span className="font-bold text-text">+</span> on up to 4 products to compare them side by side.
+          </p>
+          <noscript>
+            <div className="mt-4 flex justify-center"><button type="submit" className="apx-btn">{t("compare.go")}</button></div>
+          </noscript>
+          <CompareTray />
         </form>
       )}
       <Pagination page={page} pages={pages} href={href} />

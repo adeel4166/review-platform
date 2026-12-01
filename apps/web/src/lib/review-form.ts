@@ -93,4 +93,4 @@ export function rejectionKey(reason: string | null | undefined): MessageKey {
 }
 
 export const errorKeyFor = (code: string | undefined): MessageKey =>
-  code === "already_reviewed" ? "form.error.already_reviewed" : code === "unauthenticated" ? "form.error.unauthenticated" : "form.error.generic";
+  code === "already_reviewed" ? "form.error.already_reviewed" : code === "seller_self_review" ? "form.error.self_review" : code === "unauthenticated" ? "form.error.unauthenticated" : "form.error.generic";

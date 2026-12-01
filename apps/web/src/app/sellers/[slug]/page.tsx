@@ -7,13 +7,15 @@ import { Badge } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { db } from "@/server/db";
 import { getPublicSeller } from "@/server/seller-views";
+import { excerpt } from "@/server/seo";
 import { t } from "@/i18n/en";
 
 export const dynamic = "force-dynamic"; // verification state must never be served from a stale cache
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const s = await getPublicSeller(db, (await params).slug);
-  return { title: `${s?.name ?? t("seller.public.unverified")} · ${t("app.name")}` };
+  if (!s) return { title: `Business not found · ${t("app.name")}` };
+  return { title: `${s.name} reviews · ${t("app.name")}`, description: excerpt(s.description) ?? `Reviews and replies from ${s.name} on ${t("app.name")}.`, alternates: { canonical: `/sellers/${s.slug}` } };
 }
 
 /** Redesigned ApexFans-style Public Brand Storefront Page. */

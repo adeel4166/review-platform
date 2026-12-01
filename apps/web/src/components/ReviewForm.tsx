@@ -12,10 +12,11 @@ interface Slot { assetId: string; uploadUrl: string; headers: Record<string, str
 
 const field = "mt-1 block w-full min-h-target rounded-md border border-transparent bg-bg px-3 py-2 focus:outline-hidden focus:ring-2 focus:ring-primary";
 
-export function ReviewForm({ productId, productName, productHref }: { productId: string; productName: string; productHref: string }) {
+export function ReviewForm({ productId, productName, productHref, invited = false }: { productId: string; productName: string; productHref: string; invited?: boolean }) {
   const [rating, setRating] = useState(0);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
+  const [incentive, setIncentive] = useState<"NONE" | "FREE_PRODUCT" | "DISCOUNT" | "PAYMENT" | "OTHER">("NONE");
   const [errors, setErrors] = useState<ReviewErrors>({});
   const [fileErrors, setFileErrors] = useState<string[]>([]);
   const [items, setItems] = useState<Item[]>([]);
@@ -70,7 +71,7 @@ export function ReviewForm({ productId, productName, productHref }: { productId:
     try {
       if (!reviewId.current) {
         const r = await api<{ id: string }>(`/api/products/${productId}/reviews`, {
-          method: "POST", body: JSON.stringify({ rating, title: title.trim(), body: body.trim() }),
+          method: "POST", body: JSON.stringify({ rating, title: title.trim(), body: body.trim(), incentive, ...(invited ? { invited: true } : {}) }),
         });
         reviewId.current = r.id;
       }
@@ -93,6 +94,11 @@ export function ReviewForm({ productId, productName, productHref }: { productId:
         <h2 id="pending-h" className="text-xl font-semibold">{t("form.pending.heading")}</h2>
         <p className="mt-2">{t("form.pending.body")}</p>
         {reviewId.current && <MediaStatusList reviewId={reviewId.current} />}
+        <div className="mt-4 rounded-md bg-surface p-3">
+          <p className="font-semibold">{t("form.pending.proofTitle")}</p>
+          <p className="mt-1 text-sm">{t("form.pending.proofBody")}</p>
+          <Link href={`${productHref}#your-review`} className="mt-2 inline-flex font-semibold text-link underline">{t("form.pending.proofCta")}</Link>
+        </div>
         <p className="mt-4"><Link href={productHref} className="text-link underline">{t("form.pending.back", { product: productName })}</Link></p>
       </section>
     );
@@ -150,6 +156,14 @@ export function ReviewForm({ productId, productName, productHref }: { productId:
           aria-required="true" aria-invalid={!!errors.body} aria-describedby={`body-hint${errors.body ? ` ${rid("body")}` : ""}`} className={field} />
         <p className="text-sm text-text-muted">{t("form.counter", { count: body.length, max: LIMITS.bodyMax })}</p>
         {errors.body && <p id={rid("body")} className="mt-1 text-danger">{errors.body}</p>}
+      </div>
+
+      <div>
+        <label htmlFor="incentive" className="font-medium">{t("form.incentive.label")}</label>
+        <p id="incentive-hint" className="text-sm text-text-muted">{t("form.incentive.hint")}</p>
+        <select id="incentive" name="incentive" value={incentive} onChange={(e) => setIncentive(e.target.value as typeof incentive)} aria-describedby="incentive-hint" className={field}>
+          {(["NONE", "FREE_PRODUCT", "DISCOUNT", "PAYMENT", "OTHER"] as const).map((v) => <option key={v} value={v}>{t(`form.incentive.${v}`)}</option>)}
+        </select>
       </div>
 
       <fieldset>

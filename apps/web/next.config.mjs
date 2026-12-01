@@ -16,5 +16,7 @@ export default {
   transpilePackages: ["@rp/core", "@rp/db"],
   images: { remotePatterns, formats: ["image/avif", "image/webp"] },
   poweredByHeader: false,
+  // The floating dev-only "N" badge sat on top of the phone bottom bar; build/runtime errors still show in the overlay.
+  devIndicators: false,
   serverExternalPackages: ["@node-rs/argon2"], // native addon, must not be bundled
 };

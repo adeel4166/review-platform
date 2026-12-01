@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, Bookmark, Film, Heart, MessageCircle } from "lucide-react";
+import { Bookmark, Film, Heart, MessageCircle } from "lucide-react";
 import { cloudinaryDeliveryUrl } from "@rp/core";
 import { db } from "@/server/db";
 import { pageUser } from "@/server/page-auth";
@@ -43,10 +43,6 @@ export default async function BookmarksPage() {
     <main className="mx-auto max-w-[935px] px-4 py-6 md:px-6 md:py-10">
       <div className="mb-6 flex items-center justify-between gap-3">
         <div>
-          <Link href="/" className="mb-2 inline-flex items-center gap-1.5 text-sm font-medium text-text-muted transition-colors hover:text-text">
-            <ArrowLeft aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-            <span>Back to feed</span>
-          </Link>
           <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-text">
             <Bookmark aria-hidden="true" className="h-5 w-5 text-link" />
             <span>Saved posts</span>

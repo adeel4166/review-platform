@@ -14,6 +14,9 @@ interface CommentItem {
   canDelete: boolean;
 }
 
+/** Caption shape written by the composer for "bought elsewhere" reviews: "[4/5 · Store] Item — Title". */
+const EXTERNAL_REVIEW = /^\[[1-5]\/5 · [^\]]+\] /;
+
 /**
  * Full Instagram-style real-time action bar (Like, Comment, Share) + live comment drawer
  * for standalone Photo Posts & Video Reels.
@@ -209,7 +212,7 @@ export function SocialPostActions({
   }
 
   return (
-    <div className="apx-dashed-top mx-6 mb-5 mt-5 pt-4">
+    <div className="apx-dashed-top mx-4 mb-4 mt-4 pt-3 sm:mx-6 sm:mb-5 sm:mt-5 sm:pt-4">
       {/* Instagram Action Row: Heart · Comment · Share */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-4">
@@ -268,6 +271,13 @@ export function SocialPostActions({
           <Bookmark aria-hidden="true" className={`h-5 w-5 ${saved ? "fill-current text-link" : ""}`} strokeWidth={1.8} />
         </button>
       </div>
+
+      {/* Experience posts ("bought elsewhere" reviews from the composer) are clearly told apart from checked product reviews. */}
+      {EXTERNAL_REVIEW.test(caption) && (
+        <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-bg-subtle px-2.5 py-0.5 text-xs font-semibold text-text-muted" title="This is a personal experience post. It is not a moderated product review and its rating does not count towards any product score.">
+          Unverified experience · not a checked product review
+        </p>
+      )}
 
       {/* Caption */}
       {caption && (

@@ -16,14 +16,16 @@ export function SiteFooter() {
           <nav aria-label={t("footer.label")} className="flex flex-wrap items-center gap-x-6 gap-y-2">
             <Link className={linkClass} href="/products">{t("footer.browse")}</Link>
             <Link className={linkClass} href="/compare">{t("compare.h1")}</Link>
-            <Link className={linkClass} href="/trust/verified-purchases">{t("footer.trust")}</Link>
-            <Link className={linkClass} href="/seller">{t("footer.sellers")}</Link>
-            <Link className={linkClass} href="/appeals/new">{t("footer.appeals")}</Link>
+            <Link className={linkClass} href="/trust/how-reviews-work">{t("footer.trust")}</Link>
+            <Link className={linkClass} href="/business/pricing">{t("footer.sellers")}</Link>
+            <Link className={linkClass} href="/help">{t("footer.help")}</Link>
+            <Link className={linkClass} href="/about">About</Link>
+            <Link className={linkClass} href="/contact">Contact</Link>
           </nav>
         </div>
         <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-border pt-5 text-xs text-text-muted">
-          <p>{t("footer.copyright", { year: 2026 })}</p>
-          <p><Link className="font-medium transition-colors hover:text-link" href="/trust/verified-purchases">{t("footer.moderated")}</Link></p>
+          <p>{t("footer.copyright", { year: 2026 })} · <Link className="transition-colors hover:text-link" href="/terms">Terms</Link> · <Link className="transition-colors hover:text-link" href="/privacy">Privacy</Link> · <Link className="transition-colors hover:text-link" href="/transparency">Transparency</Link></p>
+          <p><Link className="font-medium transition-colors hover:text-link" href="/trust/how-reviews-work">{t("footer.moderated")}</Link></p>
         </div>
       </div>
     </footer>

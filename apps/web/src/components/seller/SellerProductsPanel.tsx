@@ -6,7 +6,10 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   Archive,
+  Code2,
+  Send,
   Check,
+  CheckCircle2,
   ExternalLink,
   ImagePlus,
   Link2,
@@ -19,6 +22,7 @@ import {
   Star,
   X,
 } from "lucide-react";
+import { AmazonImportCard, amazonThumb, type ImportDraft } from "./AmazonImportCard";
 
 export interface SellerProductItem {
   id: string;
@@ -42,6 +46,9 @@ const STORE_PLATFORMS = ["Amazon", "Walmart", "Shopify", "Daraz", "eBay", "Offic
 const inputCls = "mt-1.5 block h-10 w-full rounded-md border border-transparent bg-bg px-3.5 text-sm text-text placeholder:text-text-muted/80 focus:outline-hidden focus:ring-2 focus:ring-primary";
 const textareaCls = "mt-1.5 block w-full rounded-md border border-transparent bg-bg px-3.5 py-2.5 text-sm text-text placeholder:text-text-muted/80 focus:outline-hidden focus:ring-2 focus:ring-primary";
 
+/** Shopper-friendly names for catalog states (raw enums never reach the UI). */
+const STATUS_LABEL = { ACTIVE: "Live", PENDING: "Awaiting approval", ARCHIVED: "Archived", REMOVED: "Not approved" } as const;
+
 /**
  * Shopify / G2 Vendor Hub–grade Product & Outbound Link Manager:
  * - Add products with external Buy Link (Amazon, Walmart, Shopify, Daraz, Official Store), Price, Category & Cloudinary image
@@ -54,16 +61,20 @@ export function SellerProductsPanel({
   sellerName,
   canManage,
   products,
+  amazonImport = false,
 }: {
   sellerId: string;
   sellerName: string;
   canManage: boolean;
   products: SellerProductItem[];
+  /** Admin policy: show the "Import from Amazon" box (Admin → Product import). */
+  amazonImport?: boolean;
 }) {
   const router = useRouter();
   const [openAdd, setOpenAdd] = useState(products.length === 0 && canManage);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "ARCHIVED">("ALL");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "PENDING" | "ARCHIVED">("ALL");
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
   // Add form state
   const [name, setName] = useState("");
@@ -75,6 +86,32 @@ export function SellerProductsPanel({
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // Amazon import draft: photos the seller keeps (first = cover) and the scraped spec table.
+  const [importDraft, setImportDraft] = useState<ImportDraft | null>(null);
+  const [selectedImages, setSelectedImages] = useState<string[]>([]);
+
+  function applyDraft(d: ImportDraft) {
+    setImportDraft(d);
+    setName(d.name);
+    setCategoryName(CATEGORIES.includes(d.categoryName) ? d.categoryName : "General");
+    setStorePlatform("Amazon");
+    setPurchaseUrl(d.purchaseUrl);
+    setPriceLabel(d.priceLabel ?? "");
+    setDescription(d.description);
+    setSelectedImages(d.images.slice(0, 4));
+    setImageFile(null);
+    setError(null);
+  }
+
+  function clearDraft() {
+    setImportDraft(null);
+    setSelectedImages([]);
+  }
+
+  function toggleImage(url: string) {
+    setSelectedImages((cur) => (cur.includes(url) ? cur.filter((u) => u !== url) : cur.length >= 6 ? cur : [...cur, url]));
+  }
 
   // Inline edit state
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -107,9 +144,11 @@ export function SellerProductsPanel({
       if (priceLabel.trim()) fd.append("priceLabel", priceLabel.trim());
       if (description.trim()) fd.append("description", description.trim());
       if (imageFile) fd.append("image", imageFile);
+      else if (importDraft && selectedImages.length) fd.append("importedImageUrls", JSON.stringify(selectedImages));
+      if (importDraft && Object.keys(importDraft.specs).length) fd.append("specs", JSON.stringify(importDraft.specs));
 
       const res = await fetch(`/api/sellers/${sellerId}/products`, { method: "POST", body: fd });
-      const data = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+      const data = (await res.json().catch(() => ({}))) as { status?: string; error?: { message?: string } };
       if (!res.ok) {
         setError(data.error?.message ?? "Could not publish product.");
         setBusy(false);
@@ -120,7 +159,11 @@ export function SellerProductsPanel({
       setPriceLabel("");
       setDescription("");
       setImageFile(null);
+      clearDraft();
       setOpenAdd(false);
+      setNotice(data.status === "PENDING"
+        ? { ok: true, text: "Submitted for approval. Your product will go live once our team reviews it (verified businesses publish instantly)." }
+        : { ok: true, text: "Product published." });
       router.refresh();
     } catch {
       setError("Network error while adding product.");
@@ -153,21 +196,41 @@ export function SellerProductsPanel({
       });
       if (res.ok) {
         setEditingId(null);
+        setNotice(null);
         router.refresh();
+      } else {
+        const data = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+        setNotice({ ok: false, text: data.error?.message ?? "Could not save the changes. Please try again." });
       }
     } finally {
       setEditBusy(false);
     }
   }
 
+  async function copyText(text: string, done: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setNotice({ ok: true, text: done });
+    } catch {
+      setNotice({ ok: false, text: `Copy this manually: ${text}` });
+    }
+  }
+
   async function toggleStatus(p: SellerProductItem) {
-    const next = p.status === "ACTIVE" ? "ARCHIVED" : "ACTIVE";
+    // ACTIVE/PENDING -> archive (a pending listing is withdrawn); ARCHIVED -> restore (re-approval unless verified).
+    const next = p.status === "ARCHIVED" ? "ACTIVE" : "ARCHIVED";
     const res = await fetch(`/api/sellers/${sellerId}/products/${p.id}`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ status: next }),
     });
-    if (res.ok) router.refresh();
+    const data = (await res.json().catch(() => ({}))) as { status?: string; error?: { message?: string } };
+    if (!res.ok) {
+      setNotice({ ok: false, text: data.error?.message ?? "Could not update the product. Please try again." });
+      return;
+    }
+    setNotice(data.status === "PENDING" ? { ok: true, text: "Restored. It will go live again once our team approves it." } : null);
+    router.refresh();
   }
 
   const filtered = products.filter((p) => {
@@ -216,6 +279,93 @@ export function SellerProductsPanel({
             </p>
           )}
 
+          {amazonImport && <AmazonImportCard sellerId={sellerId} onDraft={applyDraft} />}
+
+          {importDraft && (
+            <div className="space-y-3 rounded-lg border border-border bg-bg-subtle/50 p-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <CheckCircle2 aria-hidden="true" className="h-4 w-4 text-success" />
+                <p className="text-xs font-bold text-text">Imported from Amazon {importDraft.marketplace}</p>
+                <span className="rounded-full bg-surface px-2 py-0.5 font-mono text-[10px] font-semibold text-text">{importDraft.asin}</span>
+                <span className="rounded-full bg-primary-subtle px-2 py-0.5 text-[10px] font-semibold text-on-primary-subtle">
+                  {importDraft.source === "CREATORS_API" ? "Official Amazon API" : "Amazon product page"}
+                </span>
+                {importDraft.aiProvider !== "NONE" && (
+                  <span className="rounded-full bg-primary-subtle px-2 py-0.5 text-[10px] font-semibold text-on-primary-subtle">
+                    AI copy · {importDraft.aiProvider === "GEMINI" ? "Gemini" : "Groq"}
+                  </span>
+                )}
+                {importDraft.rating !== null && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-text">
+                    <Star aria-hidden="true" className="h-3.5 w-3.5 fill-current text-star" />
+                    {importDraft.rating.toFixed(1)}{importDraft.reviewCount !== null ? ` · ${importDraft.reviewCount.toLocaleString("en-US")} Amazon ratings` : ""}
+                  </span>
+                )}
+                <button type="button" onClick={clearDraft} className="ms-auto text-[11px] font-semibold text-text-muted hover:text-text hover:underline">
+                  Discard import
+                </button>
+              </div>
+
+              {importDraft.duplicate && (
+                <p role="alert" className="flex items-center gap-2 rounded-lg border border-warning/30 bg-warning-bg px-3 py-2 text-[11px] font-medium text-warning">
+                  <AlertCircle aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    You already list this ASIN as{" "}
+                    <Link href={`/products/${importDraft.duplicate.slug}`} className="font-semibold underline">{importDraft.duplicate.name}</Link>. Publishing again creates a second listing.
+                  </span>
+                </p>
+              )}
+
+              {importDraft.images.length > 0 && (
+                <fieldset>
+                  <legend className="text-[11px] font-semibold text-text-muted">
+                    Photos to publish ({selectedImages.length}/6 selected · first is the cover){imageFile ? " · your uploaded photo replaces these" : ""}
+                  </legend>
+                  <ul className="mt-2 flex flex-wrap gap-2">
+                    {importDraft.images.map((url) => {
+                      const idx = selectedImages.indexOf(url);
+                      const on = idx !== -1;
+                      return (
+                        <li key={url}>
+                          <button
+                            type="button"
+                            onClick={() => toggleImage(url)}
+                            aria-pressed={on}
+                            aria-label={on ? (idx === 0 ? "Cover photo, click to remove" : `Photo ${idx + 1}, click to remove`) : "Add this photo"}
+                            className={`relative block h-16 w-16 overflow-hidden rounded-xl border-2 bg-white transition-all ${on ? "border-primary shadow-glow" : "border-transparent opacity-60 hover:opacity-100"}`}
+                          >
+                            <img src={amazonThumb(url)} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-contain" />
+                            {on && (
+                              <span className="absolute end-0.5 top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-on-primary">
+                                {idx === 0 ? "★" : idx + 1}
+                              </span>
+                            )}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </fieldset>
+              )}
+
+              {Object.keys(importDraft.specs).length > 0 && (
+                <details>
+                  <summary className="cursor-pointer text-[11px] font-semibold text-link">
+                    {Object.keys(importDraft.specs).length} specifications will be added to the product page
+                  </summary>
+                  <dl className="mt-2 grid gap-x-4 gap-y-1 text-[11px] sm:grid-cols-2">
+                    {Object.entries(importDraft.specs).map(([k, v]) => (
+                      <div key={k} className="flex justify-between gap-3 border-b border-border/60 py-1">
+                        <dt className="text-text-muted">{k}</dt>
+                        <dd className="truncate text-end font-semibold text-text" title={v}>{v}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </details>
+              )}
+            </div>
+          )}
+
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="sp-name" className="block text-xs font-semibold text-text-muted">Product name *</label>
@@ -257,7 +407,7 @@ export function SellerProductsPanel({
 
             <div className="sm:col-span-2">
               <label htmlFor="sp-desc" className="block text-xs font-semibold text-text-muted">Product highlights (optional)</label>
-              <textarea id="sp-desc" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Key specs, warranty info, and what makes this product great…" maxLength={2000} className={textareaCls} />
+              <textarea id="sp-desc" rows={importDraft ? 8 : 3} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Key specs, warranty info, and what makes this product great…" maxLength={2000} className={textareaCls} />
             </div>
 
             <div className="sm:col-span-2">
@@ -282,7 +432,7 @@ export function SellerProductsPanel({
               disabled={busy}
               className="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-5 text-xs font-semibold text-on-primary shadow-xs transition-colors hover:bg-primary-hover disabled:opacity-60"
             >
-              {busy ? "Publishing…" : "Publish Product"}
+              {busy ? (importDraft && !imageFile && selectedImages.length ? "Publishing & uploading photos…" : "Publishing…") : "Publish Product"}
             </button>
           </div>
         </form>
@@ -301,7 +451,7 @@ export function SellerProductsPanel({
           />
         </div>
         <div className="flex items-center gap-1.5">
-          {(["ALL", "ACTIVE", "ARCHIVED"] as const).map((st) => (
+          {(["ALL", "ACTIVE", "PENDING", "ARCHIVED"] as const).map((st) => (
             <button
               key={st}
               type="button"
@@ -310,11 +460,17 @@ export function SellerProductsPanel({
                 statusFilter === st ? "bg-primary text-on-primary shadow-glow" : "bg-bg text-text-muted hover:bg-primary-subtle hover:text-link"
               }`}
             >
-              {st === "ALL" ? `All (${products.length})` : st === "ACTIVE" ? "Active" : "Archived"}
+              {st === "ALL" ? `All (${products.length})` : STATUS_LABEL[st]}
             </button>
           ))}
         </div>
       </div>
+
+      {notice && (
+        <p role={notice.ok ? "status" : "alert"} className={`rounded-xl px-4 py-3 text-xs font-medium ${notice.ok ? "bg-success-bg text-success" : "bg-danger-bg text-danger"}`}>
+          {notice.text}
+        </p>
+      )}
 
       {/* Rich Shopify-Style Product Cards */}
       {filtered.length === 0 ? (
@@ -350,11 +506,15 @@ export function SellerProductsPanel({
                   {/* Product Info */}
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Link href={`/products/${p.slug}`} className="truncate text-sm font-bold text-text hover:text-link hover:underline">
-                        {p.name}
-                      </Link>
-                      <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${p.status === "ACTIVE" ? "bg-success-bg text-success" : "bg-bg-subtle text-text-muted"}`}>
-                        {p.status}
+                      {p.status === "ACTIVE" ? (
+                        <Link href={`/products/${p.slug}`} className="truncate text-sm font-bold text-text hover:text-link hover:underline">
+                          {p.name}
+                        </Link>
+                      ) : (
+                        <span className="truncate text-sm font-bold text-text">{p.name}</span>
+                      )}
+                      <span className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${p.status === "ACTIVE" ? "bg-success-bg text-success" : p.status === "PENDING" ? "bg-warning-bg text-warning" : "bg-bg-subtle text-text-muted"}`}>
+                        {STATUS_LABEL[p.status as keyof typeof STATUS_LABEL] ?? p.status}
                       </span>
                       {p.storePlatform && (
                         <span className="inline-flex items-center gap-1 rounded-full border border-border bg-bg-subtle px-2 py-0.5 text-[10px] font-semibold text-text">
@@ -393,15 +553,39 @@ export function SellerProductsPanel({
 
                   {/* Quick Management Actions */}
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <Link
-                      href={`/products/${p.slug}`}
-                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-bg-subtle px-2.5 text-xs font-semibold text-text hover:bg-surface"
-                    >
-                      <span>View</span>
-                      <ExternalLink aria-hidden="true" className="h-3 w-3" />
-                    </Link>
-                    {canManage && (
+                    {p.status === "ACTIVE" && (
+                      <Link
+                        href={`/products/${p.slug}`}
+                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-bg-subtle px-2.5 text-xs font-semibold text-text hover:bg-surface"
+                      >
+                        <span>View</span>
+                        <ExternalLink aria-hidden="true" className="h-3 w-3" />
+                      </Link>
+                    )}
+                    {canManage && p.status !== "REMOVED" && (
                       <>
+                        {p.status === "ACTIVE" && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => copyText(`${window.location.origin}/products/${p.slug}/review?invite=1`, "Review invite link copied. Send it to customers after their purchase; reviews from it are labelled “Invited by the business”.")}
+                              title="Copy a link that asks customers to review this product"
+                              className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-text hover:bg-bg-subtle"
+                            >
+                              <Send aria-hidden="true" className="h-3 w-3" />
+                              <span>Invite</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => copyText(`<iframe src="${window.location.origin}/embed/products/${p.slug}" title="Customer reviews" width="100%" height="420" style="border:0;max-width:560px" loading="lazy"></iframe>`, "Embed code copied. Paste it into your website to show this product's live reviews.")}
+                              title="Copy code to show this product's reviews on your own website"
+                              className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-text hover:bg-bg-subtle"
+                            >
+                              <Code2 aria-hidden="true" className="h-3 w-3" />
+                              <span>Embed</span>
+                            </button>
+                          </>
+                        )}
                         <button
                           type="button"
                           onClick={() => (isEditing ? setEditingId(null) : startEdit(p))}
@@ -413,11 +597,11 @@ export function SellerProductsPanel({
                         <button
                           type="button"
                           onClick={() => toggleStatus(p)}
-                          title={p.status === "ACTIVE" ? "Archive product" : "Restore product"}
+                          title={p.status === "ARCHIVED" ? "Restore product" : p.status === "PENDING" ? "Withdraw listing" : "Archive product"}
                           className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-text-muted hover:bg-bg-subtle hover:text-text"
                         >
-                          {p.status === "ACTIVE" ? <Archive aria-hidden="true" className="h-3.5 w-3.5" /> : <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" />}
-                          <span className="hidden sm:inline">{p.status === "ACTIVE" ? "Archive" : "Restore"}</span>
+                          {p.status === "ARCHIVED" ? <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" /> : <Archive aria-hidden="true" className="h-3.5 w-3.5" />}
+                          <span className="hidden sm:inline">{p.status === "ARCHIVED" ? "Restore" : p.status === "PENDING" ? "Withdraw" : "Archive"}</span>
                         </button>
                       </>
                     )}

@@ -74,7 +74,10 @@ describe("static pins on the M4 routes", () => {
   });
   it("RPT-007: no raw HTML sink in the web app (report details and revision bodies render escaped)", () => {
     const walk = (d: string): string[] => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : /\.(tsx?|jsx?)$/.test(n) && !/\.test\./.test(n) ? [p] : []; });
-    const hits = walk(join(ROOT, "apps/web/src")).filter((p) => /dangerouslySetInnerHTML|\.innerHTML\s*=/.test(readFileSync(p, "utf8")));
+    // Only exception: JSON-LD structured data written through seo.ts jsonLd() (JSON with "<" escaped, so it cannot close the script).
+    const isJsonLdOnly = (src: string) => [...src.matchAll(/dangerouslySetInnerHTML=\{\{\s*__html:\s*([^}]*)\}\}/g)].every((m) => /^jsonLd\(/.test(m[1]!.trim()))
+      && (src.match(/dangerouslySetInnerHTML/g) ?? []).length === [...src.matchAll(/dangerouslySetInnerHTML=\{\{\s*__html:\s*jsonLd\(/g)].length;
+    const hits = walk(join(ROOT, "apps/web/src")).filter((p) => { const src = readFileSync(p, "utf8"); return /\.innerHTML\s*=/.test(src) || (/dangerouslySetInnerHTML/.test(src) && !isJsonLdOnly(src)); });
     expect(hits).toEqual([]);
   });
   it("RPT-007: report details never enter log or outbox statements in reports.ts", () => {

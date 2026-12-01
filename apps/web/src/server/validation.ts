@@ -11,15 +11,23 @@ export const pageQuery = z.object({
 export const productListQuery = pageQuery.extend({
   category: z.string().min(1).max(80).optional(),
   q: z.string().trim().min(1).max(100).optional(),
+  /** Storefront sort: newest first (default), best rated, or most reviewed. */
+  sort: z.enum(["new", "top", "reviews"]).optional(),
 });
 
 export const reviewListQuery = pageQuery;
+
+export const INCENTIVE_VALUES = ["NONE", "FREE_PRODUCT", "DISCOUNT", "PAYMENT", "OTHER"] as const;
 
 export const reviewInput = z
   .object({
     rating: z.number().int().min(1).max(5),
     title: z.string().trim().min(1).max(150),
     body: z.string().trim().min(10).max(10_000),
+    /** Disclosed when the review is written (FTC 16 CFR 465 / 255): anything received in exchange for, or ahead of, the review. */
+    incentive: z.enum(INCENTIVE_VALUES).optional(),
+    /** Came through the business's invite link (?invite=1). Only kept for products that belong to a business. */
+    invited: z.boolean().optional(),
   })
   .strict();
 
@@ -162,7 +170,6 @@ import { REPORT_REASONS, REMOVAL_REASON_CODES, PROOF_DECISION_REASONS } from "@r
 
 export const voteInput = z.object({ value: z.enum(["HELPFUL", "NOT_HELPFUL"]) }).strict();
 
-export const INCENTIVE_VALUES = ["NONE", "FREE_PRODUCT", "DISCOUNT", "PAYMENT", "OTHER"] as const;
 
 export const reviewEditInput = z.object({
   expectedVersion: z.number().int().min(1),

@@ -47,6 +47,7 @@ export const routes: Record<string, QueueName> = {
   "review.verified_label_revoked": QUEUES.notifications,
   "user.email_verification_requested": QUEUES.notifications,
   "user.registration_conflict": QUEUES.notifications,
+  "user.password_reset_requested": QUEUES.notifications,
   "seller.invitation_created": QUEUES.notifications,
   "claim.business_email_token_requested": QUEUES.notifications,
   "seller.ownership_transfer_requested": QUEUES.notifications,

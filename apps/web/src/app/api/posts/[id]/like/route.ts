@@ -1,6 +1,7 @@
 import { db } from "@/server/db";
 import { HttpError, handle, json } from "@/server/http";
-import { notifyUser } from "@/server/notifications";
+import { isBlockedEitherWay, notifyUser } from "@/server/notifications";
+import { limitReaction } from "@/server/ratelimit";
 import { requireUser } from "@/server/session";
 
 export const runtime = "nodejs";
@@ -16,6 +17,8 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
       select: { id: true, authorId: true, kind: true, caption: true },
     });
     if (!post) throw new HttpError(404, "not_found", "Post not found");
+    if (await isBlockedEitherWay(db, actor.id, post.authorId)) throw new HttpError(403, "blocked", "You can't interact with this post.");
+    await limitReaction(actor.id);
 
     const result = await db.$transaction(async (tx) => {
       const existing = await tx.socialPostLike.findUnique({

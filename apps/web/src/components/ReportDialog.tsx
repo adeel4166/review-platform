@@ -19,14 +19,15 @@ function errKey(e: unknown): MessageKey {
 }
 
 /** "Report" trigger + modal (wireframe 02): reason radio group, optional details (1000 chars), confirmation in a live region. */
-export function ReportDialog({ reviewId, reviewTitle, signedIn, loginHref }: { reviewId: string; reviewTitle: string; signedIn: boolean; loginHref: string }) {
+/** Report a review (default) or a business reply (`target="reply"`, POST /api/seller-replies/:id/reports). Same reasons and flow. */
+export function ReportDialog({ reviewId, reviewTitle, signedIn, loginHref, target = "review" }: { reviewId: string; reviewTitle: string; signedIn: boolean; loginHref: string; target?: "review" | "reply" }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [details, setDetails] = useState("");
   const [err, setErr] = useState("");
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
-  const id = `report-${reviewId}`;
+  const id = `report-${target}-${reviewId}`;
 
   if (!signedIn) return <a href={loginHref} className="inline-flex min-h-target items-center text-sm text-link underline">{t("report.signin")}</a>;
 
@@ -35,7 +36,7 @@ export function ReportDialog({ reviewId, reviewTitle, signedIn, loginHref }: { r
     if (!reason) { setErr(t("report.err.reason")); return; }
     setBusy(true); setErr("");
     try {
-      await api(`/api/reviews/${reviewId}/reports`, { method: "POST", body: JSON.stringify({ reason, ...(details.trim() ? { details: details.trim() } : {}) }) });
+      await api(target === "reply" ? `/api/seller-replies/${reviewId}/reports` : `/api/reviews/${reviewId}/reports`, { method: "POST", body: JSON.stringify({ reason, ...(details.trim() ? { details: details.trim() } : {}) }) });
       setDone(true);
     } catch (e2) { setErr(t(errKey(e2))); }
     setBusy(false);

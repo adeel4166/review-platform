@@ -1,6 +1,5 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, BadgeCheck, BarChart3, Package, Store } from "lucide-react";
+import { BadgeCheck, BarChart3, Package, Store } from "lucide-react";
 import { auth } from "@/server/auth";
 import { CreateSellerForm } from "@/components/seller/CreateSellerForm";
 import { t } from "@/i18n/en";
@@ -12,10 +11,6 @@ export default async function NewSellerPage() {
   if (!(await auth())?.user?.id) redirect("/login?callbackUrl=/sellers/new");
   return (
     <main className="mx-auto max-w-[960px] px-4 py-8 md:px-6 md:py-12">
-      <Link href="/account/profile" className="mb-5 inline-flex items-center gap-1.5 text-sm font-medium text-text-muted transition-colors hover:text-text">
-        <ArrowLeft aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-        <span>Back to settings</span>
-      </Link>
 
       <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
         {/* Left Value Proposition Card */}

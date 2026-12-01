@@ -2,14 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CirclePlus, Ellipsis, LogIn, Settings, ShieldCheck, UserPlus } from "lucide-react";
+import { CirclePlus, Ellipsis, LockKeyhole, LogIn, Settings, UserPlus } from "lucide-react";
 import { t } from "@/i18n/en";
 import { useSessionUser } from "@/lib/use-session-user";
 import { Avatar } from "@/components/ui/Avatar";
 import { BrandMark, BrandWordmark } from "@/components/BrandMark";
 import { SignOutButton } from "@/components/SignOutButton";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/primitives/dropdown-menu";
+import { useIsSeller } from "@/lib/use-is-seller";
 import { NAV_ITEMS } from "./nav";
+import { ThemeSwitch } from "./ThemeSwitch";
 
 /**
  * ApexFans left sidebar.
@@ -21,10 +23,14 @@ export function AppSidebar() {
   const pathname = usePathname() || "/";
   const session = useSessionUser();
   const signedIn = session.kind === "in";
-  const isStaff = signedIn && session.user.role !== "user";
+  // The staff console (every /admin page and API) is ADMIN/SUPER_ADMIN only, so only they get the entry point.
+  const isStaff = signedIn && (session.user.role === "admin" || session.user.role === "super_admin");
+  const isSeller = useIsSeller();
+  // Existing business members already have the Seller Hub; the call to action is for everyone else.
+  const showBecomeSeller = !signedIn || isSeller === false;
   const profileHref = signedIn && session.user.handle ? `/u/${session.user.handle}` : "/account/profile";
 
-  const items = NAV_ITEMS.filter((i) => (!i.auth || signedIn) && (!i.staff || isStaff));
+  const items = NAV_ITEMS.filter((i) => (!i.auth || signedIn) && (!i.staff || isStaff) && (!i.seller || isSeller === true));
 
   return (
     <aside
@@ -68,6 +74,7 @@ export function AppSidebar() {
         </ul>
       </nav>
 
+      {showBecomeSeller && (
       <div className="shrink-0 px-2.5 pt-4">
         <Link
           href="/sellers/new"
@@ -77,6 +84,12 @@ export function AppSidebar() {
           <CirclePlus aria-hidden="true" className="h-5 w-5 lg:h-4 lg:w-4" strokeWidth={2} />
           <span className="sr-only lg:not-sr-only">Become a Seller</span>
         </Link>
+      </div>
+      )}
+
+      <div className="mt-4 flex shrink-0 justify-center px-2.5">
+        <ThemeSwitch variant="icon" className="lg:hidden" />
+        <ThemeSwitch className="hidden w-full lg:grid" />
       </div>
 
       <div className="mx-2.5 mt-4 shrink-0 border-t border-border pt-4">
@@ -116,10 +129,10 @@ export function AppSidebar() {
                   <Link href={profileHref}><Avatar name={session.user.name} src={session.user.image} size="sm" />View profile</Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
-                  <Link href="/account/profile"><Settings aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />Account settings</Link>
+                  <Link href="/account/profile"><Settings aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />Settings</Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
-                  <Link href="/account/security/2fa/setup"><ShieldCheck aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />Security</Link>
+                  <Link href="/account/security/2fa/setup"><LockKeyhole aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />Security</Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <div className="px-0.5 py-0.5"><SignOutButton variant="row" /></div>

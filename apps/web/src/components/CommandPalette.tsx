@@ -192,7 +192,7 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
         </form>
 
         {/* Instagram-style Category Filter Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto border-b border-border bg-bg-subtle/50 px-4 py-2">
+        <div className="apx-strip flex items-center gap-1.5 overflow-x-auto border-b border-border bg-bg-subtle/50 px-4 py-2">
           {(
             [
               { id: "all", label: "All" },
