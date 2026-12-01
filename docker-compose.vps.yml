@@ -1,0 +1,66 @@
+# Production on ONE VPS for real users (e.g. Hostinger KVM 2), layered on docker-compose.staging.yml:
+#   docker compose -p rp-prod -f docker-compose.staging.yml -f docker-compose.vps.yml --env-file .env.vps ...
+# Always used through scripts/vps-deploy.sh (see docs/ops/vps-production.md). Differences from staging:
+#   - HTTPS on YOUR domain via Caddy (always on): https://<DOMAIN> (app) and https://s3.<DOMAIN> (uploads + public media).
+#   - web and MinIO listen on 127.0.0.1 only; the internet reaches them through Caddy on 80/443.
+#   - no demo data, real SMTP for account emails, and every optional feature key (AI import, Cloudinary, Safepay...) is passed through.
+# Needs Docker Compose >= 2.24 (`!override` / `!reset`). Every secret is a variable NAME; values live in .env.vps (gitignored, mode 600).
+services:
+  web:
+    ports: !override ["127.0.0.1:${WEB_PORT:-3000}:3000"]
+    environment:
+      SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
+      PRO_PLAN_PRICE_LABEL: ${PRO_PLAN_PRICE_LABEL:-}
+      MAIL_FROM: ${MAIL_FROM:?}
+      # Moderation rule lists (also used by worker-core)
+      MODERATION_BLOCKLIST: ${MODERATION_BLOCKLIST:-}
+      MODERATION_BAD_URL_HOSTS: ${MODERATION_BAD_URL_HOSTS:-}
+      AI_REVIEW_SUMMARY_ENABLED: ${AI_REVIEW_SUMMARY_ENABLED:-}
+      # Direct-to-Cloudinary uploads (posts, product images) need the full Cloudinary trio on the web service.
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+      # Amazon import: AI copy + scraping + official Creators API (FR / IT / DE; add more <CC>_ blocks the same way)
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODELS: ${GROQ_MODELS:-}
+      SCRAPER_API_KEY: ${SCRAPER_API_KEY:-}
+      FR_AMAZON_CREDENTIAL_ID: ${FR_AMAZON_CREDENTIAL_ID:-}
+      FR_AMAZON_CREDENTIAL_SECRET: ${FR_AMAZON_CREDENTIAL_SECRET:-}
+      FR_AMAZON_CREDENTIAL_VERSION: ${FR_AMAZON_CREDENTIAL_VERSION:-}
+      FR_AMAZON_PARTNER_TAG: ${FR_AMAZON_PARTNER_TAG:-}
+      IT_AMAZON_CREDENTIAL_ID: ${IT_AMAZON_CREDENTIAL_ID:-}
+      IT_AMAZON_CREDENTIAL_SECRET: ${IT_AMAZON_CREDENTIAL_SECRET:-}
+      IT_AMAZON_CREDENTIAL_VERSION: ${IT_AMAZON_CREDENTIAL_VERSION:-}
+      IT_AMAZON_PARTNER_TAG: ${IT_AMAZON_PARTNER_TAG:-}
+      DE_AMAZON_CREDENTIAL_ID: ${DE_AMAZON_CREDENTIAL_ID:-}
+      DE_AMAZON_CREDENTIAL_SECRET: ${DE_AMAZON_CREDENTIAL_SECRET:-}
+      DE_AMAZON_CREDENTIAL_VERSION: ${DE_AMAZON_CREDENTIAL_VERSION:-}
+      DE_AMAZON_PARTNER_TAG: ${DE_AMAZON_PARTNER_TAG:-}
+      # Safepay Pro subscriptions (all four set = "Subscribe with Safepay" appears; otherwise manual "Request Pro" only)
+      SAFEPAY_ENV: ${SAFEPAY_ENV:-}
+      SAFEPAY_SECRET_KEY: ${SAFEPAY_SECRET_KEY:-}
+      SAFEPAY_WEBHOOK_SECRET: ${SAFEPAY_WEBHOOK_SECRET:-}
+      SAFEPAY_PRO_PLAN_ID: ${SAFEPAY_PRO_PLAN_ID:-}
+      SAFEPAY_PRO_PERIOD_DAYS: ${SAFEPAY_PRO_PERIOD_DAYS:-}
+
+  minio:
+    ports: !override ["127.0.0.1:${MINIO_PORT:-9000}:9000"]
+
+  # Real users: migrations only, never the demo seed (APP_ENV=production also makes the demo seed refuse to run).
+  migrate:
+    environment:
+      APP_ENV: production
+      STAGING_SEED_DEMO: "0"
+      DEMO_PASSWORD: not-used-demo-seed-disabled
+
+  worker-core:
+    environment:
+      SMTP_URL: ${SMTP_URL:?}
+      MAIL_FROM: ${MAIL_FROM:?}
+      MODERATION_BLOCKLIST: ${MODERATION_BLOCKLIST:-}
+      MODERATION_BAD_URL_HOSTS: ${MODERATION_BAD_URL_HOSTS:-}
+
+  # HTTPS for the real domain (Let's Encrypt via Caddy). Not optional in production.
+  caddy:
+    profiles: !reset []
