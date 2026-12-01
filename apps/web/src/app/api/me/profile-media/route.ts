@@ -16,7 +16,17 @@ const MAX_BYTES = 10 * 1024 * 1024;
 export async function POST(req: Request) {
   return handle(async () => {
     const actor = await requireUser();
-    const fd = await req.formData();
+    // Bodies over ~10 MB are truncated before they reach the handler and then fail to parse; answer with a clear 413 instead.
+    const declared = Number(req.headers.get("content-length") ?? 0);
+    if (declared > MAX_BYTES + 64 * 1024) {
+      throw new HttpError(413, "too_large", "Image exceeds 10 MB limit");
+    }
+    let fd: FormData;
+    try {
+      fd = await req.formData();
+    } catch {
+      throw new HttpError(400, "invalid_upload", "The upload was interrupted or incomplete, please try again");
+    }
     const kind = String(fd.get("kind") ?? "").toLowerCase();
     if (kind !== "avatar" && kind !== "cover") {
       throw new HttpError(400, "invalid_kind", "Specify kind as 'avatar' or 'cover'");

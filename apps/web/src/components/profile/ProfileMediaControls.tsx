@@ -5,6 +5,52 @@ import { useRouter } from "next/navigation";
 import { Camera } from "lucide-react";
 import { Avatar } from "../ui/Avatar";
 
+/**
+ * Phone photos are often 5-15 MB, which is slow on mobile data and can exceed the 10 MB upload limit. Shrink the image in
+ * the browser to at most `maxSide` px (JPEG) before uploading. Falls back to the original file if the browser cannot decode it.
+ */
+async function shrinkImage(file: File, maxSide: number): Promise<Blob> {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+    if (scale === 1 && file.size <= 2 * 1024 * 1024) {
+      bitmap.close();
+      return file;
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      bitmap.close();
+      return file;
+    }
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const out = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
+    return out && out.size > 0 && out.size < file.size ? out : file;
+  } catch {
+    return file;
+  }
+}
+
+/** Uploads a profile/cover photo and returns its delivery URL, or throws an Error with a user-facing message. */
+async function uploadProfileMedia(kind: "avatar" | "cover", file: File): Promise<string> {
+  const body = await shrinkImage(file, kind === "avatar" ? 1024 : 2560);
+  const fd = new FormData();
+  fd.append("kind", kind);
+  fd.append("file", body, body === file ? file.name : `${kind}.jpg`);
+  let res: Response;
+  try {
+    res = await fetch("/api/me/profile-media", { method: "POST", body: fd });
+  } catch {
+    throw new Error("Network error, please try again");
+  }
+  const data = (await res.json().catch(() => ({}))) as { url?: string; error?: { message?: string } };
+  if (!res.ok || !data.url) throw new Error(data.error?.message ?? "Could not upload photo, please try again");
+  return data.url;
+}
+
 /** ApexFans-style Profile Cover Banner with inline 1-tap Cloudinary Cover Photo upload for the profile owner. */
 export function ProfileCoverBanner({
   initialUrl,
@@ -24,19 +70,10 @@ export function ProfileCoverBanner({
     setErr(null);
     setBusy(true);
     try {
-      const fd = new FormData();
-      fd.append("kind", "cover");
-      fd.append("file", file);
-      const res = await fetch("/api/me/profile-media", { method: "POST", body: fd });
-      const data = (await res.json().catch(() => ({}))) as { url?: string; error?: { message?: string } };
-      if (!res.ok || !data.url) {
-        setErr(data.error?.message ?? "Could not upload cover photo");
-        return;
-      }
-      setUrl(data.url);
+      setUrl(await uploadProfileMedia("cover", file));
       router.refresh();
-    } catch {
-      setErr("Network error uploading cover photo");
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Could not upload cover photo");
     } finally {
       setBusy(false);
       e.target.value = "";
@@ -77,21 +114,18 @@ export function ProfileAvatarUploader({
   const router = useRouter();
   const [url, setUrl] = useState<string | null>(initialUrl);
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
 
   async function onPick(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file || busy) return;
+    setErr(null);
     setBusy(true);
     try {
-      const fd = new FormData();
-      fd.append("kind", "avatar");
-      fd.append("file", file);
-      const res = await fetch("/api/me/profile-media", { method: "POST", body: fd });
-      const data = (await res.json().catch(() => ({}))) as { url?: string };
-      if (res.ok && data.url) {
-        setUrl(data.url);
-        router.refresh();
-      }
+      setUrl(await uploadProfileMedia("avatar", file));
+      router.refresh();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Could not upload profile photo");
     } finally {
       setBusy(false);
       e.target.value = "";
@@ -107,6 +141,16 @@ export function ProfileAvatarUploader({
           </div>
         </div>
       </div>
+      {busy && (
+        <div className="absolute inset-0 flex items-center justify-center rounded-full bg-black/50 text-[11px] font-semibold text-white" aria-live="polite">
+          Uploading…
+        </div>
+      )}
+      {err && (
+        <p role="alert" className="absolute start-0 top-full z-20 mt-1 w-48 rounded-md bg-danger px-2.5 py-1 text-[11px] font-medium text-on-primary shadow-sm">
+          {err}
+        </p>
+      )}
       {isOwn && (
         <label
           title="Change profile photo"
