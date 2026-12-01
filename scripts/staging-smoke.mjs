@@ -2,6 +2,7 @@
 // LIVE-05 staging smoke. Usage: DEMO_PASSWORD=<env> node scripts/staging-smoke.mjs [baseUrl]
 // Covers: home, product page, login page, user login, admin login (+ admin API), and a review submission that reaches the moderation queue.
 // Plain fetch, no dependencies. Passwords come from env only and are never printed; output is one `SMOKE ...` line per check.
+import { Buffer } from "node:buffer";
 import { createHmac, randomBytes } from "node:crypto";
 import { URLSearchParams } from "node:url";
 import { spawnSync } from "node:child_process";
@@ -28,8 +29,8 @@ function client() {
   return { send };
 }
 
-/** RFC 6238 TOTP (SHA-1, 30 s, 6 digits) from a base32 secret, for the staff second factor. */
-function totp(secretB32, at = Date.now()) {
+/** RFC 6238 TOTP (SHA-1, 30 s, 6 digits) from a base32 secret, at epoch ms `at` (the server's time, so codes match its clock). */
+function totp(secretB32, at) {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
   let bits = "";
   for (const ch of secretB32.replace(/=+$/, "").replace(/\s+/g, "").toUpperCase()) bits += alphabet.indexOf(ch).toString(2).padStart(5, "0");
@@ -62,12 +63,19 @@ async function signIn(email) {
  * environment where the admin is already enrolled, set SMOKE_ADMIN_TOTP_SECRET (env only, never printed) and it answers the
  * sign-in challenge instead.
  */
+/** The app server's current time from its HTTP Date header: TOTP codes must match the server clock, not this machine's. */
+async function serverNow(c) {
+  const t = Date.parse((await c.send("/api/health")).headers.get("date") ?? "");
+  if (!Number.isFinite(t)) throw new Error("server sent no Date header");
+  return t;
+}
+
 async function staffSignIn(email) {
   let s = await signIn(email);
   const known = process.env.SMOKE_ADMIN_TOTP_SECRET;
   if (s.session?.pending) {
     if (!known) throw new Error("admin has 2FA enrolled; set SMOKE_ADMIN_TOTP_SECRET to answer the challenge");
-    const v = await s.c.send("/api/auth/2fa/verify", json({ code: totp(known) }));
+    const v = await s.c.send("/api/auth/2fa/verify", json({ code: totp(known, await serverNow(s.c)) }));
     if (v.status !== 200) throw new Error(`2FA verify HTTP ${v.status}`);
   } else {
     const up = await s.c.send("/api/auth/step-up", json({ password }));
@@ -76,7 +84,7 @@ async function staffSignIn(email) {
     if (en.status !== 200) throw new Error(`2FA enrol HTTP ${en.status}`);
     const { secret } = await en.json();
     if (!secret) throw new Error("2FA enrol returned no secret");
-    const cf = await s.c.send("/api/account/2fa/totp/confirm", json({ code: totp(secret) }));
+    const cf = await s.c.send("/api/account/2fa/totp/confirm", json({ code: totp(secret, await serverNow(s.c)) }));
     if (cf.status !== 200) throw new Error(`2FA confirm HTTP ${cf.status}`);
   }
   const session = await (await s.c.send("/api/auth/session")).json();
