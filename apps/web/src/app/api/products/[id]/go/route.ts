@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/server/db";
+import { handle } from "@/server/http";
 import { isBotUserAgent, safeStoreUrl } from "@/server/outbound";
 import { isFirstClick } from "@/server/ratelimit";
 import { recordClickDay } from "@/server/business-plans";
@@ -13,6 +14,10 @@ export const runtime = "nodejs";
  * Product.outboundClicks counts shoppers, not traffic: bots/link previews are skipped and each visitor counts once per hour.
  */
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  return handle(() => redirectToStore(req, params));
+}
+
+async function redirectToStore(req: Request, params: Promise<{ id: string }>): Promise<Response> {
   const { id } = await params;
   const product = await db.product.findFirst({
     where: { id, status: "ACTIVE" },

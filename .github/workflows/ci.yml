@@ -112,11 +112,13 @@ jobs:
       - run: pnpm db:generate
       - name: Start MinIO and create buckets
         run: |
-          docker run -d --name minio -p 9000:9000 \
+          # minio/minio and minio/mc are no longer pullable from Docker Hub: build the pinned Chainguard image (infra/minio) as compose does.
+          docker build -t rp-minio:ci infra/minio
+          docker run -d --name minio -p 9000:9000 -v rp-minio-ci:/data \
             -e MINIO_ROOT_USER=ci-minio -e MINIO_ROOT_PASSWORD=ci-minio-secret \
-            minio/minio:latest server /data
+            rp-minio:ci server /data
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:9000/minio/health/ready && break; sleep 2; done
-          docker run --rm --network host --entrypoint sh minio/mc -c \
+          docker run --rm --network host --entrypoint /bin/sh rp-minio:ci -c \
             "mc alias set ci http://127.0.0.1:9000 ci-minio ci-minio-secret && mc mb -p ci/rp-ingest ci/rp-private ci/rp-public && mc anonymous set download ci/rp-public"
       - name: Migrate and seed the CI database
         run: pnpm --filter @rp/db migrate:deploy && pnpm --filter @rp/db seed
@@ -217,11 +219,13 @@ jobs:
       - run: pnpm db:generate
       - name: Start MinIO and create buckets
         run: |
-          docker run -d --name minio -p 9000:9000 \
+          # minio/minio and minio/mc are no longer pullable from Docker Hub: build the pinned Chainguard image (infra/minio) as compose does.
+          docker build -t rp-minio:ci infra/minio
+          docker run -d --name minio -p 9000:9000 -v rp-minio-ci:/data \
             -e MINIO_ROOT_USER=ci-minio -e MINIO_ROOT_PASSWORD=ci-minio-secret \
-            minio/minio:latest server /data
+            rp-minio:ci server /data
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:9000/minio/health/ready && break; sleep 2; done
-          docker run --rm --network host --entrypoint sh minio/mc -c \
+          docker run --rm --network host --entrypoint /bin/sh rp-minio:ci -c \
             "mc alias set ci http://127.0.0.1:9000 ci-minio ci-minio-secret && mc mb -p ci/rp-ingest ci/rp-private ci/rp-public && mc anonymous set download ci/rp-public"
       - name: Migrate and seed the CI database
         run: pnpm --filter @rp/db migrate:deploy && pnpm --filter @rp/db seed
@@ -305,11 +309,13 @@ jobs:
       - run: pnpm db:generate
       - name: Start MinIO and create buckets
         run: |
-          docker run -d --name minio -p 9000:9000 \
+          # minio/minio and minio/mc are no longer pullable from Docker Hub: build the pinned Chainguard image (infra/minio) as compose does.
+          docker build -t rp-minio:ci infra/minio
+          docker run -d --name minio -p 9000:9000 -v rp-minio-ci:/data \
             -e MINIO_ROOT_USER=ci-minio -e MINIO_ROOT_PASSWORD=ci-minio-secret \
-            minio/minio:latest server /data
+            rp-minio:ci server /data
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:9000/minio/health/ready && break; sleep 2; done
-          docker run --rm --network host --entrypoint sh minio/mc -c \
+          docker run --rm --network host --entrypoint /bin/sh rp-minio:ci -c \
             "mc alias set ci http://127.0.0.1:9000 ci-minio ci-minio-secret && mc mb -p ci/rp-ingest ci/rp-private ci/rp-public && mc anonymous set download ci/rp-public"
       - name: Migrate and seed the CI database
         run: pnpm --filter @rp/db migrate:deploy && pnpm --filter @rp/db seed
@@ -453,6 +459,8 @@ jobs:
       DATABASE_URL: mysql://app:app@127.0.0.1:3306/ci
       PREVIEW_USE_CWD: "1"
       PREVIEW_PORT: "5101"
+      # `next start` refuses to boot without IP_HASH_KEY (instrumentation.ts, SEC-M4-01); throwaway CI value as in the other jobs.
+      IP_HASH_KEY: ci-only-ip-hash-key-0123456789abcdef0123456789
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

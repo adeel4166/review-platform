@@ -2,7 +2,7 @@
 // LIVE-05 staging smoke. Usage: DEMO_PASSWORD=<env> node scripts/staging-smoke.mjs [baseUrl]
 // Covers: home, product page, login page, user login, admin login (+ admin API), and a review submission that reaches the moderation queue.
 // Plain fetch, no dependencies. Passwords come from env only and are never printed; output is one `SMOKE ...` line per check.
-import { randomBytes } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import { URLSearchParams } from "node:url";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -28,6 +28,21 @@ function client() {
   return { send };
 }
 
+/** RFC 6238 TOTP (SHA-1, 30 s, 6 digits) from a base32 secret, for the staff second factor. */
+function totp(secretB32, at = Date.now()) {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = "";
+  for (const ch of secretB32.replace(/=+$/, "").replace(/\s+/g, "").toUpperCase()) bits += alphabet.indexOf(ch).toString(2).padStart(5, "0");
+  const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(at / 1000 / 30)));
+  const h = createHmac("sha1", key).update(counter).digest();
+  const o = h[19] & 15;
+  return String(((h[o] & 127) << 24 | h[o + 1] << 16 | h[o + 2] << 8 | h[o + 3]) % 1e6).padStart(6, "0");
+}
+
+const json = (body) => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
 async function signIn(email) {
   const c = client();
   const { csrfToken } = await (await c.send("/api/auth/csrf")).json();
@@ -37,8 +52,36 @@ async function signIn(email) {
   });
   if (res.status >= 400) throw new Error(`sign-in HTTP ${res.status}`);
   const session = await (await c.send("/api/auth/session")).json();
-  if (!session?.user?.id) throw new Error("no session after sign-in");
+  if (!session?.user?.id && !session?.pending) throw new Error("no session after sign-in");
   return { c, session };
+}
+
+/**
+ * Staff APIs require a second factor in this session (requireAdmin -> requireTwoFactor). A fresh staging seed has no TOTP for the
+ * demo admin, so the smoke enrols one (password step-up -> enrol -> confirm), which also verifies this session. On a staging
+ * environment where the admin is already enrolled, set SMOKE_ADMIN_TOTP_SECRET (env only, never printed) and it answers the
+ * sign-in challenge instead.
+ */
+async function staffSignIn(email) {
+  let s = await signIn(email);
+  const known = process.env.SMOKE_ADMIN_TOTP_SECRET;
+  if (s.session?.pending) {
+    if (!known) throw new Error("admin has 2FA enrolled; set SMOKE_ADMIN_TOTP_SECRET to answer the challenge");
+    const v = await s.c.send("/api/auth/2fa/verify", json({ code: totp(known) }));
+    if (v.status !== 200) throw new Error(`2FA verify HTTP ${v.status}`);
+  } else {
+    const up = await s.c.send("/api/auth/step-up", json({ password }));
+    if (up.status !== 200) throw new Error(`step-up HTTP ${up.status}`);
+    const en = await s.c.send("/api/account/2fa/totp/enrol", json({}));
+    if (en.status !== 200) throw new Error(`2FA enrol HTTP ${en.status}`);
+    const { secret } = await en.json();
+    if (!secret) throw new Error("2FA enrol returned no secret");
+    const cf = await s.c.send("/api/account/2fa/totp/confirm", json({ code: totp(secret) }));
+    if (cf.status !== 200) throw new Error(`2FA confirm HTTP ${cf.status}`);
+  }
+  const session = await (await s.c.send("/api/auth/session")).json();
+  if (!session?.user?.id) throw new Error("no staff session after second factor");
+  return { c: s.c, session };
 }
 
 async function step(name, fn) { try { const d = await fn(); ok(name, d); return true; } catch (e) { bad(name, e.message); return false; } }
@@ -70,7 +113,7 @@ await step("static-assets", async () => {
 // 5: admin login + admin API
 let admin;
 await step("admin-login", async () => {
-  admin = await signIn(ADMIN);
+  admin = await staffSignIn(ADMIN);
   const role = admin.session.user.role;
   if (!/admin/i.test(String(role))) throw new Error(`session role is ${role}`);
   const q = await admin.c.send("/api/admin/moderation?state=NEEDS_HUMAN&pageSize=1");

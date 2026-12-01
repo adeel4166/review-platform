@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -15,7 +15,8 @@ import { requireAdmin, requireStepUp, requireSuperAdmin, requireTwoFactor, requi
 const SRC = fileURLToPath(new URL("..", import.meta.url));
 const API = join(SRC, "app/api");
 const walk = (d: string): string[] => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]));
-const routes = walk(API).filter((f) => f.endsWith("/route.ts")).map((f) => relative(API, f));
+// Normalised to "/" so the sweep (and the PUBLIC ids) work on Windows checkouts too.
+const routes = walk(API).map((f) => relative(API, f).split(sep).join("/")).filter((f) => f.endsWith("/route.ts"));
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 const exported = (file: string) => METHODS.filter((m) => new RegExp(`export (async function ${m}\\b|const ${m}\\b|function ${m}\\b)`).test(readFileSync(join(API, file), "utf8")));
 
@@ -28,6 +29,12 @@ const PUBLIC = new Set([
   "products/route.ts:GET", "products/[id]/route.ts:GET", "products/[id]/reviews/route.ts:GET",
   // M7 public reads (content.read.public): viewer id is optional and only used for block checks
   "compare/route.ts:GET", "users/[handle]/route.ts:GET", "users/[handle]/reviews/route.ts:GET", "users/[handle]/followers/route.ts:GET", "users/[handle]/following/route.ts:GET",
+  // Public social/catalogue reads: the comment thread of a public post, the outbound buy-link redirect, and site search.
+  "posts/[id]/comments/route.ts:GET", "products/[id]/go/route.ts:GET", "search/route.ts:GET",
+  // Account recovery: the caller is signed out by definition; the mailed single-use token (confirm) is the credential.
+  "auth/password-reset/request/route.ts:POST", "auth/password-reset/confirm/route.ts:POST",
+  // Payment-provider webhook: authenticated by the provider's HMAC signature over the raw body, never by a session.
+  "billing/safepay/webhook/route.ts:POST",
 ]);
 /** Handled by Auth.js itself (sign out / session marker / credentials sign-in). */
 const AUTHJS = new Set(["auth/[...nextauth]/route.ts:GET", "auth/[...nextauth]/route.ts:POST"]);
@@ -80,7 +87,7 @@ describe("AZ-009: a pending-2FA session is denied by every protected route", () 
 
   it("only the two 2FA endpoints import requirePendingSession", () => {
     const importers = walk(SRC).filter((f) => /\.tsx?$/.test(f) && !f.endsWith(".test.ts") && /import\s*\{[^}]*requirePendingSession[^}]*\}/.test(readFileSync(f, "utf8")))
-      .map((f) => relative(SRC, f)).sort();
+      .map((f) => relative(SRC, f).split(sep).join("/")).sort();
     expect(importers).toEqual(["server/two-factor-routes.ts"]);
     const callers = routes.filter((r) => readFileSync(join(API, r), "utf8").includes("verifyRoute")).sort();
     expect(callers).toEqual(["auth/2fa/recovery/route.ts", "auth/2fa/verify/route.ts"]);
