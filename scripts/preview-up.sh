@@ -53,7 +53,8 @@ fi
 rm -rf apps/web/.next
 mv apps/web/.next-build apps/web/.next
 cd apps/web
-nohup node ../../node_modules/next/dist/bin/next start -p "$PORT" -H 0.0.0.0 >"$LOG" 2>&1 &
+# pnpm does not hoist `next` to the repo root: it lives in apps/web/node_modules (the old ../../ path never started a server).
+nohup node node_modules/next/dist/bin/next start -p "$PORT" -H 0.0.0.0 >"$LOG" 2>&1 &
 echo $! >"$PIDFILE"
 cd "$PREVIEW_DIR"
 

@@ -94,6 +94,7 @@ jobs:
       MODERATION_PROVIDER: mock
       AUTH_SECRET: ci-only-auth-secret-not-for-production
       AUTH_TRUST_HOST: "true"
+      IP_HASH_KEY: ci-only-ip-hash-key-0123456789abcdef0123456789 # `next start` refuses to boot without it (SEC-M4-01)
       TOTP_ENC_KEYS: '{"ci1":"Y2ktdG90cC1lbmMta2V5LTAxMjM0NTY3ODlhYmNkZWYhIQ=="}'
       TOTP_ENC_ACTIVE_KEY_ID: ci1
       RECOVERY_CODE_PEPPERS: '{"ci1":"Y2ktcmVjb3ZlcnktcGVwcGVyLTAxMjM0NTY3ODlhYmNkIQ=="}'
@@ -201,6 +202,7 @@ jobs:
       MODERATION_PROVIDER: mock
       AUTH_SECRET: ci-only-auth-secret-not-for-production
       AUTH_TRUST_HOST: "true"
+      IP_HASH_KEY: ci-only-ip-hash-key-0123456789abcdef0123456789 # `next start` refuses to boot without it (SEC-M4-01)
       TOTP_ENC_KEYS: '{"ci1":"Y2ktdG90cC1lbmMta2V5LTAxMjM0NTY3ODlhYmNkZWYhIQ=="}'
       TOTP_ENC_ACTIVE_KEY_ID: ci1
       RECOVERY_CODE_PEPPERS: '{"ci1":"Y2ktcmVjb3ZlcnktcGVwcGVyLTAxMjM0NTY3ODlhYmNkIQ=="}'
@@ -291,6 +293,7 @@ jobs:
       MODERATION_PROVIDER: mock
       AUTH_SECRET: ci-only-auth-secret-not-for-production
       AUTH_TRUST_HOST: "true"
+      IP_HASH_KEY: ci-only-ip-hash-key-0123456789abcdef0123456789 # `next start` refuses to boot without it (SEC-M4-01)
       TOTP_ENC_KEYS: '{"ci1":"Y2ktdG90cC1lbmMta2V5LTAxMjM0NTY3ODlhYmNkZWYhIQ=="}'
       TOTP_ENC_ACTIVE_KEY_ID: ci1
       RECOVERY_CODE_PEPPERS: '{"ci1":"Y2ktcmVjb3ZlcnktcGVwcGVyLTAxMjM0NTY3ODlhYmNkIQ=="}'
