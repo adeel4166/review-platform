@@ -95,6 +95,15 @@ jobs:
       AUTH_SECRET: ci-only-auth-secret-not-for-production
       AUTH_TRUST_HOST: "true"
       IP_HASH_KEY: ci-only-ip-hash-key-0123456789abcdef0123456789 # `next start` refuses to boot without it (SEC-M4-01)
+      # E2E registers and signs in dozens of test users from one IP (127.0.0.1). The production defaults (5 sign-ups/hour/IP,
+      # 5 logins/min) would 429 after the fifth user, so CI raises them. Rate limiting stays on; its behaviour is unit-tested.
+      RATE_REGISTER_PER_HOUR: "1000"
+      RATE_LOGIN_PER_MIN: "500"
+      RATE_LOGIN_PER_HOUR: "5000"
+      RATE_REVIEW_USER_PER_HOUR: "500"
+      RATE_REVIEW_USER_PER_DAY: "1000"
+      RATE_REVIEW_IP_PER_HOUR: "1000"
+      RATE_UPLOAD_SLOTS_PER_HOUR: "500"
       TOTP_ENC_KEYS: '{"ci1":"Y2ktdG90cC1lbmMta2V5LTAxMjM0NTY3ODlhYmNkZWYhIQ=="}'
       TOTP_ENC_ACTIVE_KEY_ID: ci1
       RECOVERY_CODE_PEPPERS: '{"ci1":"Y2ktcmVjb3ZlcnktcGVwcGVyLTAxMjM0NTY3ODlhYmNkIQ=="}'
@@ -203,6 +212,15 @@ jobs:
       AUTH_SECRET: ci-only-auth-secret-not-for-production
       AUTH_TRUST_HOST: "true"
       IP_HASH_KEY: ci-only-ip-hash-key-0123456789abcdef0123456789 # `next start` refuses to boot without it (SEC-M4-01)
+      # E2E registers and signs in dozens of test users from one IP (127.0.0.1). The production defaults (5 sign-ups/hour/IP,
+      # 5 logins/min) would 429 after the fifth user, so CI raises them. Rate limiting stays on; its behaviour is unit-tested.
+      RATE_REGISTER_PER_HOUR: "1000"
+      RATE_LOGIN_PER_MIN: "500"
+      RATE_LOGIN_PER_HOUR: "5000"
+      RATE_REVIEW_USER_PER_HOUR: "500"
+      RATE_REVIEW_USER_PER_DAY: "1000"
+      RATE_REVIEW_IP_PER_HOUR: "1000"
+      RATE_UPLOAD_SLOTS_PER_HOUR: "500"
       TOTP_ENC_KEYS: '{"ci1":"Y2ktdG90cC1lbmMta2V5LTAxMjM0NTY3ODlhYmNkZWYhIQ=="}'
       TOTP_ENC_ACTIVE_KEY_ID: ci1
       RECOVERY_CODE_PEPPERS: '{"ci1":"Y2ktcmVjb3ZlcnktcGVwcGVyLTAxMjM0NTY3ODlhYmNkIQ=="}'
@@ -294,6 +312,15 @@ jobs:
       AUTH_SECRET: ci-only-auth-secret-not-for-production
       AUTH_TRUST_HOST: "true"
       IP_HASH_KEY: ci-only-ip-hash-key-0123456789abcdef0123456789 # `next start` refuses to boot without it (SEC-M4-01)
+      # E2E registers and signs in dozens of test users from one IP (127.0.0.1). The production defaults (5 sign-ups/hour/IP,
+      # 5 logins/min) would 429 after the fifth user, so CI raises them. Rate limiting stays on; its behaviour is unit-tested.
+      RATE_REGISTER_PER_HOUR: "1000"
+      RATE_LOGIN_PER_MIN: "500"
+      RATE_LOGIN_PER_HOUR: "5000"
+      RATE_REVIEW_USER_PER_HOUR: "500"
+      RATE_REVIEW_USER_PER_DAY: "1000"
+      RATE_REVIEW_IP_PER_HOUR: "1000"
+      RATE_UPLOAD_SLOTS_PER_HOUR: "500"
       TOTP_ENC_KEYS: '{"ci1":"Y2ktdG90cC1lbmMta2V5LTAxMjM0NTY3ODlhYmNkZWYhIQ=="}'
       TOTP_ENC_ACTIVE_KEY_ID: ci1
       RECOVERY_CODE_PEPPERS: '{"ci1":"Y2ktcmVjb3ZlcnktcGVwcGVyLTAxMjM0NTY3ODlhYmNkIQ=="}'
