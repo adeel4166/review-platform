@@ -1,0 +1,4 @@
+# Accepted gitleaks findings, one fingerprint per line (commit:path:rule:line). Each must be a known-fake value.
+# apps/worker/src/live01.test.ts: placeholder "sk-live-secret-never-logged..." used to assert the key is never logged.
+# The literal was replaced with a runtime-built value; this entry only covers the historical commit that introduced it.
+920eda90a8922087f5911ab5fe5d441999753527:apps/worker/src/live01.test.ts:generic-api-key:9
