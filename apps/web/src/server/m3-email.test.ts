@@ -4,7 +4,7 @@ import { registerAccount } from "./registration";
 import { resendVerification, verifyEmailToken, type VerifyDb } from "./email-verification";
 import { registerInput } from "./validation";
 
-const input = registerInput.parse({ email: "A@x.io", password: "correct horse battery", handle: "alice", displayName: "A" });
+const input = registerInput.parse({ email: "A@x.io", password: "correct horse battery", handle: "alice", displayName: "A", acceptTerms: true });
 
 function regDb(existing: boolean, opts: { handleTaken?: boolean } = {}) {
   const outbox: Array<{ type: string }> = [];

@@ -1,7 +1,7 @@
 import nodemailer from "nodemailer";
 
 /** Mail provider interface (ADR-0016 §3.5). Only the worker sends mail; the web app never holds SMTP credentials. */
-export type MailTemplateId = "verify_account" | "account_exists" | "seller_invitation" | "claim_notice" | "ownership_transfer" | "claim_business_email" | "security_alert" | "password_reset";
+export type MailTemplateId = "verify_account" | "account_exists" | "seller_invitation" | "claim_notice" | "ownership_transfer" | "claim_business_email" | "security_alert" | "password_reset" | "notice_received" | "notice_decided";
 
 export interface RenderedMail { to: string; subject: string; text: string; html: string }
 
@@ -46,6 +46,30 @@ ${url}
 If it was not you, ignore this message: your password stays the same.`,
         html: `<div style="font-family:Inter,system-ui,-apple-system,sans-serif;max-width:520px;margin:24px auto;padding:24px;border:1px solid #d5dae8;border-radius:12px;background:#ffffff;color:#151a2e"><h2 style="margin:0 0 12px;font-size:20px">Reset your password</h2><p style="margin:0 0 20px;line-height:1.5;color:#4b5470">Someone asked to reset the password for your Review Platform account. If it was you, choose a new password. This link works once and expires in 1 hour.</p><p style="margin:0 0 20px"><a href="${esc(url)}" style="display:inline-block;padding:12px 24px;border-radius:8px;background:#4f46e5;color:#ffffff;font-weight:600;text-decoration:none">Choose a new password</a></p><p style="margin:0;font-size:12px;color:#4b5470;word-break:break-all">Or copy this link: ${esc(url)}</p><p style="margin:16px 0 0;font-size:12px;color:#4b5470">If it was not you, ignore this message: your password stays the same.</p></div>`,
       };
+    case "notice_received": {
+      // DSA Art. 16(4): confirmation of receipt. Carries only the reference; the notice text is never echoed back.
+      const ref = vars.reference ?? "";
+      return {
+        to,
+        subject: `We received your notice (ref ${ref})`,
+        text: `Thank you. We received your notice about content on Review Platform (reference ${ref}).\n\nOur team reviews it and decides without undue delay. We will email you when we have decided.\n\nIf you did not send this notice, you can ignore this message.`,
+        html: `<p>Thank you. We received your notice about content on Review Platform (reference <strong>${esc(ref)}</strong>).</p><p>Our team reviews it and decides without undue delay. We will email you when we have decided.</p><p>If you did not send this notice, you can ignore this message.</p>`,
+      };
+    }
+    case "notice_decided": {
+      // DSA Art. 16(5): the decision on the notice, with the possibility of redress (out-of-court settlement or courts).
+      const ref = vars.reference ?? "";
+      const acted = vars.outcome === "ACTION_TAKEN";
+      const line = acted
+        ? "We reviewed the content you reported and took action: it was removed or restricted."
+        : "We reviewed the content you reported and decided it does not break the law or our rules, so it stays online.";
+      return {
+        to,
+        subject: `Decision on your notice (ref ${ref})`,
+        text: `${line}\n\nReference: ${ref}\n\nIf you disagree, you can reply with more information, use an out-of-court dispute settlement body, or go to court.`,
+        html: `<p>${esc(line)}</p><p>Reference: <strong>${esc(ref)}</strong></p><p>If you disagree, you can reply with more information, use an out-of-court dispute settlement body, or go to court.</p>`,
+      };
+    }
     case "account_exists":
       return {
         to,

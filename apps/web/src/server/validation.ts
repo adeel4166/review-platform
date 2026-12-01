@@ -26,8 +26,10 @@ export const reviewInput = z
     body: z.string().trim().min(10).max(10_000),
     /** Disclosed when the review is written (FTC 16 CFR 465 / 255): anything received in exchange for, or ahead of, the review. */
     incentive: z.enum(INCENTIVE_VALUES).optional(),
-    /** Came through the business's invite link (?invite=1). Only kept for products that belong to a business. */
-    invited: z.boolean().optional(),
+    /** Signed one-time invitation from the business (server/review-invites.ts). An invalid or used token just means "not invited". */
+    inviteToken: z.string().max(400).optional(),
+    /** Cloudflare Turnstile token; only required when the bot check is switched on. */
+    captchaToken: z.string().max(2048).optional(),
   })
   .strict();
 
@@ -41,6 +43,10 @@ export const registerInput = z
     password: z.string().min(10).max(128),
     handle: z.string().regex(/^[a-z0-9_]{3,32}$/, "3-32 chars: a-z, 0-9, _"),
     displayName: z.string().trim().min(1).max(64),
+    /** Ticked "I am 16 or older and accept the Terms and Privacy Policy" (DSA/GDPR Art. 8). Stored as users.termsAcceptedAt. */
+    acceptTerms: z.literal(true, { message: "Accept the Terms and confirm you are 16 or older" }),
+    /** Cloudflare Turnstile token (server/turnstile.ts); only required when the bot check is switched on. */
+    captchaToken: z.string().max(2048).optional(),
   })
   .strict();
 

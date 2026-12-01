@@ -32,7 +32,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       : [];
     const [comments, viewerLike] = await Promise.all([
       db.socialPostComment.findMany({
-        where: { postId: id, author: { status: "ACTIVE" }, ...(blockedIds.length ? { authorId: { notIn: blockedIds } } : {}) },
+        where: { postId: id, status: "PUBLISHED", author: { status: "ACTIVE" }, ...(blockedIds.length ? { authorId: { notIn: blockedIds } } : {}) },
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
         take: 100,
         select: {
@@ -59,6 +59,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         authorHandle: c.author.handle,
         authorName: c.author.displayName,
         canDelete: !!viewerId && (viewerId === c.authorId || viewerId === post.authorId),
+        canReport: !!viewerId && viewerId !== c.authorId,
       })),
     });
   });
@@ -90,7 +91,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
           author: { select: { handle: true, displayName: true } },
         },
       });
-      const commentsCount = await tx.socialPostComment.count({ where: { postId: id } });
+      const commentsCount = await tx.socialPostComment.count({ where: { postId: id, status: "PUBLISHED" } });
       await tx.socialPost.update({ where: { id }, data: { commentsCount } });
       return {
         comment: {

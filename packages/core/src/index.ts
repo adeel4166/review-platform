@@ -51,3 +51,4 @@ export * from "./social";
 export * from "./compare";
 export * from "./retention";
 export * from "./log-scrub";
+export * from "./error-report";

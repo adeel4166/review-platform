@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { TurnstileWidget } from "@/components/TurnstileWidget";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, ArrowLeft, Film, Globe, Hash, ImagePlus, MapPin, Plus, SlidersHorizontal, Sparkles, Star, Upload, X } from "lucide-react";
@@ -53,6 +54,7 @@ export function CreatePostComposer({
   avatarUrl = null,
   canCreateProduct = false,
   initialMode = "PHOTO",
+  captchaSiteKey = null,
 }: {
   products: ProductOption[];
   handle?: string;
@@ -60,7 +62,11 @@ export function CreatePostComposer({
   avatarUrl?: string | null;
   canCreateProduct?: boolean;
   initialMode?: StudioMode;
+  /** Cloudflare Turnstile site key when the bot check is on (server/turnstile.ts). */
+  captchaSiteKey?: string | null;
 }) {
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaReset, setCaptchaReset] = useState(0);
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -86,6 +92,8 @@ export function CreatePostComposer({
   const [mediaFile, setMediaFile] = useState<File | null>(null);
   const [mediaPreview, setMediaPreview] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Set when a post was accepted but waits for a moderator (new or low-trust accounts). */
+  const [pendingNotice, setPendingNotice] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -162,10 +170,17 @@ export function CreatePostComposer({
         fd.append("mode", mode);
         fd.append("caption", finalCaption);
         fd.append("media", mediaFile);
+        if (captchaToken) fd.append("captchaToken", captchaToken);
         const res = await fetch("/api/posts", { method: "POST", body: fd });
-        const data = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+        setCaptchaReset((n) => n + 1);
+        const data = (await res.json().catch(() => ({}))) as { status?: string; error?: { message?: string } };
         if (!res.ok) {
           setError(data.error?.message ?? "Could not share post. Please try again.");
+          setBusy(false);
+          return;
+        }
+        if (data.status === "PENDING") {
+          setPendingNotice(true);
           setBusy(false);
           return;
         }
@@ -202,10 +217,17 @@ export function CreatePostComposer({
         fd.append("title", title.trim());
         fd.append("body", body.trim());
         if (mediaFile) fd.append("media", mediaFile);
+        if (captchaToken) fd.append("captchaToken", captchaToken);
         const res = await fetch("/api/posts", { method: "POST", body: fd });
-        const data = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+        setCaptchaReset((n) => n + 1);
+        const data = (await res.json().catch(() => ({}))) as { status?: string; error?: { message?: string } };
         if (!res.ok) {
           setError(data.error?.message ?? "Could not publish review. Please try again.");
+          setBusy(false);
+          return;
+        }
+        if (data.status === "PENDING") {
+          setPendingNotice(true);
           setBusy(false);
           return;
         }
@@ -475,6 +497,15 @@ export function CreatePostComposer({
                 </div>
               </div>
             </div>
+
+            <TurnstileWidget siteKey={captchaSiteKey} onToken={setCaptchaToken} resetKey={captchaReset} />
+
+            {pendingNotice && (
+              <div role="status" className="rounded-lg bg-success-bg px-3.5 py-3 text-xs font-medium text-success">
+                <p>Thanks! Your post was sent for a quick check by our team. It appears on your profile as soon as it is approved, and you get a notification.</p>
+                <a href={handle ? `/u/${handle}` : "/"} className="mt-1.5 inline-block font-semibold underline">Go to my profile</a>
+              </div>
+            )}
 
             {error && (
               <p role="alert" className="flex items-start gap-2 rounded-lg border border-danger/30 bg-danger-bg px-3.5 py-2.5 text-xs font-medium text-danger">

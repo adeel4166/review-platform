@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { turnstileSiteKey } from "@/server/turnstile";
 import { notFound } from "next/navigation";
 import { db } from "@/server/db";
 import { getImageResolver } from "@/server/storage";
@@ -11,9 +12,11 @@ import { t } from "@/i18n/en";
 export const dynamic = "force-dynamic";
 export const metadata = { title: `${t("product.writeReview")} · ${t("app.name")}` };
 
-export default async function WriteReviewPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ invite?: string }> }) {
+export default async function WriteReviewPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ invite?: string | string[] }> }) {
   const { slug } = await params;
-  const invited = (await searchParams).invite === "1";
+  // A signed one-time token from the business (checked on submit); old "?invite=1" links simply count as not invited.
+  const rawInvite = (await searchParams).invite;
+  const inviteToken = typeof rawInvite === "string" && rawInvite.length > 20 && rawInvite.length <= 400 ? rawInvite : undefined;
   const product = await getProduct(db, slug, getImageResolver()).catch((e) => { if (e instanceof HttpError && e.status === 404) return null; throw e; });
   if (!product) notFound();
   const href = `/products/${product.slug}`;
@@ -39,11 +42,11 @@ export default async function WriteReviewPage({ params, searchParams }: { params
             <Link className="text-link underline" href={blocked === "already" ? `${href}#your-review` : href}>{t("form.pending.back", { product: product.name })}</Link>
           </p>
         ) : viewerId ? (
-          <ReviewForm productId={product.id} productName={product.name} productHref={href} invited={invited} />
+          <ReviewForm productId={product.id} productName={product.name} productHref={href} inviteToken={inviteToken} captchaSiteKey={turnstileSiteKey()} />
         ) : (
           <p role="status">
             {t("form.signin.required")}{" "}
-            <Link className="text-link underline" href={`/login?callbackUrl=${encodeURIComponent(`${href}/review${invited ? "?invite=1" : ""}`)}`}>{t("form.signin.link")}</Link>
+            <Link className="text-link underline" href={`/login?callbackUrl=${encodeURIComponent(`${href}/review${inviteToken ? `?invite=${encodeURIComponent(inviteToken)}` : ""}`)}`}>{t("form.signin.link")}</Link>
           </p>
         )}
       </div>

@@ -5,6 +5,8 @@ import { t } from "@/i18n/en";
 import { safeCallbackUrl } from "@/lib/callback-url";
 import { AuthSplitLayout } from "@/components/AuthSplitLayout";
 import { LoginForm } from "@/components/AuthForm";
+import { GoogleSignInButton } from "@/components/GoogleSignInButton";
+import { googleSignInEnabled } from "@/server/google-auth";
 
 export const metadata = { title: `${t("login.title")} · ${t("app.name")}` };
 
@@ -30,6 +32,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
               {t("login.createAccount")}
             </Link>
           </p>
+          {googleSignInEnabled() && <GoogleSignInButton callbackUrl={callbackUrl} />}
           <LoginForm callbackUrl={callbackUrl} hideFooterLink />
         </div>
       </AuthSplitLayout>

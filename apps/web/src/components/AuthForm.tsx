@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { TurnstileWidget } from "./TurnstileWidget";
 import Link from "next/link";
 import { AlertCircle, Eye, EyeOff } from "lucide-react";
 import { t } from "@/i18n/en";
@@ -9,7 +10,7 @@ const MIN_PASSWORD = 10;
 const field = "mt-2 block h-12 w-full rounded-md border border-transparent bg-bg px-4 text-[0.9rem] text-text transition-shadow placeholder:text-text-muted/80 focus:outline-hidden focus:ring-2 focus:ring-primary motion-reduce:transition-none";
 const button = "inline-flex h-12 w-full items-center justify-center rounded-md bg-primary px-4 text-[0.95rem] font-bold text-on-primary transition-[background-color,box-shadow,transform] hover:-translate-y-px hover:bg-primary-hover hover:shadow-glow focus-visible:ring-2 focus-visible:ring-focus outline-hidden motion-reduce:transition-none motion-reduce:hover:translate-y-0";
 
-type Errors = Partial<Record<"email" | "password" | "displayName" | "handle", string>>;
+type Errors = Partial<Record<"email" | "password" | "displayName" | "handle" | "terms", string>>;
 
 function PasswordField({ id, autoComplete, placeholder = "Enter your password", error, hint }: { id: string; autoComplete: string; placeholder?: string; error?: string; hint?: string }) {
   const [shown, setShown] = useState(false);
@@ -178,7 +179,9 @@ export function LoginForm({ callbackUrl, hideFooterLink = false }: { callbackUrl
   );
 }
 
-export function RegisterForm({ callbackUrl, hideFooterLink = false }: { callbackUrl: string; hideFooterLink?: boolean }) {
+export function RegisterForm({ callbackUrl, hideFooterLink = false, captchaSiteKey = null }: { callbackUrl: string; hideFooterLink?: boolean; captchaSiteKey?: string | null }) {
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaReset, setCaptchaReset] = useState(0);
   const s = useAuthState();
   const [sent, setSent] = useState(false);
 
@@ -195,6 +198,8 @@ export function RegisterForm({ callbackUrl, hideFooterLink = false }: { callback
     if (!displayName || displayName.length > 64) errs.displayName = t("auth.err.displayName");
     if (!/^[a-z0-9_]{3,32}$/.test(handle)) errs.handle = t("auth.err.handle");
     if (password.length < MIN_PASSWORD || password.length > 128) errs.password = t("auth.err.passwordMin", { min: MIN_PASSWORD });
+    const acceptTerms = fd.get("acceptTerms") === "on";
+    if (!acceptTerms) errs.terms = "Confirm you are 16 or older and accept the Terms and Privacy Policy.";
     s.setErrors(errs);
     s.setFormError(null);
     if (Object.keys(errs).length) return s.focusSummary();
@@ -203,7 +208,7 @@ export function RegisterForm({ callbackUrl, hideFooterLink = false }: { callback
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password, handle, displayName }),
+        body: JSON.stringify({ email, password, handle, displayName, acceptTerms: true, ...(captchaToken ? { captchaToken } : {}) }),
       });
       if (res.status === 429) {
         const secs = retryAfter(res);
@@ -211,6 +216,8 @@ export function RegisterForm({ callbackUrl, hideFooterLink = false }: { callback
       } else if (res.status === 202) {
         setSent(true); // identical for new and existing emails (SEC-05); no automatic sign-in
         return;
+      } else if (res.status === 400 && ((await res.clone().json().catch(() => null)) as { error?: { code?: string } } | null)?.error?.code === "captcha_failed") {
+        s.setFormError("Please complete the security check and try again.");
       } else if (res.status === 409 || res.status === 400) {
         s.setFormError(t("register.error.failed")); // generic: never reveals which field collided
       } else {
@@ -220,6 +227,7 @@ export function RegisterForm({ callbackUrl, hideFooterLink = false }: { callback
       s.setFormError(t("register.error.generic"));
     }
     s.setBusy(false);
+    setCaptchaReset((n) => n + 1); // Turnstile tokens are single-use
     s.focusSummary();
   }
 
@@ -243,6 +251,14 @@ export function RegisterForm({ callbackUrl, hideFooterLink = false }: { callback
       </div>
       <TextField id="email" name="email" label={t("auth.email")} type="email" autoComplete="email" placeholder="you@example.com" error={s.errors.email} />
       <PasswordField id="password" autoComplete="new-password" placeholder="At least 10 characters" hint={t("auth.password.hint", { min: MIN_PASSWORD })} error={s.errors.password} />
+      <div>
+        <label className="flex items-start gap-2.5 text-sm text-text">
+          <input id="acceptTerms" name="acceptTerms" type="checkbox" aria-invalid={s.errors.terms ? true : undefined} aria-describedby={s.errors.terms ? "acceptTerms-err" : undefined} className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--color-primary)]" />
+          <span>I am 16 or older and I accept the <Link className="font-semibold text-link hover:underline" href="/terms" target="_blank">Terms</Link> and the <Link className="font-semibold text-link hover:underline" href="/privacy" target="_blank">Privacy Policy</Link>.</span>
+        </label>
+        {s.errors.terms && <p id="acceptTerms-err" className="mt-1.5 text-sm text-danger">{s.errors.terms}</p>}
+      </div>
+      <TurnstileWidget siteKey={captchaSiteKey} onToken={setCaptchaToken} resetKey={captchaReset} />
       <button type="submit" className={button} aria-disabled={s.busy}>{s.busy ? t("register.submitting") : t("register.submit")}</button>
       {!hideFooterLink && (
         <p className="pt-1 text-center text-sm text-text-muted">

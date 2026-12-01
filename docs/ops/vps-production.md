@@ -67,7 +67,10 @@ nano .env.vps                      # apni values bharein
 - `SMTP_URL=smtp://USER:PASSWORD@smtp.host.com:587` (port 465 ho to `smtps://`). Password mein `@ : / ?` jaise characters hon to URL-encode karein.
 - `MAIL_FROM=no-reply@yoursite.com`
 
-**Optional** (khaali chhoren to feature band): `SUPPORT_EMAIL`, Cloudinary, Amazon import keys (`GEMINI_API_KEY`, `GROQ_API_KEY`, `SCRAPER_API_KEY`, `FR/IT/DE_AMAZON_*`), Safepay, `PRO_PLAN_PRICE_LABEL`, moderation lists.
+**Optional** (khaali chhoren to feature band): `SUPPORT_EMAIL`, Cloudinary, Amazon import keys (`GEMINI_API_KEY`, `GROQ_API_KEY`, `SCRAPER_API_KEY`, `FR/IT/DE_AMAZON_*`), Safepay, `PRO_PLAN_PRICE_LABEL`, moderation lists, aur ye teen:
+- **Google login**: `AUTH_GOOGLE_ID` + `AUTH_GOOGLE_SECRET`. Google Cloud Console mein OAuth client banayein (type "Web application"), Authorized redirect URI: `https://yoursite.com/api/auth/callback/google`. Dono set hon to login/sign-up par "Continue with Google" aa jata hai.
+- **Bot check (CAPTCHA)**: `TURNSTILE_SITE_KEY` + `TURNSTILE_SECRET_KEY`. Cloudflare dashboard -> Turnstile -> Add site (apna domain). Free hai. Dono set hon to sign-up, post, review aur "Report illegal content" form par check lag jata hai.
+- **Error monitoring**: `SENTRY_DSN`. sentry.io (free plan) ya GlitchTip par project banayein aur DSN yahan daalein. Server ya worker mein koi error ho to wahan dikhega (emails/IPs pehle hata diye jate hain).
 Save: `Ctrl+O`, Enter, `Ctrl+X`. Ye file kabhi GitHub par nahi jati (gitignored) aur sirf root parh sakta hai.
 
 ## 6. Live karein
@@ -117,6 +120,8 @@ Ye `main` pull karta hai, naye migrations chalata hai, images dobara banata hai 
 - [ ] Terms aur Privacy kisi wakeel se check karwayein.
 - [ ] Safepay use ho to webhook URL register karein: `https://yoursite.com/api/billing/safepay/webhook`.
 - [ ] Backup cron chal raha ho aur ek backup PC par copy ho.
+- [ ] Turnstile aur Sentry keys lagayein (upar "Optional"), taake bots ruk jayein aur errors ka pata chale.
+- [ ] Admin panel mein **Posts & reports** (`/admin/social`) roz dekhein: naye accounts ki posts approval ke liye wahan aati hain, aur reports/notices bhi.
 
 ## Masle aur hal
 - `DNS: yoursite.com points to ...`: A records abhi phaile nahi ya ghalat IP hai. Thora intezar karein ya DNS theek karein.

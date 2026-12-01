@@ -24,7 +24,7 @@ export function SiteFooter() {
           </nav>
         </div>
         <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-border pt-5 text-xs text-text-muted">
-          <p>{t("footer.copyright", { year: 2026 })} · <Link className="transition-colors hover:text-link" href="/terms">Terms</Link> · <Link className="transition-colors hover:text-link" href="/privacy">Privacy</Link> · <Link className="transition-colors hover:text-link" href="/transparency">Transparency</Link></p>
+          <p>{t("footer.copyright", { year: 2026 })} · <Link className="transition-colors hover:text-link" href="/terms">Terms</Link> · <Link className="transition-colors hover:text-link" href="/privacy">Privacy</Link> · <Link className="transition-colors hover:text-link" href="/transparency">Transparency</Link> · <Link className="transition-colors hover:text-link" href="/report-content">Report illegal content</Link></p>
           <p><Link className="font-medium transition-colors hover:text-link" href="/trust/how-reviews-work">{t("footer.moderated")}</Link></p>
         </div>
       </div>

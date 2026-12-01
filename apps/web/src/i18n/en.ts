@@ -161,6 +161,7 @@ export const en = {
   "staff.nav.productImport": "Product import",
   "staff.nav.productApprovals": "Product approvals",
   "staff.nav.businessPlans": "Business plans",
+  "staff.nav.social": "Posts & reports",
   "mod.err.generic": "Something went wrong. Please try again.",
   "mod.audit.heading": "Audit log",
   "mod.audit.entity": "Filter by review id",

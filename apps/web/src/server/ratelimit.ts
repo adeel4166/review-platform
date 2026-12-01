@@ -126,6 +126,9 @@ export const limitReport = (userId: string, ipHash: string | null) =>
     ...(ipHash ? [{ key: `report:ip:d:${ipHash}`, rule: rule(50, DAY) }] : []),
   ]);
 
+/** DSA notices from the public form (no sign-in): 10/day per ipHash, fails closed so the form cannot be used to flood the queue. */
+export const limitNotice = (ipHash: string) => enforce([closed({ key: `notice:ip:d:${ipHash}`, rule: rule(10, DAY) })]);
+
 /** Proof creations: 5 per user per day. */
 export const limitProofCreate = (userId: string) => enforce([{ key: `proof:u:d:${userId}`, rule: rule(5, DAY) }]);
 

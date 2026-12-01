@@ -63,7 +63,7 @@ const hash = async (p: string) => `h:${p}`;
 describe("T-02 pre-hijacking regression", () => {
   it("attacker registers victim email -> victim verifies -> attacker old password AND old session fail", async () => {
     users.length = 0;
-    await registerAccount(registrationDb() as never, registerInput.parse({ email: "victim@x.io", password: "attacker-password-1", handle: "atk", displayName: "A" }), hash, NOW);
+    await registerAccount(registrationDb() as never, registerInput.parse({ email: "victim@x.io", password: "attacker-password-1", handle: "atk", displayName: "A" , acceptTerms: true }), hash, NOW);
     const victimAccount = users[0]!;
     // the attacker logs in while unverified and holds a session
     const login = await authorizeCredentials({ email: "victim@x.io", password: "attacker-password-1" });
@@ -89,12 +89,12 @@ describe("T-02 pre-hijacking regression", () => {
 
   it("an unverified account older than 7 days can be re-registered (credentials replaced); a younger one cannot", async () => {
     users.length = 0;
-    await registerAccount(registrationDb() as never, registerInput.parse({ email: "v@x.io", password: "attacker-password-1", handle: "atk", displayName: "A" }), hash, NOW);
+    await registerAccount(registrationDb() as never, registerInput.parse({ email: "v@x.io", password: "attacker-password-1", handle: "atk", displayName: "A" , acceptTerms: true }), hash, NOW);
     const later = new Date(NOW.getTime() + UNVERIFIED_ACCOUNT_TTL_MS - 1000);
-    await registerAccount(registrationDb() as never, registerInput.parse({ email: "v@x.io", password: "owner-password-12", handle: "own", displayName: "O" }), hash, later);
+    await registerAccount(registrationDb() as never, registerInput.parse({ email: "v@x.io", password: "owner-password-12", handle: "own", displayName: "O" , acceptTerms: true }), hash, later);
     expect(users[0]!.passwordHash).toBe("h:attacker-password-1"); // too young: untouched
     const old = new Date(NOW.getTime() + UNVERIFIED_ACCOUNT_TTL_MS + 1000);
-    await registerAccount(registrationDb() as never, registerInput.parse({ email: "v@x.io", password: "owner-password-12", handle: "own", displayName: "O" }), hash, old);
+    await registerAccount(registrationDb() as never, registerInput.parse({ email: "v@x.io", password: "owner-password-12", handle: "own", displayName: "O" , acceptTerms: true }), hash, old);
     expect(users).toHaveLength(1);
     expect(users[0]).toMatchObject({ passwordHash: "h:owner-password-12", handle: "own" });
   });

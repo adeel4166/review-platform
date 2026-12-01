@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Flag } from "lucide-react";
 import { t, type MessageKey } from "@/i18n/en";
 import { ApiError, api } from "@/lib/upload";
 import dynamic from "next/dynamic";
@@ -19,8 +20,11 @@ function errKey(e: unknown): MessageKey {
 }
 
 /** "Report" trigger + modal (wireframe 02): reason radio group, optional details (1000 chars), confirmation in a live region. */
-/** Report a review (default) or a business reply (`target="reply"`, POST /api/seller-replies/:id/reports). Same reasons and flow. */
-export function ReportDialog({ reviewId, reviewTitle, signedIn, loginHref, target = "review" }: { reviewId: string; reviewTitle: string; signedIn: boolean; loginHref: string; target?: "review" | "reply" }) {
+/**
+ * Report a review (default), a business reply (`target="reply"`), or a photo post / comment (`target="post" | "comment"` with an
+ * explicit `endpoint`). Same reasons and flow. `compact` renders a small flag icon for the social action rows (hidden when signed out).
+ */
+export function ReportDialog({ reviewId, reviewTitle, signedIn, loginHref, target = "review", endpoint, compact = false }: { reviewId: string; reviewTitle: string; signedIn: boolean; loginHref: string; target?: "review" | "reply" | "post" | "comment"; endpoint?: string; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [details, setDetails] = useState("");
@@ -29,14 +33,14 @@ export function ReportDialog({ reviewId, reviewTitle, signedIn, loginHref, targe
   const [busy, setBusy] = useState(false);
   const id = `report-${target}-${reviewId}`;
 
-  if (!signedIn) return <a href={loginHref} className="inline-flex min-h-target items-center text-sm text-link underline">{t("report.signin")}</a>;
+  if (!signedIn) return compact ? null : <a href={loginHref} className="inline-flex min-h-target items-center text-sm text-link underline">{t("report.signin")}</a>;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!reason) { setErr(t("report.err.reason")); return; }
     setBusy(true); setErr("");
     try {
-      await api(target === "reply" ? `/api/seller-replies/${reviewId}/reports` : `/api/reviews/${reviewId}/reports`, { method: "POST", body: JSON.stringify({ reason, ...(details.trim() ? { details: details.trim() } : {}) }) });
+      await api(endpoint ?? (target === "reply" ? `/api/seller-replies/${reviewId}/reports` : `/api/reviews/${reviewId}/reports`), { method: "POST", body: JSON.stringify({ reason, ...(details.trim() ? { details: details.trim() } : {}) }) });
       setDone(true);
     } catch (e2) { setErr(t(errKey(e2))); }
     setBusy(false);
@@ -45,11 +49,17 @@ export function ReportDialog({ reviewId, reviewTitle, signedIn, loginHref, targe
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={t("report.open.for", { title: reviewTitle })} className="inline-flex min-h-target items-center rounded-md px-2 text-sm text-link underline">
-        <span aria-hidden="true">{t("report.open")}</span>
-      </button>
+      {compact ? (
+        <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={target === "post" || target === "comment" ? `Report ${reviewTitle}` : t("report.open.for", { title: reviewTitle })} title={t("report.open")} className="inline-flex min-h-target items-center justify-center rounded-lg p-1 text-text-muted transition-colors hover:text-danger">
+          <Flag aria-hidden="true" className="h-4 w-4" strokeWidth={1.8} />
+        </button>
+      ) : (
+        <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={t("report.open.for", { title: reviewTitle })} className="inline-flex min-h-target items-center rounded-md px-2 text-sm text-link underline">
+          <span aria-hidden="true">{t("report.open")}</span>
+        </button>
+      )}
       {open && (
-        <Dialog titleId={`${id}-t`} title={t("report.title")} onClose={close}>
+        <Dialog titleId={`${id}-t`} title={target === "post" ? "Report this post" : target === "comment" ? "Report this comment" : t("report.title")} onClose={close}>
           {done ? (
             <>
               <p role="status" className="mt-3">{t("report.done")}</p>

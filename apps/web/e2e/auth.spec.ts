@@ -25,7 +25,7 @@ test.describe("sign up and login", () => {
   test("E2E-AUTH-003 a duplicate email is refused at registration", async ({ request }) => {
     const user = await registerUser(request);
     const again = await request.post("/api/auth/register", {
-      data: { email: user.email, password: user.password, handle: `${user.handle}x`, displayName: "Dup" },
+      data: { email: user.email, password: user.password, handle: `${user.handle}x`, displayName: "Dup", acceptTerms: true },
     });
     expect(again.status()).toBe(409);
   });

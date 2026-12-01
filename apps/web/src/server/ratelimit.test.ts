@@ -55,7 +55,7 @@ describe("429 + Retry-After after the configured threshold", () => {
     expect(ok).toBe(20);
   });
   it("register: 5/h per IP", async () => {
-    const body = { email: "n@x.io", handle: "nn", displayName: "N", password: "correct horse battery" };
+    const body = { email: "n@x.io", handle: "nn", displayName: "N", password: "correct horse battery", acceptTerms: true };
     const r = await burst(6, () => register(jsonReq("POST", body)));
     expect(r[5]!.status).toBe(429);
     expect(r[5]!.headers.get("Retry-After")).toBeTruthy();
@@ -82,7 +82,7 @@ describe("429 + Retry-After after the configured threshold", () => {
   });
   it("limits come from config", async () => {
     configureRateLimit(new FakeRateLimitRedis(), { RATE_LIMIT_ENABLED: true, RATE_REGISTER_PER_HOUR: 1 });
-    const body = { email: "n@x.io", handle: "nn", displayName: "N", password: "correct horse battery" };
+    const body = { email: "n@x.io", handle: "nn", displayName: "N", password: "correct horse battery", acceptTerms: true };
     expect((await register(jsonReq("POST", body))).status).not.toBe(429);
     expect((await register(jsonReq("POST", body))).status).toBe(429);
   });
@@ -101,7 +101,7 @@ describe("429 + Retry-After after the configured threshold", () => {
       expect(r[5]!.headers.get("Retry-After")).toBeTruthy();
     });
     it("register fails CLOSED", async () => {
-      const body = { email: "n@x.io", handle: "nn", displayName: "N", password: "correct horse battery" };
+      const body = { email: "n@x.io", handle: "nn", displayName: "N", password: "correct horse battery", acceptTerms: true };
       const r = await burst(6, () => register(jsonReq("POST", body)));
       expect(r[5]!.status).toBe(429);
     });

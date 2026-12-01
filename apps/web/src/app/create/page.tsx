@@ -1,4 +1,5 @@
 import { cloudinaryDeliveryUrl } from "@rp/core";
+import { turnstileSiteKey } from "@/server/turnstile";
 import { db } from "@/server/db";
 import { pageUser } from "@/server/page-auth";
 import { CreatePostComposer } from "@/components/create/CreatePostComposer";
@@ -40,6 +41,7 @@ export default async function CreatePostPage({ searchParams }: { searchParams: P
         avatarUrl={avatarUrl}
         canCreateProduct={canCreateProduct}
         initialMode={initialMode}
+        captchaSiteKey={turnstileSiteKey()}
       />
     </main>
   );

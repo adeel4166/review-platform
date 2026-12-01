@@ -1,7 +1,7 @@
 import { Queue, Worker } from "bullmq";
 import { Redis } from "ioredis";
 import { prisma } from "@rp/db";
-import { assertIpHashKey, assertModerationProviderConfigured, MEDIA_PUT_TTL_SECONDS, QUEUES, loadEnv, mediaJobSchema, moderationJobSchema, type Env, type QueueName, systemClock } from "@rp/core";
+import { assertIpHashKey, assertModerationProviderConfigured, reportError, MEDIA_PUT_TTL_SECONDS, QUEUES, loadEnv, mediaJobSchema, moderationJobSchema, type Env, type QueueName, systemClock } from "@rp/core";
 import { expireStaleUploads } from "./media";
 import { sweepQuarantine } from "./media/quarantine";
 import { assertMediaSandbox } from "./media/sandbox";
@@ -71,6 +71,7 @@ const workers = Object.entries(processors).map(([name, fn]) => {
   const w = new Worker(name, (job, token) => fn!(job, token), { connection, concurrency: name === QUEUES.aiSummary ? 1 : env.WORKER_CONCURRENCY });
   w.on("failed", (job, err) => {
     console.error(JSON.stringify({ msg: "job.failed", queue: name, jobId: job?.id, attempt: job?.attemptsMade, err: err.message }));
+    void reportError(err, { source: "worker", queue: name, job: job?.name, attempt: job?.attemptsMade }); // no-op unless SENTRY_DSN is set
     if (name === QUEUES.media && job && isFinalFailure(job)) {
       // Retries exhausted (e.g. storage outage): surface FAILED on the asset instead of leaving it PROCESSING.
       const m = mediaJobSchema.safeParse(job.data);

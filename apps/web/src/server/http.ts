@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { isCrossOrigin } from "./origin";
+import { reportError } from "@rp/core";
 
 export class HttpError extends Error {
   constructor(
@@ -53,6 +54,7 @@ export async function handle(fn: () => Promise<Response>): Promise<Response> {
       );
     }
     console.error("unhandled route error", e instanceof Error ? e.name : "unknown");
+    void reportError(e, { source: "web.route" }); // no-op unless SENTRY_DSN is set
     return json({ error: { code: "internal_error", message: "Internal server error" } }, 500);
   }
 }

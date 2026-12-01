@@ -30,7 +30,7 @@ export async function DELETE(
 
     const commentsCount = await db.$transaction(async (tx) => {
       await tx.socialPostComment.delete({ where: { id: commentId } });
-      const count = await tx.socialPostComment.count({ where: { postId: id } });
+      const count = await tx.socialPostComment.count({ where: { postId: id, status: "PUBLISHED" } });
       await tx.socialPost.update({ where: { id }, data: { commentsCount: count } });
       if (asStaff) {
         await tx.auditLog.create({ data: { actorType: "STAFF", actorId: actor.id, action: "comment.remove", entityType: "SocialPostComment", entityId: commentId, metadata: { postId: id } } });

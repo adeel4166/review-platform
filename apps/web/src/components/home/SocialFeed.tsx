@@ -317,6 +317,7 @@ export async function SocialFeed({
                     initialLiked={likedSet.has(p.id)}
                     initialSaved={savedSet.has(p.id)}
                     signedIn={!!viewerId}
+                    isOwn={viewerId === p.authorId}
                   />
                 </article>
               );

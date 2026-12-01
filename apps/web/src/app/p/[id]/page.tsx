@@ -96,6 +96,7 @@ export default async function SocialPostPage({ params }: { params: Promise<{ id:
           initialLiked={!!viewerLike}
           initialSaved={!!viewerBookmark}
           signedIn={!!viewerId}
+          isOwn={viewerId === post.authorId}
           defaultOpenComments
         />
       </article>

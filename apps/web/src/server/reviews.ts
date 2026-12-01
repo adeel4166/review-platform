@@ -8,6 +8,7 @@ import type { z } from "zod";
 import { MEDIA_MAX_PER_REVIEW, systemClock } from "@rp/core";
 import type { Actor } from "./session";
 import { assertNotProductInsider } from "./review-integrity";
+import { verifyInviteToken } from "./review-invites";
 
 const publicSelect = {
   id: true, productId: true, rating: true, title: true, body: true, incentive: true, invited: true, verifiedBuyer: true, verifiedPurchaseAt: true, verificationMethod: true,
@@ -52,12 +53,16 @@ export async function createReview(db: Db, userId: string, productId: string, in
   const product = await db.product.findFirst({ where: { id: productId, status: "ACTIVE" }, select: { id: true, sellerId: true, createdById: true } });
   if (!product) throw new HttpError(404, "not_found", "Product not found");
   await assertNotProductInsider(db, userId, product);
+  // The "Invited by the business" label needs a genuine, unused invitation for this product (one link labels one review).
+  let inviteNonce = product.sellerId ? verifyInviteToken(input.inviteToken, productId, systemClock.now()) : null;
+  if (inviteNonce && (await db.review.findFirst({ where: { productId, inviteNonce }, select: { id: true } }))) inviteNonce = null;
   try {
     return await db.$transaction(async (tx) => {
       const review = await tx.review.create({
         data: {
           productId, authorId: userId, rating: input.rating, title: input.title, body: input.body, incentive: input.incentive ?? "NONE",
-          invited: !!input.invited && !!product.sellerId,
+          invited: !!inviteNonce,
+          inviteNonce,
           status: "PENDING",
           revisions: { create: { version: 1, rating: input.rating, title: input.title, body: input.body, incentive: input.incentive ?? "NONE", editorId: userId, status: "PENDING" } },
         },
