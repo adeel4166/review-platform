@@ -4,16 +4,20 @@ import { Film } from "lucide-react";
 import { cloudinaryDeliveryUrl } from "@rp/core";
 import { db } from "@/server/db";
 import { optionalUserId } from "@/server/viewer";
-import { t } from "@/i18n/en";
+import { getT } from "@/i18n/server";
 import { Avatar } from "@/components/ui/Avatar";
 import { PostFollowButton } from "@/components/home/PostFollowButton";
 import { SocialPostActions } from "@/components/home/SocialPostActions";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: `Post · ${t("app.name")}` };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: `${t("pages.post.title")} · ${t("app.name")}` };
+}
 
 /** Instagram-style single Photo Post / Video Reel detail view with real-time Like, Comment, Follow & Share. */
 export default async function SocialPostPage({ params }: { params: Promise<{ id: string }> }) {
+  const t = await getT();
   const { id } = await params;
   const viewerId = await optionalUserId();
 
@@ -73,7 +77,7 @@ export default async function SocialPostPage({ params }: { params: Promise<{ id:
             {isVideo && (
               <span className="inline-flex items-center gap-1 rounded-full bg-bg-subtle px-2.5 py-1 text-xs font-semibold text-text">
                 <Film aria-hidden="true" className="h-3.5 w-3.5 text-link" />
-                Reel
+                {t("pages.post.reel")}
               </span>
             )}
           </div>
@@ -83,7 +87,7 @@ export default async function SocialPostPage({ params }: { params: Promise<{ id:
           {isVideo ? (
             <video src={mediaUrl} controls playsInline preload="metadata" className="mx-auto max-h-[75vh] w-full object-contain" />
           ) : (
-            <img src={mediaUrl} alt={post.caption || `${post.author.displayName}'s photo`} className="mx-auto max-h-[75vh] w-full object-contain" />
+            <img src={mediaUrl} alt={post.caption || t("pages.post.photoAlt", { name: post.author.displayName })} className="mx-auto max-h-[75vh] w-full object-contain" />
           )}
         </div>
 

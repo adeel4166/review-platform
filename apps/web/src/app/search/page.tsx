@@ -2,12 +2,15 @@ import Link from "next/link";
 import { Film, Heart, MessageCircle, Package, Search, Star, Users } from "lucide-react";
 import { cloudinaryDeliveryUrl } from "@rp/core";
 import { db } from "@/server/db";
-import { t } from "@/i18n/en";
+import { getT } from "@/i18n/server";
 import { Avatar } from "@/components/ui/Avatar";
 import { EmptyState } from "@/components/ui/EmptyState";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: `Search · ${t("app.name")}` };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: `${t("pages.search.title")} · ${t("app.name")}` };
+}
 
 type Tab = "all" | "people" | "posts" | "products" | "reviews";
 
@@ -23,6 +26,7 @@ export default async function SearchPage({
 }: {
   searchParams: Promise<{ q?: string; tab?: string }>;
 }) {
+  const t = await getT();
   const sp = await searchParams;
   const q = (sp.q ?? "").trim().slice(0, 100);
   const rawTab = (sp.tab ?? "all").toLowerCase();
@@ -78,14 +82,14 @@ export default async function SearchPage({
     <main className="mx-auto max-w-[920px] px-4 py-6 md:px-6 md:py-10">
       {/* Search Bar */}
       <form role="search" action="/search" className="relative">
-        <label htmlFor="search-page-q" className="sr-only">Search</label>
+        <label htmlFor="search-page-q" className="sr-only">{t("pages.search.title")}</label>
         <Search aria-hidden="true" className="pointer-events-none absolute start-4 top-1/2 h-5 w-5 -translate-y-1/2 text-text-muted" />
         <input
           id="search-page-q"
           name="q"
           type="search"
           defaultValue={q}
-          placeholder="Search people, posts, reels, products, reviews…"
+          placeholder={t("pages.search.placeholder")}
           className="h-12 w-full rounded-lg bg-surface pe-24 ps-12 text-sm text-text shadow-sm placeholder:text-text-muted focus:border-border-strong focus:outline-hidden focus:ring-2 focus:ring-focus"
         />
         {tab !== "all" && <input type="hidden" name="tab" value={tab} />}
@@ -93,19 +97,19 @@ export default async function SearchPage({
           type="submit"
           className="absolute end-2 top-1/2 -translate-y-1/2 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-on-primary transition-colors hover:bg-primary-hover"
         >
-          Search
+          {t("pages.search.title")}
         </button>
       </form>
 
       {/* Instagram-style Category Tabs */}
-      <nav aria-label="Search categories" className="apx-strip apx-fade-end mt-4 flex items-center gap-2 overflow-x-auto">
+      <nav aria-label={t("pages.search.tabsLabel")} className="apx-strip apx-fade-end mt-4 flex items-center gap-2 overflow-x-auto">
         {(
           [
-            { id: "all", label: "All" },
-            { id: "people", label: "Accounts" },
-            { id: "posts", label: "Posts & Reels" },
-            { id: "products", label: "Products" },
-            { id: "reviews", label: "Reviews" },
+            { id: "all", label: t("pages.search.tab.all") },
+            { id: "people", label: t("pages.search.tab.people") },
+            { id: "posts", label: t("pages.search.tab.posts") },
+            { id: "products", label: t("pages.search.tab.products") },
+            { id: "reviews", label: t("pages.search.tab.reviews") },
           ] as const
         ).map((item) => (
           <Link
@@ -128,16 +132,16 @@ export default async function SearchPage({
         <div className="mt-8">
           <EmptyState
             level={2}
-            title="Search anything on Review Platform"
-            description="Find accounts by @handle, explore photo posts & video reels, discover products, or read verified reviews."
+            title={t("pages.search.empty.title")}
+            description={t("pages.search.empty.body")}
           />
         </div>
       ) : total === 0 ? (
         <div className="mt-8">
           <EmptyState
             level={2}
-            title={`No results for "${q}"`}
-            description="Try searching with a different name, @handle, product, or switch category tabs."
+            title={t("pages.search.none.title", { q })}
+            description={t("pages.search.none.body")}
           />
         </div>
       ) : (
@@ -147,7 +151,7 @@ export default async function SearchPage({
             <section>
               <h2 className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-text-muted">
                 <Users aria-hidden="true" className="h-4 w-4" />
-                Accounts
+                {t("pages.search.tab.people")}
               </h2>
               <ul className="grid gap-3 sm:grid-cols-2">
                 {people.map((u) => (
@@ -161,7 +165,7 @@ export default async function SearchPage({
                         <p className="truncate text-sm font-semibold text-text">@{u.handle}</p>
                         <p className="truncate text-xs text-text-muted">{u.displayName}</p>
                         <p className="mt-0.5 text-[11px] text-text-muted">
-                          {u._count.socialPosts} posts · {u._count.reviews} reviews
+                          {t("pages.search.personCounts", { posts: u._count.socialPosts, reviews: u._count.reviews })}
                         </p>
                       </div>
                     </Link>
@@ -176,7 +180,7 @@ export default async function SearchPage({
             <section>
               <h2 className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-text-muted">
                 <Film aria-hidden="true" className="h-4 w-4" />
-                Posts &amp; Reels
+                {t("pages.search.tab.posts")}
               </h2>
               <ul className="grid grid-cols-3 gap-1.5 sm:gap-3">
                 {posts.map((p) => {
@@ -189,12 +193,12 @@ export default async function SearchPage({
                         className="group relative block aspect-square overflow-hidden rounded-md border border-border bg-bg-subtle sm:rounded-xl"
                       >
                         {thumb && (
-                          <img src={thumb} alt={p.caption || "Post"} loading="lazy" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105" />
+                          <img src={thumb} alt={p.caption || t("pages.post.title")} loading="lazy" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105" />
                         )}
                         {isVideo && (
                           <span className="absolute end-2 top-2 inline-flex items-center gap-1 rounded-full bg-surface/90 px-2 py-0.5 text-[10px] font-semibold text-text">
                             <Film aria-hidden="true" className="h-3 w-3 text-link" />
-                            Reel
+                            {t("pages.post.reel")}
                           </span>
                         )}
                         <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-bg-inverse/55 px-2 text-on-primary opacity-0 transition-opacity group-hover:opacity-100">
@@ -217,7 +221,7 @@ export default async function SearchPage({
             <section>
               <h2 className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-text-muted">
                 <Package aria-hidden="true" className="h-4 w-4" />
-                Products
+                {t("pages.search.tab.products")}
               </h2>
               <ul className="grid gap-3 sm:grid-cols-2">
                 {products.map((p) => (
@@ -246,7 +250,7 @@ export default async function SearchPage({
             <section>
               <h2 className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-text-muted">
                 <Star aria-hidden="true" className="h-4 w-4" />
-                Reviews
+                {t("pages.search.tab.reviews")}
               </h2>
               <ul className="grid gap-3 sm:grid-cols-2">
                 {reviews.map((r) => (

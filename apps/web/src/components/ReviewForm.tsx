@@ -2,11 +2,12 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { t } from "@/i18n/en";
+import { useT } from "@/i18n/client";
 import { LIMITS, errorKeyFor, isVideoType, uploadErrorKey, validateMedia, validateReview, type ReviewErrors } from "@/lib/review-form";
 import { ApiError, api, putWithProgress, readVideoDuration } from "@/lib/upload";
 import { MediaStatusList } from "./MediaStatusList";
 import { TurnstileWidget } from "./TurnstileWidget";
+import { PROS_CONS_MAX_ITEMS, cleanItems, composeReviewBody } from "@/lib/pros-cons";
 
 type Item = { key: number; file: File; status: "uploading" | "processing" | "failed"; pct: number; reason?: string; durationMs?: number };
 interface Slot { assetId: string; uploadUrl: string; headers: Record<string, string> }
@@ -14,11 +15,14 @@ interface Slot { assetId: string; uploadUrl: string; headers: Record<string, str
 const field = "mt-1 block w-full min-h-target rounded-md border border-transparent bg-bg px-3 py-2 focus:outline-hidden focus:ring-2 focus:ring-primary";
 
 export function ReviewForm({ productId, productName, productHref, inviteToken, captchaSiteKey = null }: { productId: string; productName: string; productHref: string; inviteToken?: string; captchaSiteKey?: string | null }) {
+  const t = useT();
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaReset, setCaptchaReset] = useState(0);
   const [rating, setRating] = useState(0);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
+  const [pros, setPros] = useState("");
+  const [cons, setCons] = useState("");
   const [incentive, setIncentive] = useState<"NONE" | "FREE_PRODUCT" | "DISCOUNT" | "PAYMENT" | "OTHER">("NONE");
   const [errors, setErrors] = useState<ReviewErrors>({});
   const [fileErrors, setFileErrors] = useState<string[]>([]);
@@ -56,7 +60,7 @@ export function ReviewForm({ productId, productName, productHref, inviteToken, c
       const all = [...itemsRef.current, ...next];
       const counts = { photos: all.filter((x) => !isVideoType(x.file.type)).length, videos: all.filter((x) => isVideoType(x.file.type)).length };
       const sec = isVideoType(f.type) ? await readVideoDuration(f) : null;
-      const err = validateMedia(f, counts, sec);
+      const err = validateMedia(f, counts, sec, t);
       if (err) errs.push(err);
       else next.push({ key: ++counter.current, file: f, status: "uploading", pct: 0, ...(sec ? { durationMs: Math.max(1, Math.round(sec * 1000)) } : {}) });
     }
@@ -66,7 +70,7 @@ export function ReviewForm({ productId, productName, productHref, inviteToken, c
 
   async function onSubmit(ev: React.FormEvent) {
     ev.preventDefault();
-    const errs = validateReview({ rating, title, body });
+    const errs = validateReview({ rating, title, body }, t);
     setErrors(errs);
     setFormError(null);
     if (Object.keys(errs).length) { queueMicrotask(() => summaryRef.current?.focus()); return; }
@@ -74,7 +78,7 @@ export function ReviewForm({ productId, productName, productHref, inviteToken, c
     try {
       if (!reviewId.current) {
         const r = await api<{ id: string }>(`/api/products/${productId}/reviews`, {
-          method: "POST", body: JSON.stringify({ rating, title: title.trim(), body: body.trim(), incentive, ...(inviteToken ? { inviteToken } : {}), ...(captchaToken ? { captchaToken } : {}) }),
+          method: "POST", body: JSON.stringify({ rating, title: title.trim(), body: composeReviewBody(body, cleanItems(pros), cleanItems(cons)).slice(0, LIMITS.bodyMax), incentive, ...(inviteToken ? { inviteToken } : {}), ...(captchaToken ? { captchaToken } : {}) }),
         });
         reviewId.current = r.id;
       }
@@ -84,7 +88,7 @@ export function ReviewForm({ productId, productName, productHref, inviteToken, c
       setDone(true);
     } catch (e) {
       const code = e instanceof ApiError ? e.code : undefined;
-      setFormError({ message: code === "captcha_failed" ? "Please complete the security check and try again." : t(errorKeyFor(code)), signIn: code === "unauthenticated" });
+      setFormError({ message: code === "captcha_failed" ? t("auth.err.captcha") : t(errorKeyFor(code)), signIn: code === "unauthenticated" });
       queueMicrotask(() => summaryRef.current?.focus());
       setCaptchaReset((n) => n + 1); // Turnstile tokens are single-use
     } finally {
@@ -163,6 +167,19 @@ export function ReviewForm({ productId, productName, productHref, inviteToken, c
         {errors.body && <p id={rid("body")} className="mt-1 text-danger">{errors.body}</p>}
       </div>
 
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor="pros" className="font-medium">{t("form.pros.label")} <span className="text-text-muted">{t("notice.optional")}</span></label>
+          <p id="pros-hint" className="text-sm text-text-muted">{t("form.prosCons.hint", { max: PROS_CONS_MAX_ITEMS })}</p>
+          <textarea id="pros" name="pros" rows={3} value={pros} onChange={(e) => setPros(e.target.value)} maxLength={700} aria-describedby="pros-hint" placeholder={t("form.pros.placeholder")} className={field} />
+        </div>
+        <div>
+          <label htmlFor="cons" className="font-medium">{t("form.cons.label")} <span className="text-text-muted">{t("notice.optional")}</span></label>
+          <p id="cons-hint" className="text-sm text-text-muted">{t("form.prosCons.hint", { max: PROS_CONS_MAX_ITEMS })}</p>
+          <textarea id="cons" name="cons" rows={3} value={cons} onChange={(e) => setCons(e.target.value)} maxLength={700} aria-describedby="cons-hint" placeholder={t("form.cons.placeholder")} className={field} />
+        </div>
+      </div>
+
       <div>
         <label htmlFor="incentive" className="font-medium">{t("form.incentive.label")}</label>
         <p id="incentive-hint" className="text-sm text-text-muted">{t("form.incentive.hint")}</p>
@@ -188,10 +205,10 @@ export function ReviewForm({ productId, productName, productHref, inviteToken, c
                   {i.status === "uploading" ? (reviewId.current ? t("form.photo.uploading", { pct: i.pct }) : "") : i.status === "processing" ? t("form.photo.processing") : t("form.media.failedItem", { name: i.file.name, message: t(uploadErrorKey(i.reason)) })}
                 </span>
                 {i.status === "failed" && reviewId.current && (
-                  <button type="button" className="min-h-target underline" aria-label={t("form.media.retry", { name: i.file.name })} onClick={() => void upload(i.file, i.key, reviewId.current!)}>Retry</button>
+                  <button type="button" className="min-h-target underline" aria-label={t("form.media.retry", { name: i.file.name })} onClick={() => void upload(i.file, i.key, reviewId.current!)}>{t("form.media.retryButton")}</button>
                 )}
                 {!submitting && i.status !== "processing" && (
-                  <button type="button" className="min-h-target underline" aria-label={t("form.photo.remove", { name: i.file.name })} onClick={() => setItems((xs) => xs.filter((x) => x.key !== i.key))}>Remove</button>
+                  <button type="button" className="min-h-target underline" aria-label={t("form.photo.remove", { name: i.file.name })} onClick={() => setItems((xs) => xs.filter((x) => x.key !== i.key))}>{t("form.media.removeButton")}</button>
                 )}
               </li>
             ))}

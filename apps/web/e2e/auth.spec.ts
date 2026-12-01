@@ -18,8 +18,9 @@ test.describe("sign up and login", () => {
     await context.request.post("/api/auth/callback/credentials", {
       form: { csrfToken: csrf.csrfToken, email: user.email, password: "definitely-wrong-password", json: "true" },
     });
-    const session = (await (await context.request.get("/api/auth/session")).json()) as { user?: unknown };
-    expect(session.user ?? null).toBeNull();
+    // Auth.js answers `null` (not `{}`) when there is no session.
+    const session = (await (await context.request.get("/api/auth/session")).json()) as { user?: unknown } | null;
+    expect(session?.user ?? null).toBeNull();
   });
 
   test("E2E-AUTH-003 a duplicate email is refused at registration", async ({ request }) => {
@@ -57,6 +58,7 @@ test.describe("login and register pages (SEC-13)", () => {
     await page.getByLabel("Display name").fill(user.displayName);
     await page.getByLabel("Username").fill(user.handle);
     await page.getByLabel("Password", { exact: true }).fill(user.password);
+    await page.getByLabel(/I am 16 or older/).check(); // Sprint 1: Terms + minimum age are required to sign up
     await page.getByRole("button", { name: "Create account" }).click();
     await expect(page).toHaveURL(/\/products$/);
 

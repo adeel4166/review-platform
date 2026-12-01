@@ -37,6 +37,10 @@ const PUBLIC = new Set([
   "billing/safepay/webhook/route.ts:POST",
   // DSA Art. 16 notice form: anyone, also without an account, can report illegal content (rate-limited per IP).
   "notices/route.ts:POST",
+  // Product Q&A is public to read (Sprint 2).
+  "products/[id]/questions/route.ts:GET",
+  // AI translation of a published review: public, rate-limited per IP (Sprint 2B).
+  "reviews/[id]/translate/route.ts:POST",
 ]);
 /** Handled by Auth.js itself (sign out / session marker / credentials sign-in). */
 const AUTHJS = new Set(["auth/[...nextauth]/route.ts:GET", "auth/[...nextauth]/route.ts:POST"]);

@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { t, type MessageKey } from "@/i18n/en";
+import { type MessageKey } from "@/i18n/en";
+import { useT } from "@/i18n/client";
 import { ApiError, api } from "@/lib/upload";
 import { QrCode } from "../QrCode";
 import { CopyButton, field, primaryBtn, secondaryBtn } from "../seller/ui";
@@ -16,6 +17,7 @@ const STEP_OF: Record<Phase, 1 | 2 | 3> = { intro: 1, scan: 1, confirm: 2, codes
  * Recovery codes are shown once; Finish stays disabled until the user ticks "I saved these".
  */
 export function TwoFactorSetup({ initiallyEnabled, roleBanner }: { initiallyEnabled: boolean; roleBanner: boolean }) {
+  const t = useT();
   const [phase, setPhase] = useState<Phase>(initiallyEnabled ? "done" : "intro");
   const [enrol, setEnrol] = useState<{ otpauthUri: string; secret: string } | null>(null);
   const [codes, setCodes] = useState<string[]>([]);

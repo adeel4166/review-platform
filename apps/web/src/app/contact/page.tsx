@@ -1,30 +1,34 @@
 import Link from "next/link";
 import { StaticPage } from "@/components/StaticPage";
-import { t } from "@/i18n/en";
+import { getT } from "@/i18n/server";
 
-export const metadata = { title: `Contact · ${t("app.name")}` };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: `${t("footer.contact")} · ${t("app.name")}` };
+}
 export const dynamic = "force-dynamic";
 
 /** The support address comes from env (SUPPORT_EMAIL) so no placeholder address is ever shown to users. */
-export default function ContactPage() {
+export default async function ContactPage() {
+  const t = await getT();
   const email = process.env.SUPPORT_EMAIL?.trim();
   return (
-    <StaticPage title="Contact us" intro="The fastest way to get help depends on what you need.">
+    <StaticPage title={t("pages.contact.title")} intro={t("pages.contact.intro")}>
       <section>
-        <h2>Report a review, reply or post</h2>
-        <p>Use the Report button on the item itself. It goes straight to our moderation team with the right context.</p>
+        <h2>{t("pages.contact.report.h2")}</h2>
+        <p>{t("pages.contact.report.p")}</p>
       </section>
       <section>
-        <h2>Your content was removed</h2>
-        <p>Open the decision in <Link href="/account/submissions">My Reviews</Link> and choose Appeal.</p>
+        <h2>{t("pages.contact.removed.h2")}</h2>
+        <p>{t("pages.contact.removed.pre")} <Link href="/account/submissions">{t("pages.link.myReviews")}</Link> {t("pages.contact.removed.post")}</p>
       </section>
       <section>
-        <h2>Business questions</h2>
-        <p>Manage listings, replies and verification from the <Link href="/seller">Seller Hub</Link>.</p>
+        <h2>{t("pages.contact.business.h2")}</h2>
+        <p>{t("pages.contact.business.pre")} <Link href="/seller">{t("pages.link.sellerHub")}</Link>.</p>
       </section>
       <section>
-        <h2>Anything else</h2>
-        {email ? <p>Email us at <a href={`mailto:${email}`}>{email}</a>. We usually reply within two working days.</p> : <p>See the <Link href="/help">Help page</Link> for answers to common questions.</p>}
+        <h2>{t("pages.contact.else.h2")}</h2>
+        {email ? <p>{t("pages.contact.else.emailPre")} <a href={`mailto:${email}`}>{email}</a>. {t("pages.contact.else.emailPost")}</p> : <p>{t("pages.contact.else.helpPre")} <Link href="/help">{t("pages.contact.else.helpLink")}</Link> {t("pages.contact.else.helpPost")}</p>}
       </section>
     </StaticPage>
   );

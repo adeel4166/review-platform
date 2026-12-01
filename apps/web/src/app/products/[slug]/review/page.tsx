@@ -7,12 +7,16 @@ import { auth } from "@/server/auth";
 import { getProduct } from "@/server/products";
 import { HttpError } from "@/server/http";
 import { ReviewForm } from "@/components/ReviewForm";
-import { t } from "@/i18n/en";
+import { getT } from "@/i18n/server";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: `${t("product.writeReview")} · ${t("app.name")}` };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: `${t("product.writeReview")} · ${t("app.name")}` };
+}
 
 export default async function WriteReviewPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ invite?: string | string[] }> }) {
+  const t = await getT();
   const { slug } = await params;
   // A signed one-time token from the business (checked on submit); old "?invite=1" links simply count as not invited.
   const rawInvite = (await searchParams).invite;

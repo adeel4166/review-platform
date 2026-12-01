@@ -27,9 +27,9 @@ const claim = (o: Partial<ClaimView>): ClaimView => ({ id: "c1", method: "DNS_TX
 
 describe("seller UI accessibility (jest-axe, WCAG 2.2 AA rules)", () => {
   it("SellerVerifiedBadge in punycode", async () => {
-    const html = renderToStaticMarkup(createElement(SellerVerifiedBadge, { domain: "xn--bcher-kva.example" }));
+    const html = renderToStaticMarkup(await SellerVerifiedBadge({ domain: "xn--bcher-kva.example" }));
     expect(html).toContain("Verified: xn--bcher-kva.example");
-    expect(await check(createElement(SellerVerifiedBadge, { domain: "xn--bcher-kva.example" }))).toHaveNoViolations();
+    expect(await check(await SellerVerifiedBadge({ domain: "xn--bcher-kva.example" }))).toHaveNoViolations();
   });
   it("EmailBannerView", async () => {
     expect(await check(createElement(EmailBannerView, { busy: false, msg: null, onResend: () => undefined }))).toHaveNoViolations();
@@ -59,7 +59,7 @@ describe("seller UI accessibility (jest-axe, WCAG 2.2 AA rules)", () => {
   });
   it("ClaimsQueue (loading state) and DashboardNav", async () => {
     expect(await check(createElement(ClaimsQueue))).toHaveNoViolations();
-    expect(await check(createElement(DashboardNav, { sellerId: "s1", current: "verification" }))).toHaveNoViolations();
+    expect(await check(await DashboardNav({ sellerId: "s1", current: "verification" }))).toHaveNoViolations();
   });
   it("the badge component is server-only: no client directive, no state, no props other than the domain", () => {
     const src = readFileSync(join(process.cwd(), "src/components/seller/SellerVerifiedBadge.tsx"), "utf8");

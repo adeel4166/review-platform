@@ -1,16 +1,20 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/server/auth";
-import { t } from "@/i18n/en";
+import { getT } from "@/i18n/server";
 import { safeCallbackUrl } from "@/lib/callback-url";
 import { AuthSplitLayout } from "@/components/AuthSplitLayout";
 import { LoginForm } from "@/components/AuthForm";
 import { GoogleSignInButton } from "@/components/GoogleSignInButton";
 import { googleSignInEnabled } from "@/server/google-auth";
 
-export const metadata = { title: `${t("login.title")} · ${t("app.name")}` };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: `${t("login.title")} · ${t("app.name")}` };
+}
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ callbackUrl?: string | string[] }> }) {
+  const t = await getT();
   const callbackUrl = safeCallbackUrl((await searchParams).callbackUrl);
   if ((await auth())?.user?.id) redirect(callbackUrl);
   const registerHref = callbackUrl === "/" ? "/register" : `/register?callbackUrl=${encodeURIComponent(callbackUrl)}`;
@@ -19,10 +23,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <main className="bg-surface">
       <AuthSplitLayout
         imageSrc="/images/auth-login.jpg"
-        imageAlt="Review Platform community creator"
+        imageAlt={t("pages.login.imageAlt")}
         accentLine="Review Platform,"
-        headlineLines={["Social Network,", "Verified Reviewers"]}
-        subline="Share photos, short reels, and honest product reviews moderated by AI and humans."
+        headlineLines={[t("pages.auth.socialNetwork"), t("pages.login.headline2")]}
+        subline={t("pages.login.subline")}
       >
         <div>
           <h1 className="text-[2rem] font-bold leading-tight text-text">{t("login.title")}</h1>

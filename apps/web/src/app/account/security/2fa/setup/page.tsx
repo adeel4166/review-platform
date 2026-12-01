@@ -4,13 +4,17 @@ import { auth } from "@/server/auth";
 import { db } from "@/server/db";
 import { TwoFactorSetup } from "@/components/account/TwoFactorSetup";
 import { SecurityPreferencesCard } from "@/components/account/SecurityPreferencesCard";
-import { t } from "@/i18n/en";
+import { getT } from "@/i18n/server";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: `Account Security · ${t("app.name")}` };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: `${t("pages.security.metaTitle")} · ${t("app.name")}` };
+}
 
 /** ApexFans-inspired Security Center: Email Verification Codes, Authenticator App (TOTP), and Active Sessions. */
 export default async function TwoFactorSetupPage() {
+  const t = await getT();
   const s = await auth();
   if (!s?.user?.id) redirect("/login?callbackUrl=/account/security/2fa/setup");
   const [userRow, totpRow, member] = await Promise.all([
@@ -29,8 +33,8 @@ export default async function TwoFactorSetupPage() {
             <Shield aria-hidden="true" className="h-5 w-5" strokeWidth={1.8} />
           </span>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-text">Security &amp; Two-Factor</h1>
-            <p className="text-sm text-text-muted">Choose how you protect your account — Email verification codes, Authenticator app, or both.</p>
+            <h1 className="text-2xl font-bold tracking-tight text-text">{t("pages.security.h1")}</h1>
+            <p className="text-sm text-text-muted">{t("pages.security.intro")}</p>
           </div>
         </div>
       </div>
@@ -49,13 +53,13 @@ export default async function TwoFactorSetupPage() {
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-bold text-text">Authenticator app (TOTP)</h2>
+              <h2 className="text-base font-bold text-text">{t("pages.security.totp.h2")}</h2>
               <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${totpEnabled ? "bg-success-bg text-success" : "bg-bg-subtle text-text-muted"}`}>
-                {totpEnabled ? "Enabled" : "Optional"}
+                {totpEnabled ? t("pages.security.totp.enabled") : t("pages.security.totp.optional")}
               </span>
             </div>
             <p className="mt-1 text-xs text-text-muted">
-              Use Google Authenticator, Authy, or 1Password to generate 6-digit login codes. Turn on or off anytime.
+              {t("pages.security.totp.body")}
             </p>
           </div>
         </div>

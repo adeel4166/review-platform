@@ -1,5 +1,5 @@
 import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToReadableStream } from "react-dom/server";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 // The layout loads next/font (build-time) and reads the CSP nonce from request headers; neither exists in a unit run.
@@ -15,7 +15,12 @@ import Home from "./page";
  */
 describe("home page shell (smoke, SMK-002)", () => {
   let html = "";
-  beforeAll(async () => { html = renderToStaticMarkup(await RootLayout({ children: createElement(Home) })); });
+  // Streaming render waits for async server components (the footer reads the request language), like Next.js does.
+  beforeAll(async () => {
+    const stream = await renderToReadableStream(await RootLayout({ children: createElement(Home) }));
+    await stream.allReady;
+    html = await new Response(stream).text();
+  });
 
   it("declares the document language (WCAG 3.1.1)", () => {
     expect(html).toMatch(/<html lang="en"/);

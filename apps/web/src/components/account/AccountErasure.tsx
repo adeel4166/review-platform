@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { t, type MessageKey } from "@/i18n/en";
+import { type MessageKey } from "@/i18n/en";
+import { useT } from "@/i18n/client";
 import { ApiError, api } from "@/lib/upload";
 import { Dialog } from "../Dialog";
 import { field, secondaryBtn } from "../seller/ui";
@@ -25,6 +26,7 @@ async function signOut(): Promise<void> {
 
 /** Danger zone: re-auth (password + optional 2FA code) + typed handle -> DELETE /api/account -> sign out -> redirect (DEF-LIVE-08). */
 export function AccountErasure({ handle, redirectTo = "/", navigate = (u: string) => window.location.assign(u) }: { handle: string; redirectTo?: string; navigate?: (url: string) => void }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);

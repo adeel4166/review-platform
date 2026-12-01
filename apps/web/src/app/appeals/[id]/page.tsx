@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { t } from "@/i18n/en";
+import { getT } from "@/i18n/server";
 import { getOwnAppeal } from "@/server/appeals";
 import { appealDeps } from "@/server/appeal-deps";
 import { pageUser } from "@/server/page-auth";
@@ -7,12 +7,16 @@ import { WithdrawAppeal } from "@/components/appeals/WithdrawAppeal";
 import { dateText } from "@/components/appeals/format";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: `${t("appeal.status.h1")} · ${t("app.name")}` };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: `${t("appeal.status.h1")} · ${t("app.name")}` };
+}
 
 const STEPS = ["SUBMITTED", "IN_REVIEW", "DECIDED"] as const;
 
 /** 11.3 confirmation (`?received=1`), 11.4 status and 11.5 outcome in one page. No automatic outcome ever. */
 export default async function AppealPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ received?: string }> }) {
+  const t = await getT();
   const { id } = await params;
   const { received } = await searchParams;
   const user = await pageUser(`/appeals/${id}`);

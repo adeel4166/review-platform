@@ -132,10 +132,10 @@ describe("staff screens", () => {
 });
 
 describe("trust, profile, notifications", () => {
-  it("shows the band as text, never a number", () => {
-    const html = renderToStaticMarkup(createElement(TrustBand, { band: "HIGH" }));
+  it("shows the band as text, never a number", async () => {
+    const html = renderToStaticMarkup(await TrustBand({ band: "HIGH" }));
     expect(html).toContain("Trust: High");
-    expect(renderToStaticMarkup(createElement(TrustBand, { band: "weird" }))).toContain("Trust: New");
+    expect(renderToStaticMarkup(await TrustBand({ band: "weird" }))).toContain("Trust: New");
   });
   it("mandatory notification types are locked in the view model", () => {
     const rows = [{ type: "CONTENT_REJECTED", channel: "EMAIL" as const, enabled: true, mandatory: true }, { type: "NEW_FOLLOWER", channel: "EMAIL" as const, enabled: false, mandatory: false }];
@@ -143,7 +143,10 @@ describe("trust, profile, notifications", () => {
     expect(notifHref({ type: "CONTENT_REJECTED", entityType: "ModerationCase", entityId: "c1" })).toBe("/decisions/c1");
   });
   it("maps profile errors", () => expect(profileErrorKey(new ApiError(409, "handle_taken"))).toBe("profile.err.taken"));
-  it.each([["trust", TrustBand, { band: "MEDIUM" }], ["notifications", NotificationCenter, {}], ["follow", FollowButton, { userId: "u", handle: "h", followId: null }], ["profile editor", ProfileEditor, { initial: { handle: "me", displayName: "Me", bio: null } }]] as const)("%s is accessible", async (_n, C, props) => {
+  it("trust is accessible", async () => {
+    expect(await check(await TrustBand({ band: "MEDIUM" }))).toHaveNoViolations();
+  });
+  it.each([["notifications", NotificationCenter, {}], ["follow", FollowButton, { userId: "u", handle: "h", followId: null }], ["profile editor", ProfileEditor, { initial: { handle: "me", displayName: "Me", bio: null } }]] as const)("%s is accessible", async (_n, C, props) => {
     expect(await check(createElement(C as never, props as never))).toHaveNoViolations();
   });
 });

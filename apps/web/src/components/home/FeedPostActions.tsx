@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Bookmark, Check, Heart, MessageCircle, Share2 } from "lucide-react";
+import { useT } from "@/i18n/client";
 
 const STORAGE_KEY = "rp-saved-reviews";
 
@@ -18,6 +19,7 @@ function readSaved(): string[] {
 
 /** Instagram-style post action row: Heart (helpful), Comment/Replies link, Share link, and Bookmark (localStorage save). */
 export function FeedPostActions({ reviewId, productSlug, helpfulCount }: { reviewId: string; productSlug: string; helpfulCount: number }) {
+  const t = useT();
   const [saved, setSaved] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -48,7 +50,7 @@ export function FeedPostActions({ reviewId, productSlug, helpfulCount }: { revie
       <div className="flex items-center gap-4">
         <Link
           href={`/products/${productSlug}#rv-${reviewId}`}
-          aria-label={`Mark review helpful (${helpfulCount})`}
+          aria-label={t("feed.review.helpful", { count: helpfulCount })}
           className="inline-flex min-h-target items-center gap-1.5 text-sm font-medium text-text transition-colors hover:text-link motion-reduce:transition-none"
         >
           <Heart aria-hidden="true" className="apx-like h-5 w-5" />
@@ -56,7 +58,7 @@ export function FeedPostActions({ reviewId, productSlug, helpfulCount }: { revie
         </Link>
         <Link
           href={`/products/${productSlug}#reviews`}
-          aria-label="View replies and discussion"
+          aria-label={t("feed.review.replies")}
           className="inline-flex min-h-target items-center text-text transition-colors hover:text-link motion-reduce:transition-none"
         >
           <MessageCircle aria-hidden="true" className="h-5 w-5 text-primary-hover" />
@@ -64,7 +66,7 @@ export function FeedPostActions({ reviewId, productSlug, helpfulCount }: { revie
         <button
           type="button"
           onClick={share}
-          aria-label={copied ? "Link copied" : "Copy review link"}
+          aria-label={copied ? t("feed.linkCopied") : t("feed.review.copyLink")}
           className="inline-flex min-h-target items-center gap-1 text-text transition-colors hover:text-link motion-reduce:transition-none"
         >
           {copied ? <Check aria-hidden="true" className="h-5 w-5 text-success" /> : <Share2 aria-hidden="true" className="h-5 w-5" />}
@@ -74,7 +76,7 @@ export function FeedPostActions({ reviewId, productSlug, helpfulCount }: { revie
         type="button"
         onClick={toggleSave}
         aria-pressed={saved}
-        aria-label={saved ? "Remove from saved" : "Save review"}
+        aria-label={saved ? t("feed.removeSaved") : t("feed.review.save")}
         className={`inline-flex min-h-target items-center transition-colors motion-reduce:transition-none ${saved ? "text-link" : "text-text hover:text-link"}`}
       >
         <Bookmark aria-hidden="true" className={`h-5 w-5 ${saved ? "fill-current" : ""}`} />

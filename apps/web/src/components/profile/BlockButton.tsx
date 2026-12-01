@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import { Ban } from "lucide-react";
+import { useT } from "@/i18n/client";
 
 /** Block / unblock another member (PUT / DELETE /api/blocks/:userId). Blocking also stops them following you. */
 export function BlockButton({ userId, handle, initiallyBlocked }: { userId: string; handle: string; initiallyBlocked: boolean }) {
+  const t = useT();
   const [blocked, setBlocked] = useState(initiallyBlocked);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -23,21 +25,21 @@ export function BlockButton({ userId, handle, initiallyBlocked }: { userId: stri
     <div className="col-span-2 flex flex-wrap items-center gap-2 text-xs text-text-muted">
       {blocked ? (
         <>
-          <span>You blocked @{handle}.</span>
-          <button type="button" disabled={busy} onClick={() => toggle(false)} className={`${small} bg-bg-subtle text-text hover:bg-border`}>Unblock</button>
+          <span>{t("profile.block.blocked", { handle })}</span>
+          <button type="button" disabled={busy} onClick={() => toggle(false)} className={`${small} bg-bg-subtle text-text hover:bg-border`}>{t("profile.block.unblock")}</button>
         </>
       ) : confirming ? (
         <>
-          <span>Block @{handle}? They won&apos;t be able to follow you.</span>
-          <button type="button" disabled={busy} onClick={() => toggle(true)} className={`${small} bg-danger text-white hover:opacity-90`}>Block</button>
-          <button type="button" onClick={() => setConfirming(false)} className={`${small} bg-bg-subtle text-text hover:bg-border`}>Cancel</button>
+          <span>{t("profile.block.confirm", { handle })}</span>
+          <button type="button" disabled={busy} onClick={() => toggle(true)} className={`${small} bg-danger text-white hover:opacity-90`}>{t("profile.block.block")}</button>
+          <button type="button" onClick={() => setConfirming(false)} className={`${small} bg-bg-subtle text-text hover:bg-border`}>{t("profile.block.cancel")}</button>
         </>
       ) : (
         <button type="button" onClick={() => setConfirming(true)} className={`${small} text-text-muted hover:bg-bg-subtle hover:text-danger`}>
-          <Ban aria-hidden="true" className="h-3.5 w-3.5" /> Block
+          <Ban aria-hidden="true" className="h-3.5 w-3.5" /> {t("profile.block.block")}
         </button>
       )}
-      {error && <span role="alert" className="text-danger">Could not update. Please try again.</span>}
+      {error && <span role="alert" className="text-danger">{t("profile.block.error")}</span>}
     </div>
   );
 }

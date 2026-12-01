@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { ChevronDown, Sparkles } from "lucide-react";
-import { t } from "@/i18n/en";
+import { useT } from "@/i18n/client";
 
 export interface AiSummaryData { pros: string[]; cons: string[]; overview: string; sourceReviewCount: number }
 
@@ -11,6 +11,7 @@ export interface AiSummaryData { pros: string[]; cons: string[]; overview: strin
  * label is always visible, also while collapsed; pros/cons are text lists with +/− glyphs (never colour alone).
  */
 export function AiSummaryCard({ summary }: { summary: AiSummaryData | null | undefined }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const panelId = useId();
   if (!summary || (summary.pros.length === 0 && summary.cons.length === 0 && !summary.overview)) return null;

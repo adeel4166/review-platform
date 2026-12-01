@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { t, type MessageKey } from "@/i18n/en";
+import { type MessageKey } from "@/i18n/en";
+import { useT } from "@/i18n/client";
 import { ApiError, api } from "@/lib/upload";
 import { field, primaryBtn, secondaryBtn } from "./ui";
 
@@ -27,6 +28,7 @@ function errorKey(e: unknown): MessageKey {
  * seller; every rule is enforced again by the API. A new or edited reply is PENDING until moderation approves it.
  */
 export function SellerReplyBox({ reviewId, reviewer, sellerName, initial }: { reviewId: string; reviewer: string; sellerName: string; initial: OwnReply | null }) {
+  const t = useT();
   const router = useRouter();
   const [reply, setReply] = useState<OwnReply | null>(initial);
   const [editing, setEditing] = useState(false);

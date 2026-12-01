@@ -23,10 +23,13 @@ import { SellerProductsPanel, type SellerProductItem } from "@/components/seller
 import { OwnershipPanel } from "@/components/seller/OwnershipPanel";
 import { TeamPanel } from "@/components/seller/TeamPanel";
 import { Badge } from "@/components/ui/Badge";
-import { t } from "@/i18n/en";
+import { getT } from "@/i18n/server";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: `Seller Business Hub · ${t("app.name")}` };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: `${t("pages.sellerHub.metaTitle")} · ${t("app.name")}` };
+}
 
 type HubView = "overview" | "products" | "reviews" | "team";
 
@@ -42,6 +45,7 @@ export default async function SellerDashboardPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ view?: string }>;
 }) {
+  const t = await getT();
   const { id } = await params;
   const sp = await searchParams;
   const s = await auth();
@@ -141,7 +145,7 @@ export default async function SellerDashboardPage({
     <main className="mx-auto max-w-[1220px] px-4 py-6 md:px-6 md:py-8">
       <div className="grid items-start gap-6 lg:grid-cols-[240px_1fr]">
         {/* Dedicated Business Portal Left Sidebar */}
-        <aside aria-label="Seller Hub navigation" className="space-y-4 lg:sticky lg:top-20">
+        <aside aria-label={t("pages.sellerNav.label")} className="space-y-4 lg:sticky lg:top-20">
           <div className="rounded-lg bg-surface p-4 shadow-sm">
             <div className="flex items-center gap-3">
               <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-subtle text-link">
@@ -153,7 +157,7 @@ export default async function SellerDashboardPage({
                   {verified ? (
                     <SellerVerifiedBadge domain={seller.verifiedDomain!} />
                   ) : (
-                    <Badge variant="neutral">{openClaim ? "Pending" : "Unverified"}</Badge>
+                    <Badge variant="neutral">{openClaim ? t("pages.sellerHub.pending") : t("pages.sellerHub.unverified")}</Badge>
                   )}
                 </div>
               </div>
@@ -162,32 +166,32 @@ export default async function SellerDashboardPage({
               href={`/sellers/${seller.slug}`}
               className="mt-3.5 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-bg-subtle text-xs font-semibold text-text transition-colors hover:bg-surface"
             >
-              <span>Public storefront</span>
+              <span>{t("pages.sellerHub.storefront")}</span>
               <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
             </Link>
           </div>
 
           <nav className="space-y-1 rounded-lg bg-surface p-2 shadow-sm">
             <Link href={`/seller/${seller.id}`} className={navItem(view === "overview")}>
-              <span className="flex items-center gap-2.5"><BarChart3 className="h-4 w-4" />Overview</span>
+              <span className="flex items-center gap-2.5"><BarChart3 className="h-4 w-4" />{t("seller.dash.overview")}</span>
             </Link>
             <Link href={`/seller/${seller.id}?view=products`} className={navItem(view === "products")}>
-              <span className="flex items-center gap-2.5"><Package className="h-4 w-4" />Products &amp; Links</span>
+              <span className="flex items-center gap-2.5"><Package className="h-4 w-4" />{t("pages.sellerNav.products")}</span>
               <span className="rounded-full bg-bg-subtle px-2 py-0.5 text-[11px] font-bold tabular-nums text-text-muted">{products.length}</span>
             </Link>
             <Link href={`/seller/${seller.id}?view=reviews`} className={navItem(view === "reviews")}>
-              <span className="flex items-center gap-2.5"><MessageSquare className="h-4 w-4" />Customer Reviews</span>
+              <span className="flex items-center gap-2.5"><MessageSquare className="h-4 w-4" />{t("pages.sellerNav.reviews")}</span>
               <span className="rounded-full bg-bg-subtle px-2 py-0.5 text-[11px] font-bold tabular-nums text-text-muted">{brandReviews.length}</span>
             </Link>
             <Link href={`/seller/${seller.id}?view=team`} className={navItem(view === "team")}>
-              <span className="flex items-center gap-2.5"><Users className="h-4 w-4" />Team &amp; Access</span>
+              <span className="flex items-center gap-2.5"><Users className="h-4 w-4" />{t("pages.sellerNav.team")}</span>
             </Link>
             <Link href={`/seller/${seller.id}/analytics`} className={navItem(false)}>
-              <span className="flex items-center gap-2.5"><BarChart3 className="h-4 w-4" />Analytics</span>
+              <span className="flex items-center gap-2.5"><BarChart3 className="h-4 w-4" />{t("pages.analytics.h1")}</span>
             </Link>
             {d.canManage && (
               <Link href={`/seller/${seller.id}/verification`} className={navItem(false)}>
-                <span className="flex items-center gap-2.5"><ShieldCheck className="h-4 w-4" />Brand Verification</span>
+                <span className="flex items-center gap-2.5"><ShieldCheck className="h-4 w-4" />{t("pages.sellerNav.verification")}</span>
               </Link>
             )}
           </nav>
@@ -198,32 +202,32 @@ export default async function SellerDashboardPage({
           {view === "overview" && (
             <>
               {/* 4 Business KPI Cards */}
-              <section aria-label="Business metrics" className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+              <section aria-label={t("pages.sellerHub.metrics")} className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
                 <div className="rounded-lg bg-surface p-4 shadow-sm">
                   <p className="flex items-center gap-1.5 text-xs font-medium text-text-muted">
                     <Package aria-hidden="true" className="h-3.5 w-3.5 text-link" />
-                    Listed products
+                    {t("pages.sellerHub.listed")}
                   </p>
                   <p className="mt-2 text-2xl font-bold tabular-nums text-text">{products.length}</p>
                 </div>
                 <div className="rounded-lg bg-surface p-4 shadow-sm">
                   <p className="flex items-center gap-1.5 text-xs font-medium text-text-muted">
                     <MousePointerClick aria-hidden="true" className="h-3.5 w-3.5 text-link" />
-                    Outbound store clicks
+                    {t("pages.sellerHub.clicks")}
                   </p>
                   <p className="mt-2 text-2xl font-bold tabular-nums text-text">{totalClicks}</p>
                 </div>
                 <div className="rounded-lg bg-surface p-4 shadow-sm">
                   <p className="flex items-center gap-1.5 text-xs font-medium text-text-muted">
                     <Star aria-hidden="true" className="h-3.5 w-3.5 text-star" />
-                    Average rating
+                    {t("pages.analytics.avgRating")}
                   </p>
                   <p className="mt-2 text-2xl font-bold tabular-nums text-text">{avgRating > 0 ? avgRating.toFixed(1) : "—"}</p>
                 </div>
                 <div className="rounded-lg bg-surface p-4 shadow-sm">
                   <p className="flex items-center gap-1.5 text-xs font-medium text-text-muted">
                     <BadgeCheck aria-hidden="true" className="h-3.5 w-3.5 text-success" />
-                    Total reviews
+                    {t("pages.sellerHub.totalReviews")}
                   </p>
                   <p className="mt-2 text-2xl font-bold tabular-nums text-text">{totalReviews}</p>
                 </div>
@@ -232,8 +236,8 @@ export default async function SellerDashboardPage({
               {/* Rating Breakdown & Quick Actions */}
               <div className="grid gap-6 md:grid-cols-12">
                 <section className="rounded-lg bg-surface p-5 shadow-sm md:col-span-7">
-                  <h2 className="text-sm font-bold text-text">Rating distribution</h2>
-                  <p className="mt-0.5 text-xs text-text-muted">Customer sentiment across all listed products.</p>
+                  <h2 className="text-sm font-bold text-text">{t("pages.sellerHub.distribution")}</h2>
+                  <p className="mt-0.5 text-xs text-text-muted">{t("pages.sellerHub.distribution.body")}</p>
                   <ul className="mt-4 space-y-2.5">
                     {starCounts.map(({ star, count }) => {
                       const pct = brandReviews.length > 0 ? Math.round((count / brandReviews.length) * 100) : 0;
@@ -252,23 +256,23 @@ export default async function SellerDashboardPage({
 
                 <section className="flex flex-col justify-between rounded-lg bg-surface p-5 shadow-sm md:col-span-5">
                   <div>
-                    <h2 className="text-sm font-bold text-text">Quick actions</h2>
-                    <p className="mt-0.5 text-xs text-text-muted">Grow your storefront and drive verified buyers to your external store.</p>
+                    <h2 className="text-sm font-bold text-text">{t("pages.sellerHub.quick")}</h2>
+                    <p className="mt-0.5 text-xs text-text-muted">{t("pages.sellerHub.quick.body")}</p>
                   </div>
                   <div className="mt-4 space-y-2">
                     <Link href={`/seller/${seller.id}?view=products`} className="flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-primary text-xs font-semibold text-on-primary hover:bg-primary-hover">
                       <Package className="h-4 w-4" />
-                      Manage products &amp; buy links
+                      {t("pages.sellerHub.manageProducts")}
                     </Link>
                     {!verified && d.canManage && (
                       <Link href={`/seller/${seller.id}/verification`} className="flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-bg-subtle text-xs font-semibold text-text hover:bg-surface">
                         <ShieldCheck className="h-4 w-4 text-link" />
-                        Verify brand domain
+                        {t("pages.sellerHub.verifyDomain")}
                       </Link>
                     )}
                     <Link href={`/seller/${seller.id}?view=reviews`} className="flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-surface text-xs font-semibold text-text hover:bg-bg-subtle">
                       <MessageSquare className="h-4 w-4" />
-                      Respond to reviews
+                      {t("pages.sellerHub.respond")}
                     </Link>
                   </div>
                 </section>
@@ -297,13 +301,13 @@ export default async function SellerDashboardPage({
 
           {view === "reviews" && (
             <section className="rounded-lg bg-surface p-5 shadow-sm sm:p-6">
-              <h2 className="text-xl font-bold tracking-tight text-text">Customer Reviews ({brandReviews.length})</h2>
-              <p className="mt-0.5 text-xs text-text-muted">Read verified customer feedback and reply officially on any product page.</p>
+              <h2 className="text-xl font-bold tracking-tight text-text">{t("pages.sellerNav.reviews")} ({brandReviews.length})</h2>
+              <p className="mt-0.5 text-xs text-text-muted">{t("pages.sellerHub.reviews.body")}</p>
               {brandReviews.length === 0 ? (
                 <div className="mt-5 rounded-xl border border-dashed border-border bg-bg-subtle/40 px-6 py-10 text-center">
                   <MessageSquare aria-hidden="true" className="mx-auto h-8 w-8 text-text-muted" strokeWidth={1.5} />
-                  <p className="mt-2 text-sm font-semibold text-text">No customer reviews yet</p>
-                  <p className="mt-1 text-xs text-text-muted">Once buyers review your listed products, they will appear here.</p>
+                  <p className="mt-2 text-sm font-semibold text-text">{t("pages.sellerHub.reviews.empty")}</p>
+                  <p className="mt-1 text-xs text-text-muted">{t("pages.sellerHub.reviews.emptyBody")}</p>
                 </div>
               ) : (
                 <ul className="mt-5 divide-y divide-border">
@@ -316,11 +320,11 @@ export default async function SellerDashboardPage({
                             {r.rating}.0
                           </span>
                           <Link href={`/u/${r.author.handle}`} className="font-semibold text-text hover:underline">@{r.author.handle}</Link>
-                          <span className="text-text-muted">on {r.product.name}</span>
-                          {r.verifiedPurchaseAt && <Badge variant="verified">Verified</Badge>}
+                          <span className="text-text-muted">{t("pages.sellerHub.on", { product: r.product.name })}</span>
+                          {r.verifiedPurchaseAt && <Badge variant="verified">{t("pages.sellerHub.verified")}</Badge>}
                         </div>
                         <Link href={`/products/${r.product.slug}#rv-${r.id}`} className="text-xs font-semibold text-link hover:underline">
-                          View &amp; Reply →
+                          {t("pages.sellerHub.viewReply")}
                         </Link>
                       </div>
                       <h3 className="mt-1.5 text-sm font-semibold text-text">{r.title}</h3>
@@ -345,7 +349,7 @@ export default async function SellerDashboardPage({
               {d.canRemove && (
                 <details className="mt-6 border-t border-border pt-4">
                   <summary className="cursor-pointer text-xs font-semibold text-text-muted hover:text-text">
-                    Advanced: Ownership transfer settings
+                    {t("pages.sellerHub.advanced")}
                   </summary>
                   <div className="mt-3">
                     <OwnershipPanel sellerId={seller.id} selfId={d.selfId} members={d.members} />

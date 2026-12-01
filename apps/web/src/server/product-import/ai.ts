@@ -155,6 +155,37 @@ export async function generateListing(p: AmazonProductData, opts: AiOptions): Pr
   return { provider: "NONE", listing: null };
 }
 
+/**
+ * Any JSON task through the same providers as the listing copy (Gemini first, then each Groq model). Returns the raw JSON text
+ * of the first provider that answers, or null. Never throws. Used by review translation (server/review-translate.ts).
+ */
+export async function generateJsonText(prompt: { system: string; user: string }, opts: AiOptions): Promise<{ provider: ImportAi; text: string } | null> {
+  const env = opts.env ?? process.env;
+  const fetchImpl = opts.fetchImpl ?? fetch;
+  const geminiKey = env.GEMINI_API_KEY?.trim();
+  if (geminiKey && opts.geminiAllowed) {
+    try {
+      const text = await callGemini(geminiKey, env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL, prompt, fetchImpl);
+      if (text) return { provider: "GEMINI", text };
+    } catch (e) {
+      console.warn("ai: gemini unavailable, falling back to groq", e instanceof ProviderError ? e.status : e instanceof Error ? e.name : "error");
+    }
+  }
+  const groqKey = env.GROQ_API_KEY?.trim();
+  if (groqKey) {
+    const models = env.GROQ_MODELS?.split(",").map((m) => m.trim()).filter(Boolean) ?? DEFAULT_GROQ_MODELS;
+    for (const model of models.length ? models : DEFAULT_GROQ_MODELS) {
+      try {
+        const text = await callGroq(groqKey, model, prompt, fetchImpl);
+        if (text) return { provider: "GROQ", text };
+      } catch (e) {
+        console.warn("ai: groq model failed, trying next", model, e instanceof ProviderError ? e.status : e instanceof Error ? e.name : "error");
+      }
+    }
+  }
+  return null;
+}
+
 export const aiConfigured = (env: Record<string, string | undefined> = process.env) => ({
   gemini: !!env.GEMINI_API_KEY?.trim(),
   groq: !!env.GROQ_API_KEY?.trim(),

@@ -3,7 +3,9 @@ import type { Metadata } from "next";
 import { siteUrl } from "@/server/seo";
 import { headers } from "next/headers";
 import { Karla } from "next/font/google";
-import { t } from "@/i18n/en";
+import { dirFor, getLocale, getT } from "@/i18n/server";
+import { LocaleProvider } from "@/i18n/client";
+import { MESSAGES } from "@/i18n/messages";
 import { EmailVerificationBanner } from "@/components/seller/EmailVerificationBanner";
 import { SiteFooter } from "@/components/SiteFooter";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
@@ -17,13 +19,16 @@ const karla = Karla({ subsets: ["latin"], display: "swap", variable: "--font-kar
 const karlaExt = Karla({ subsets: ["latin-ext"], display: "swap", preload: false, variable: "--font-karla-ext", adjustFontFallback: false });
 
 const origin = siteUrl();
-export const metadata: Metadata = {
-  title: t("app.name"),
-  description: `${t("home.tagline")} ${t("home.sub")}`,
-  ...(origin ? { metadataBase: new URL(origin) } : {}),
-  openGraph: { siteName: t("app.name"), type: "website", locale: "en", title: t("app.name"), description: `${t("home.tagline")} ${t("home.sub")}` },
-  twitter: { card: "summary_large_image" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
+  return {
+    title: t("app.name"),
+    description: `${t("home.tagline")} ${t("home.sub")}`,
+    ...(origin ? { metadataBase: new URL(origin) } : {}),
+    openGraph: { siteName: t("app.name"), type: "website", locale, title: t("app.name"), description: `${t("home.tagline")} ${t("home.sub")}` },
+    twitter: { card: "summary_large_image" },
+  };
+}
 export const viewport = {
   width: "device-width",
   initialScale: 1,
@@ -35,9 +40,11 @@ export const viewport = {
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const nonce = (await headers()).get("x-nonce") ?? undefined;
+  const [locale, t] = await Promise.all([getLocale(), getT()]);
   return (
-    <html lang="en" className={`${karla.variable} ${karlaExt.variable}`} suppressHydrationWarning>
+    <html lang={locale} dir={dirFor(locale)} className={`${karla.variable} ${karlaExt.variable}`} suppressHydrationWarning>
       <body className="bg-bg text-text antialiased">
+        <LocaleProvider locale={locale} messages={MESSAGES[locale]}>
         <Providers nonce={nonce}>
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-surface focus:p-3">
           {t("nav.skip")}
@@ -48,6 +55,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           </AppShell>
         </ToastProvider>
         </Providers>
+        </LocaleProvider>
       </body>
     </html>
   );

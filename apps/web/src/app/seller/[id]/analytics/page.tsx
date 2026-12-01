@@ -6,15 +6,19 @@ import { getSellerDashboard } from "@/server/seller-views";
 import { effectivePlan, sellerAnalytics } from "@/server/business-plans";
 import { PlanUpgradeButton } from "@/components/seller/PlanUpgradeButton";
 import { safepayConfig } from "@/server/billing/safepay";
-import { t } from "@/i18n/en";
+import { getT } from "@/i18n/server";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: `Business analytics · ${t("app.name")}` };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: `${t("pages.analytics.metaTitle")} · ${t("app.name")}` };
+}
 
 const card = "rounded-lg bg-surface p-5 shadow-sm";
 
 /** Business analytics: totals for every plan, 30-day trends and per-product numbers on Pro. Members of the business only. */
 export default async function SellerAnalyticsPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ billing?: string }> }) {
+  const t = await getT();
   const { id } = await params;
   const billing = (await searchParams).billing;
   const s = await auth();
@@ -32,27 +36,27 @@ export default async function SellerAnalyticsPage({ params, searchParams }: { pa
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <Link href={`/seller/${id}`} className="text-sm font-semibold text-link hover:underline">← {d.seller.name}</Link>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-text">Analytics</h1>
-          <p className="mt-1 text-sm text-text-muted">Counted from moderated public reviews and real shopper clicks (bots and repeat clicks excluded).</p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-text">{t("pages.analytics.h1")}</h1>
+          <p className="mt-1 text-sm text-text-muted">{t("pages.analytics.intro")}</p>
         </div>
         <span className={`rounded-full px-3 py-1 text-xs font-bold ${plan === "PRO" ? "bg-primary text-on-primary" : "bg-bg-subtle text-text-muted"}`}>
-          {plan === "PRO" ? `Pro${row?.planUntil ? ` · until ${row.planUntil.toISOString().slice(0, 10)}` : ""}` : "Free plan"}
+          {plan === "PRO" ? `Pro${row?.planUntil ? ` · ${t("pages.analytics.until", { date: row.planUntil.toISOString().slice(0, 10) })}` : ""}` : t("pages.analytics.freePlan")}
         </span>
       </div>
 
       {billing === "return" && plan !== "PRO" && (
-        <p role="status" className="rounded-lg bg-info-bg px-4 py-3 text-sm text-info">Thanks! We are waiting for Safepay to confirm your payment. Pro switches on automatically within a few minutes; refresh this page to check.</p>
+        <p role="status" className="rounded-lg bg-info-bg px-4 py-3 text-sm text-info">{t("pages.analytics.billing.waiting")}</p>
       )}
-      {billing === "return" && plan === "PRO" && <p role="status" className="rounded-lg bg-success-bg px-4 py-3 text-sm text-success">Payment confirmed. Welcome to Pro!</p>}
-      {billing === "cancelled" && <p role="status" className="rounded-lg bg-bg-subtle px-4 py-3 text-sm text-text-muted">Checkout cancelled. You have not been charged.</p>}
+      {billing === "return" && plan === "PRO" && <p role="status" className="rounded-lg bg-success-bg px-4 py-3 text-sm text-success">{t("pages.analytics.billing.confirmed")}</p>}
+      {billing === "cancelled" && <p role="status" className="rounded-lg bg-bg-subtle px-4 py-3 text-sm text-text-muted">{t("pages.analytics.billing.cancelled")}</p>}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         {([
-          ["Live products", String(a.totals.products)],
-          ["Published reviews", String(a.totals.reviews)],
-          ["Average rating", a.totals.averageRating === null ? "—" : `${a.totals.averageRating} / 5`],
-          ["Verified purchases", a.totals.verifiedShare === null ? "—" : `${a.totals.verifiedShare}%`],
-          ["Store clicks (all time)", String(a.totals.clicks)],
+          [t("pages.analytics.liveProducts"), String(a.totals.products)],
+          [t("pages.transparency.published"), String(a.totals.reviews)],
+          [t("pages.analytics.avgRating"), a.totals.averageRating === null ? "—" : `${a.totals.averageRating} / 5`],
+          [t("pages.transparency.verified"), a.totals.verifiedShare === null ? "—" : `${a.totals.verifiedShare}%`],
+          [t("pages.analytics.clicksAll"), String(a.totals.clicks)],
         ] as const).map(([label, value]) => (
           <div key={label} className={card}>
             <p className="text-xs font-semibold text-text-muted">{label}</p>
@@ -64,11 +68,11 @@ export default async function SellerAnalyticsPage({ params, searchParams }: { pa
       {a.daily && a.perProduct ? (
         <>
           <section aria-labelledby="trend-h" className={card}>
-            <h2 id="trend-h" className="text-base font-bold text-text">Last 30 days</h2>
-            <p className="mt-1 text-xs text-text-muted">Store clicks per day (bars) and newly published reviews (number under each day).</p>
-            <ol className="mt-4 flex h-40 items-end gap-1" aria-label="Daily store clicks">
+            <h2 id="trend-h" className="text-base font-bold text-text">{t("pages.analytics.last30")}</h2>
+            <p className="mt-1 text-xs text-text-muted">{t("pages.analytics.last30.body")}</p>
+            <ol className="mt-4 flex h-40 items-end gap-1" aria-label={t("pages.analytics.dailyLabel")}>
               {a.daily.map((x) => (
-                <li key={x.day} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1" title={`${x.day}: ${x.clicks} clicks, ${x.reviews} reviews`}>
+                <li key={x.day} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1" title={t("pages.analytics.dayTitle", { day: x.day, clicks: x.clicks, reviews: x.reviews })}>
                   <span className="w-full rounded-t bg-primary" style={{ height: `${Math.round((x.clicks / maxClicks) * 100)}%`, minHeight: x.clicks ? 2 : 0 }} />
                   <span className="text-[9px] tabular-nums text-text-muted">{x.reviews || ""}</span>
                 </li>
@@ -78,11 +82,11 @@ export default async function SellerAnalyticsPage({ params, searchParams }: { pa
           </section>
 
           <section aria-labelledby="pp-h" className={card}>
-            <h2 id="pp-h" className="text-base font-bold text-text">By product</h2>
+            <h2 id="pp-h" className="text-base font-bold text-text">{t("pages.analytics.byProduct")}</h2>
             <div className="mt-3 overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="text-left text-xs text-text-muted">
-                  <tr><th className="py-2 pe-3">Product</th><th className="py-2 pe-3">Rating</th><th className="py-2 pe-3">Reviews</th><th className="py-2 pe-3">Reviews (30 d)</th><th className="py-2 pe-3">Clicks</th><th className="py-2">Clicks (30 d)</th></tr>
+                  <tr><th className="py-2 pe-3">{t("pages.analytics.col.product")}</th><th className="py-2 pe-3">{t("pages.analytics.col.rating")}</th><th className="py-2 pe-3">{t("pages.analytics.col.reviews")}</th><th className="py-2 pe-3">{t("pages.analytics.col.reviews30")}</th><th className="py-2 pe-3">{t("pages.analytics.col.clicks")}</th><th className="py-2">{t("pages.analytics.col.clicks30")}</th></tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {a.perProduct.map((p) => (
@@ -102,13 +106,12 @@ export default async function SellerAnalyticsPage({ params, searchParams }: { pa
         </>
       ) : (
         <section className={card}>
-          <h2 className="text-base font-bold text-text">See trends with Pro</h2>
+          <h2 className="text-base font-bold text-text">{t("pages.analytics.pro.h2")}</h2>
           <p className="mt-1 max-w-reading text-sm text-text-muted">
-            Pro adds daily store clicks and reviews for the last 30 days and a breakdown per product. Your reviews, ratings and their order
-            are never affected by your plan. <Link href="/business/pricing" className="font-semibold text-link hover:underline">Compare plans</Link>
+            {t("pages.analytics.pro.body")} <Link href="/business/pricing" className="font-semibold text-link hover:underline">{t("pages.analytics.pro.compare")}</Link>
           </p>
           <div className="mt-4">
-            {isOwner ? <PlanUpgradeButton sellerId={id} requested={!!row?.planRequestedAt} checkoutEnabled={!!safepayConfig()} /> : <p className="text-sm text-text-muted">Ask the business owner to upgrade.</p>}
+            {isOwner ? <PlanUpgradeButton sellerId={id} requested={!!row?.planRequestedAt} checkoutEnabled={!!safepayConfig()} /> : <p className="text-sm text-text-muted">{t("pages.analytics.askOwner")}</p>}
           </div>
         </section>
       )}

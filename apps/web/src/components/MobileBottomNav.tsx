@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CircleUserRound, House, Plus, Search, ShoppingBag, type LucideIcon } from "lucide-react";
+import { useT } from "@/i18n/client";
 import { useSessionUser } from "@/lib/use-session-user";
 import { Avatar } from "@/components/ui/Avatar";
 
@@ -13,6 +14,7 @@ import { Avatar } from "@/components/ui/Avatar";
  * the top-bar menu sheet. Safe-area aware.
  */
 export function MobileBottomNav() {
+  const t = useT();
   const pathname = usePathname() || "/";
   const session = useSessionUser();
   const signedIn = session.kind === "in";
@@ -20,7 +22,7 @@ export function MobileBottomNav() {
   const profileActive = signedIn && session.user.handle ? pathname === `/u/${session.user.handle}` || pathname.startsWith("/account/profile") : pathname.startsWith("/account/profile");
 
   const iconTab = (href: string, label: string, Icon: LucideIcon, active: boolean) => (
-    <li key={label} className="h-full">
+    <li key={href} className="h-full">
       <Link
         href={href}
         aria-label={label}
@@ -37,27 +39,27 @@ export function MobileBottomNav() {
 
   return (
     <nav
-      aria-label="Mobile navigation"
+      aria-label={t("shell.mobileNav")}
       className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
     >
       <ul className="mx-auto grid h-[3.5rem] max-w-md grid-cols-5 items-center px-1">
-        {iconTab("/", "Home", House, pathname === "/")}
-        {iconTab("/search", "Search", Search, pathname.startsWith("/search"))}
+        {iconTab("/", t("shell.nav.home"), House, pathname === "/")}
+        {iconTab("/search", t("shell.nav.search"), Search, pathname.startsWith("/search"))}
         <li className="flex h-full items-center justify-center">
           <Link
             href="/create"
-            aria-label="Create post"
+            aria-label={t("shell.createPost")}
             aria-current={pathname.startsWith("/create") ? "page" : undefined}
             className="inline-flex h-10 w-12 items-center justify-center rounded-[14px] bg-gradient-brand text-white shadow-glow transition-transform active:scale-95 motion-reduce:transition-none"
           >
             <Plus aria-hidden="true" className="h-6 w-6" strokeWidth={2.4} />
           </Link>
         </li>
-        {iconTab("/products", "Shop products", ShoppingBag, pathname.startsWith("/products") || pathname.startsWith("/compare"))}
+        {iconTab("/products", t("shell.shopProducts"), ShoppingBag, pathname.startsWith("/products") || pathname.startsWith("/compare"))}
         <li className="h-full">
           <Link
             href={profileHref}
-            aria-label="Profile"
+            aria-label={t("shell.nav.profile")}
             aria-current={profileActive ? "page" : undefined}
             className="relative flex h-full w-full items-center justify-center active:scale-95"
           >

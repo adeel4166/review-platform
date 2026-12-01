@@ -3,11 +3,13 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Avatar } from "@/components/ui/Avatar";
+import { useT } from "@/i18n/client";
 
 interface Blocked { id: string; handle: string; displayName: string }
 
 /** The signed-in user's block list with unblock (GET /api/me/blocks, DELETE /api/blocks/:userId). */
 export function BlockedUsersList() {
+  const t = useT();
   const [items, setItems] = useState<Blocked[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -29,9 +31,9 @@ export function BlockedUsersList() {
     setBusy(null);
   }
 
-  if (failed) return <p role="alert" className="mt-4 rounded-md bg-danger-bg p-3 text-sm text-danger">Could not load or update your block list. Please try again.</p>;
-  if (!items) return <p className="mt-4 text-sm text-text-muted">Loading…</p>;
-  if (items.length === 0) return <p className="mt-4 rounded-md bg-bg p-4 text-sm text-text-muted">You haven&apos;t blocked anyone. You can block someone from their profile.</p>;
+  if (failed) return <p role="alert" className="mt-4 rounded-md bg-danger-bg p-3 text-sm text-danger">{t("blocks.err")}</p>;
+  if (!items) return <p className="mt-4 text-sm text-text-muted">{t("blocks.loading")}</p>;
+  if (items.length === 0) return <p className="mt-4 rounded-md bg-bg p-4 text-sm text-text-muted">{t("blocks.empty")}</p>;
   return (
     <ul className="mt-4 divide-y divide-border rounded-lg border border-border">
       {items.map((u) => (
@@ -44,7 +46,7 @@ export function BlockedUsersList() {
             </span>
           </Link>
           <button type="button" disabled={busy === u.id} onClick={() => unblock(u)} className="inline-flex h-9 items-center rounded-full bg-bg-subtle px-4 text-xs font-semibold text-text hover:bg-border disabled:opacity-60">
-            Unblock
+            {t("blocks.unblock")}
           </button>
         </li>
       ))}

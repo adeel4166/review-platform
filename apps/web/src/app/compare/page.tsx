@@ -3,19 +3,24 @@ import type { ReactNode } from "react";
 import { Check } from "lucide-react";
 import { db } from "@/server/db";
 import { getImageResolver } from "@/server/storage";
-import { t, type MessageKey } from "@/i18n/en";
+import { type MessageKey } from "@/i18n/en";
+import { getT } from "@/i18n/server";
+import type { T } from "@/i18n/format";
 import { compare } from "@/server/compare";
 import { Stars } from "@/components/Stars";
 import { TrustBand } from "@/components/TrustBand";
 import { ProductThumb, type ProductImageData } from "@/components/ui/ProductCard";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: `${t("compare.h1")} · ${t("app.name")}` };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: `${t("compare.h1")} · ${t("app.name")}` };
+}
 
 type Item = { id: string; unavailable?: true; slug?: string; name?: string; primaryImage?: ProductImageData | null; ratingAverage?: number | null; ratingCount?: number; verifiedRatingAverage?: number | null; verifiedRatingCount?: number; verifiedShare?: number; lowSample?: boolean; histogramPct?: Record<string, number>; specs?: Record<string, unknown>; sellerBand?: string | null; best?: string[]; mergedFrom?: string };
 type Row = { key: string; label: string; strong?: boolean; render: (i: Item) => ReactNode; best?: Set<string> };
 
-const fmt = (v: number | null | undefined) => (v === null || v === undefined ? t("compare.none") : v.toFixed(1));
+const fmt = (t: T, v: number | null | undefined) => (v === null || v === undefined ? t("compare.none") : v.toFixed(1));
 /** Ids holding the highest value (ties all win); nothing is "best" unless at least two products have a value to compare. */
 function topIds(items: Item[], pick: (i: Item) => number | null | undefined): Set<string> {
   const vals = items.filter((i) => !i.unavailable).map((i) => [i.id, pick(i)] as const).filter((e): e is readonly [string, number] => typeof e[1] === "number");
@@ -23,13 +28,14 @@ function topIds(items: Item[], pick: (i: Item) => number | null | undefined): Se
   const max = Math.max(...vals.map((e) => e[1]));
   return new Set(vals.filter((e) => e[1] === max).map((e) => e[0]));
 }
-const BestMark = () => <span data-testid="best" className="ml-2 inline-flex items-center gap-1 rounded-full bg-success-bg px-2 py-0.5 text-xs font-semibold text-success"><Check size={12} strokeWidth={2} aria-hidden="true" />{t("compare.best")}</span>;
-const Cell = ({ i, best, children }: { i: Item; best?: Set<string>; children: ReactNode }) => i.unavailable ? <>—</> : (
-  <span className={best?.has(i.id) ? "rounded-md bg-success-bg/60 px-1.5 py-0.5" : undefined}>{children}{best?.has(i.id) && <BestMark />}</span>
+const BestMark = ({ label }: { label: string }) => <span data-testid="best" className="ml-2 inline-flex items-center gap-1 rounded-full bg-success-bg px-2 py-0.5 text-xs font-semibold text-success"><Check size={12} strokeWidth={2} aria-hidden="true" />{label}</span>;
+const Cell = ({ i, best, bestLabel, children }: { i: Item; best?: Set<string>; bestLabel: string; children: ReactNode }) => i.unavailable ? <>—</> : (
+  <span className={best?.has(i.id) ? "rounded-md bg-success-bg/60 px-1.5 py-0.5" : undefined}>{children}{best?.has(i.id) && <BestMark label={bestLabel} />}</span>
 );
 
 /** 05 comparison (V3-02): 2-4 products from cached aggregates. Desktop = table with sticky image headers; mobile = swipeable snap cards. "Best" is text + icon, never colour alone. */
 export default async function ComparePage({ searchParams }: { searchParams: Promise<{ ids?: string | string[] }> }) {
+  const t = await getT();
   const raw = (await searchParams).ids;
   const ids = (Array.isArray(raw) ? raw.join(",") : raw ?? "");
   let data: { items: Item[]; categoriesDiffer: boolean } | null = null, errorKey: MessageKey | null = null;
@@ -41,8 +47,8 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   const bestVerified = topIds(items, (i) => i.verifiedRatingAverage);
   const rows: Row[] = [
     { key: "rating", label: t("compare.rating"), strong: true, best: bestRating, render: (i) => (
-      <Cell i={i} best={bestRating}><Stars value={Number(i.ratingAverage ?? 0)} /> {fmt(i.ratingAverage)} <span className="text-text-muted">({t("products.reviews", { count: i.ratingCount ?? 0 })})</span>{i.lowSample && <span className="block text-sm" data-testid="low-sample">{t("compare.lowSample")}</span>}</Cell>) },
-    { key: "verified", label: t("compare.verified"), strong: true, best: bestVerified, render: (i) => <Cell i={i} best={bestVerified}>{`${fmt(i.verifiedRatingAverage)} · ${t("compare.verifiedShare", { pct: i.verifiedShare ?? 0 })}`}</Cell> },
+      <Cell i={i} best={bestRating} bestLabel={t("compare.best")}><Stars value={Number(i.ratingAverage ?? 0)} /> {fmt(t, i.ratingAverage)} <span className="text-text-muted">({t("products.reviews", { count: i.ratingCount ?? 0 })})</span>{i.lowSample && <span className="block text-sm" data-testid="low-sample">{t("compare.lowSample")}</span>}</Cell>) },
+    { key: "verified", label: t("compare.verified"), strong: true, best: bestVerified, render: (i) => <Cell i={i} best={bestVerified} bestLabel={t("compare.best")}>{`${fmt(t, i.verifiedRatingAverage)} · ${t("compare.verifiedShare", { pct: i.verifiedShare ?? 0 })}`}</Cell> },
     ...[5, 4, 3, 2, 1].map((s): Row => ({ key: `star${s}`, label: t("compare.star", { n: s }), render: (i) => (i.unavailable ? "—" : `${i.histogramPct?.[String(s)] ?? 0}%`) })),
     { key: "seller", label: t("compare.seller"), render: (i) => (!i.sellerBand ? "—" : <TrustBand band={i.sellerBand} />) },
     ...specKeys.map((k): Row => ({ key: `spec:${k}`, label: k.replace(/_/g, " "), render: (i) => i.unavailable ? "—" : <>{String(i.specs?.[k] ?? t("compare.none"))}{i.best?.includes(k) && <strong data-testid="best"> · {t("compare.best")}</strong>}</> })),

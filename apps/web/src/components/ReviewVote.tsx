@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { t, type MessageKey } from "@/i18n/en";
+import type { MessageKey } from "@/i18n/en";
+import { useT } from "@/i18n/client";
 import { ApiError, api } from "@/lib/upload";
 
 export type VoteValue = "HELPFUL" | "NOT_HELPFUL";
@@ -19,6 +20,7 @@ export function voteErrorKey(e: unknown): MessageKey {
  * `signedIn=false` renders a sign-in link instead of buttons. The API enforces every rule again.
  */
 export function ReviewVote({ reviewId, helpful, notHelpful, myVote, signedIn, loginHref }: { reviewId: string; helpful: number; notHelpful: number; myVote: VoteValue | null; signedIn: boolean; loginHref: string }) {
+  const t = useT();
   const [s, setS] = useState<VoteResult>({ value: myVote, helpfulCount: helpful, notHelpfulCount: notHelpful });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");

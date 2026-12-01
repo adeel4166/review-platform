@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bookmark, Check, Heart, MessageCircle, Send, Trash2 } from "lucide-react";
 import { ReportDialog } from "@/components/ReportDialog";
+import { useT } from "@/i18n/client";
 
 interface CommentItem {
   id: string;
@@ -47,6 +48,7 @@ export function SocialPostActions({
   /** The viewer wrote this post: no report button. */
   isOwn?: boolean;
 }) {
+  const t = useT();
   const router = useRouter();
   const [liked, setLiked] = useState(initialLiked);
   const [likesCount, setLikesCount] = useState(initialLikesCount);
@@ -142,7 +144,7 @@ export function SocialPostActions({
         error?: { message?: string };
       };
       if (!res.ok || !data.comment) {
-        setCommentError(data.error?.message ?? "Could not post comment.");
+        setCommentError(data.error?.message ?? t("feed.comment.failed"));
         return;
       }
       setComments((prev) => [...prev, data.comment!]);
@@ -150,7 +152,7 @@ export function SocialPostActions({
       setDraft("");
       setLoadedComments(true);
     } catch {
-      setCommentError("Network error while posting comment.");
+      setCommentError(t("feed.comment.network"));
     } finally {
       setCommentBusy(false);
     }
@@ -201,7 +203,7 @@ export function SocialPostActions({
     const url = `${window.location.origin}/p/${postId}`;
     if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
       try {
-        await navigator.share({ title: `@${authorHandle}`, text: caption || `Post by @${authorHandle}`, url });
+        await navigator.share({ title: `@${authorHandle}`, text: caption || t("feed.post.by", { handle: authorHandle }), url });
         return;
       } catch {
         // fallback to clipboard
@@ -226,7 +228,7 @@ export function SocialPostActions({
             onClick={onToggleLike}
             disabled={likeBusy}
             aria-pressed={liked}
-            aria-label={liked ? "Unlike post" : "Like post"}
+            aria-label={liked ? t("feed.post.unlike") : t("feed.post.like")}
             className="inline-flex min-h-target items-center gap-1.5 text-sm font-semibold text-text-muted transition-transform active:scale-95 motion-reduce:transition-none"
           >
             <Heart
@@ -241,7 +243,7 @@ export function SocialPostActions({
             type="button"
             onClick={() => setOpenComments((v) => !v)}
             aria-expanded={openComments}
-            aria-label="Toggle comments"
+            aria-label={t("feed.comments.toggle")}
             className="inline-flex min-h-target items-center gap-1.5 text-sm font-semibold text-text-muted transition-colors hover:text-link [&_svg]:text-primary-hover"
           >
             <MessageCircle aria-hidden="true" className="h-5 w-5" strokeWidth={1.8} />
@@ -251,13 +253,13 @@ export function SocialPostActions({
           <button
             type="button"
             onClick={onShare}
-            aria-label="Share post"
+            aria-label={t("feed.post.share")}
             className="inline-flex min-h-target items-center gap-1.5 text-sm font-semibold text-text-muted transition-colors hover:text-text [&_svg]:text-[var(--apx-share)]"
           >
             {copied ? (
               <>
                 <Check aria-hidden="true" className="h-5 w-5 text-success" strokeWidth={2} />
-                <span className="text-xs font-semibold text-success">Copied</span>
+                <span className="text-xs font-semibold text-success">{t("feed.copied")}</span>
               </>
             ) : (
               <Send aria-hidden="true" className="h-5 w-5" strokeWidth={1.8} />
@@ -267,14 +269,14 @@ export function SocialPostActions({
 
         <div className="flex items-center gap-1">
         {!isOwn && (
-          <ReportDialog compact target="post" endpoint={`/api/posts/${encodeURIComponent(postId)}/reports`} reviewId={postId} reviewTitle={`@${authorHandle}'s post`} signedIn={signedIn} loginHref="/login" />
+          <ReportDialog compact target="post" endpoint={`/api/posts/${encodeURIComponent(postId)}/reports`} reviewId={postId} reviewTitle={t("feed.post.reportTitle", { handle: authorHandle })} signedIn={signedIn} loginHref="/login" />
         )}
         <button
           type="button"
           onClick={onToggleSave}
           disabled={saveBusy}
           aria-pressed={saved}
-          aria-label={saved ? "Remove from saved" : "Save post"}
+          aria-label={saved ? t("feed.removeSaved") : t("feed.post.save")}
           className="inline-flex min-h-target items-center justify-center rounded-lg p-1 text-text transition-transform hover:text-text-muted active:scale-95 motion-reduce:transition-none"
         >
           <Bookmark aria-hidden="true" className={`h-5 w-5 ${saved ? "fill-current text-link" : ""}`} strokeWidth={1.8} />
@@ -284,8 +286,8 @@ export function SocialPostActions({
 
       {/* Experience posts ("bought elsewhere" reviews from the composer) are clearly told apart from checked product reviews. */}
       {EXTERNAL_REVIEW.test(caption) && (
-        <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-bg-subtle px-2.5 py-0.5 text-xs font-semibold text-text-muted" title="This is a personal experience post. It is not a moderated product review and its rating does not count towards any product score.">
-          Unverified experience · not a checked product review
+        <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-bg-subtle px-2.5 py-0.5 text-xs font-semibold text-text-muted" title={t("feed.unverified.title")}>
+          {t("feed.unverified")}
         </p>
       )}
 
@@ -306,7 +308,7 @@ export function SocialPostActions({
           onClick={() => setOpenComments(true)}
           className="mt-1.5 text-xs font-medium text-text-muted hover:text-text"
         >
-          View all {commentsCount} {commentsCount === 1 ? "comment" : "comments"}
+          {commentsCount === 1 ? t("feed.comments.viewAllOne", { count: commentsCount }) : t("feed.comments.viewAll", { count: commentsCount })}
         </button>
       )}
 
@@ -314,9 +316,9 @@ export function SocialPostActions({
       {openComments && (
         <div className="mt-4 space-y-3 border-t border-dashed border-border pt-4">
           {!loadedComments ? (
-            <p className="text-xs text-text-muted">Loading comments…</p>
+            <p className="text-xs text-text-muted">{t("feed.comments.loading")}</p>
           ) : comments.length === 0 ? (
-            <p className="text-xs text-text-muted">No comments yet. Be the first to comment.</p>
+            <p className="text-xs text-text-muted">{t("feed.comments.empty")}</p>
           ) : (
             <ul className="max-h-60 space-y-2 overflow-y-auto pe-1">
               {comments.map((c) => (
@@ -329,13 +331,13 @@ export function SocialPostActions({
                   </p>
                   <span className="flex shrink-0 items-center">
                   {c.canReport && (
-                    <ReportDialog compact target="comment" endpoint={`/api/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(c.id)}/reports`} reviewId={c.id} reviewTitle={`@${c.authorHandle}'s comment`} signedIn={signedIn} loginHref="/login" />
+                    <ReportDialog compact target="comment" endpoint={`/api/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(c.id)}/reports`} reviewId={c.id} reviewTitle={t("feed.comment.reportTitle", { handle: c.authorHandle })} signedIn={signedIn} loginHref="/login" />
                   )}
                   {c.canDelete && (
                     <button
                       type="button"
                       onClick={() => onDeleteComment(c.id)}
-                      aria-label="Delete comment"
+                      aria-label={t("feed.comment.delete")}
                       className="shrink-0 p-1 text-text-muted opacity-60 transition-opacity hover:text-danger group-hover:opacity-100"
                     >
                       <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
@@ -350,13 +352,13 @@ export function SocialPostActions({
           {commentError && <p role="alert" className="text-xs text-danger">{commentError}</p>}
 
           <form onSubmit={onPostComment} className="flex items-center gap-2 pt-1">
-            <label htmlFor={`comment-${postId}`} className="sr-only">Add a comment</label>
+            <label htmlFor={`comment-${postId}`} className="sr-only">{t("feed.comment.add")}</label>
             <input
               id={`comment-${postId}`}
               type="text"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              placeholder={signedIn ? "Add a comment…" : "Sign in to comment…"}
+              placeholder={signedIn ? t("feed.comment.placeholder") : t("feed.comment.signIn")}
               maxLength={1000}
               className="min-w-0 flex-1 rounded-full border border-border bg-bg-subtle px-3.5 py-2 text-sm text-text placeholder:text-text-muted focus:border-border-strong focus:bg-surface focus:outline-hidden focus:ring-2 focus:ring-focus"
             />
@@ -365,7 +367,7 @@ export function SocialPostActions({
               disabled={commentBusy || !draft.trim()}
               className="shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold text-link transition-colors hover:bg-primary-subtle disabled:opacity-40"
             >
-              {commentBusy ? "…" : "Post"}
+              {commentBusy ? "…" : t("feed.comment.post")}
             </button>
           </form>
         </div>

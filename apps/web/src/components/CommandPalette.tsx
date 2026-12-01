@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Clock, Film, Image as ImageIcon, Package, Search, Star, TrendingUp, Users, X } from "lucide-react";
 import { Avatar } from "./ui/Avatar";
+import { useT } from "@/i18n/client";
 
 type SearchTab = "all" | "people" | "posts" | "products" | "reviews";
 
@@ -77,6 +78,7 @@ function saveRecent(term: string): string[] {
  * Searches Accounts, Posts & Reels, Products, and Reviews in real time with recent history & category tabs.
  */
 export default function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+  const t = useT();
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -88,11 +90,11 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
   useEffect(() => {
     if (!open) return;
     setRecents(loadRecents());
-    const t = setTimeout(() => inputRef.current?.focus(), 20);
+    const focusTimer = setTimeout(() => inputRef.current?.focus(), 20);
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onOpenChange(false); };
     window.addEventListener("keydown", onKey);
     return () => {
-      clearTimeout(t);
+      clearTimeout(focusTimer);
       window.removeEventListener("keydown", onKey);
     };
   }, [open, onOpenChange]);
@@ -154,7 +156,7 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Search Review Platform"
+      aria-label={t("palette.live.dialog", { name: t("app.name") })}
       className="fixed inset-0 z-50 flex items-start justify-center bg-bg-inverse/45 px-3 pt-16 backdrop-blur-xs sm:pt-20"
       onClick={(e) => { if (e.target === e.currentTarget) onOpenChange(false); }}
     >
@@ -167,7 +169,7 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search people, posts, reels, products, reviews…"
+            placeholder={t("palette.live.placeholder")}
             maxLength={100}
             className="min-w-0 flex-1 bg-transparent text-sm text-text placeholder:text-text-muted focus:outline-hidden"
           />
@@ -175,7 +177,7 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
             <button
               type="button"
               onClick={() => { setQuery(""); inputRef.current?.focus(); }}
-              aria-label="Clear search"
+              aria-label={t("palette.live.clear")}
               className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-bg-subtle text-text-muted transition-colors hover:text-text"
             >
               <X aria-hidden="true" className="h-3.5 w-3.5" />
@@ -184,7 +186,7 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
           <button
             type="button"
             onClick={() => onOpenChange(false)}
-            aria-label="Close search"
+            aria-label={t("palette.close")}
             className="rounded-lg border border-border px-2 py-1 text-[11px] font-semibold text-text-muted transition-colors hover:bg-bg-subtle hover:text-text"
           >
             Esc
@@ -195,24 +197,24 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
         <div className="apx-strip flex items-center gap-1.5 overflow-x-auto border-b border-border bg-bg-subtle/50 px-4 py-2">
           {(
             [
-              { id: "all", label: "All" },
-              { id: "people", label: "Accounts" },
-              { id: "posts", label: "Posts & Reels" },
-              { id: "products", label: "Products" },
-              { id: "reviews", label: "Reviews" },
+              { id: "all", label: t("palette.live.tab.all") },
+              { id: "people", label: t("palette.live.tab.people") },
+              { id: "posts", label: t("palette.live.tab.posts") },
+              { id: "products", label: t("palette.live.tab.products") },
+              { id: "reviews", label: t("palette.live.tab.reviews") },
             ] as const
-          ).map((t) => (
+          ).map((tb) => (
             <button
-              key={t.id}
+              key={tb.id}
               type="button"
-              onClick={() => setTab(t.id)}
+              onClick={() => setTab(tb.id)}
               className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
-                tab === t.id
+                tab === tb.id
                   ? "bg-primary text-on-primary"
                   : "bg-bg text-text-muted hover:bg-primary-subtle hover:text-link"
               }`}
             >
-              {t.label}
+              {tb.label}
             </button>
           ))}
         </div>
@@ -227,10 +229,10 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
                   <div className="mb-1.5 flex items-center justify-between px-2">
                     <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-text-muted">
                       <Clock aria-hidden="true" className="h-3.5 w-3.5" />
-                      Recent
+                      {t("palette.live.recent")}
                     </h2>
                     <button type="button" onClick={clearRecents} className="text-xs font-semibold text-link hover:underline">
-                      Clear all
+                      {t("palette.live.clearAll")}
                     </button>
                   </div>
                   <ul className="space-y-0.5">
@@ -247,7 +249,7 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
                         <button
                           type="button"
                           onClick={() => removeRecent(term)}
-                          aria-label={`Remove ${term}`}
+                          aria-label={t("palette.live.removeRecent", { term })}
                           className="p-1 text-text-muted hover:text-text"
                         >
                           <X aria-hidden="true" className="h-3.5 w-3.5" />
@@ -263,7 +265,7 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
                 <section>
                   <h2 className="mb-1.5 flex items-center gap-1.5 px-2 text-xs font-bold uppercase tracking-wider text-text-muted">
                     <Users aria-hidden="true" className="h-3.5 w-3.5" />
-                    Suggested accounts
+                    {t("palette.live.suggested")}
                   </h2>
                   <ul className="space-y-0.5">
                     {data.suggestedPeople.map((u) => (
@@ -276,7 +278,7 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
                           <Avatar name={u.displayName} src={u.avatarUrl} size="sm" />
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-semibold text-text">@{u.handle}</p>
-                            <p className="truncate text-xs text-text-muted">{u.displayName} · {u.postsCount} posts</p>
+                            <p className="truncate text-xs text-text-muted">{t("palette.live.person.posts", { name: u.displayName, posts: u.postsCount })}</p>
                           </div>
                         </Link>
                       </li>
@@ -290,7 +292,7 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
                 <section className="px-2">
                   <h2 className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-text-muted">
                     <TrendingUp aria-hidden="true" className="h-3.5 w-3.5" />
-                    Trending topics
+                    {t("palette.live.trending")}
                   </h2>
                   <div className="flex flex-wrap gap-1.5">
                     {data.categories.map((c) => (
@@ -308,11 +310,11 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
               )}
             </div>
           ) : loading && !hasResults ? (
-            <p className="py-10 text-center text-sm text-text-muted">Searching…</p>
+            <p className="py-10 text-center text-sm text-text-muted">{t("palette.searching")}</p>
           ) : !hasResults ? (
             <div className="py-10 text-center">
-              <p className="text-sm font-semibold text-text">No matches for &ldquo;{trimmed}&rdquo;</p>
-              <p className="mt-1 text-xs text-text-muted">Try a different @handle, keyword, or category tab.</p>
+              <p className="text-sm font-semibold text-text">{t("palette.live.noMatches", { q: trimmed })}</p>
+              <p className="mt-1 text-xs text-text-muted">{t("palette.live.noMatchesHint")}</p>
             </div>
           ) : (
             <div className="space-y-4">
@@ -321,7 +323,7 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
                 <section>
                   <h2 className="mb-1.5 flex items-center gap-1.5 px-2 text-xs font-bold uppercase tracking-wider text-text-muted">
                     <Users aria-hidden="true" className="h-3.5 w-3.5" />
-                    Accounts
+                    {t("palette.live.tab.people")}
                   </h2>
                   <ul className="space-y-0.5">
                     {data.people.map((u) => (
@@ -334,7 +336,7 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
                           <Avatar name={u.displayName} src={u.avatarUrl} size="sm" />
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-semibold text-text">@{u.handle}</p>
-                            <p className="truncate text-xs text-text-muted">{u.displayName} · {u.postsCount} posts · {u.reviewsCount} reviews</p>
+                            <p className="truncate text-xs text-text-muted">{t("palette.live.person.postsReviews", { name: u.displayName, posts: u.postsCount, reviews: u.reviewsCount })}</p>
                           </div>
                         </button>
                       </li>
@@ -348,7 +350,7 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
                 <section>
                   <h2 className="mb-1.5 flex items-center gap-1.5 px-2 text-xs font-bold uppercase tracking-wider text-text-muted">
                     <ImageIcon aria-hidden="true" className="h-3.5 w-3.5" />
-                    Posts &amp; Reels
+                    {t("palette.live.tab.posts")}
                   </h2>
                   <ul className="space-y-0.5">
                     {data.posts.map((p) => (
@@ -368,8 +370,8 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
                             )}
                           </div>
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-medium text-text">{p.caption || (p.kind === "REEL" ? "Video Reel" : "Photo Post")}</p>
-                            <p className="truncate text-xs text-text-muted">@{p.authorHandle} · {p.kind === "REEL" ? "Reel" : "Photo"} · {p.likesCount} likes</p>
+                            <p className="truncate text-sm font-medium text-text">{p.caption || (p.kind === "REEL" ? t("palette.live.post.videoReel") : t("palette.live.post.photoPost"))}</p>
+                            <p className="truncate text-xs text-text-muted">{t("palette.live.post.meta", { handle: p.authorHandle, kind: p.kind === "REEL" ? t("palette.live.post.reel") : t("palette.live.post.photo"), likes: p.likesCount })}</p>
                           </div>
                         </button>
                       </li>
@@ -383,7 +385,7 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
                 <section>
                   <h2 className="mb-1.5 flex items-center gap-1.5 px-2 text-xs font-bold uppercase tracking-wider text-text-muted">
                     <Package aria-hidden="true" className="h-3.5 w-3.5" />
-                    Products
+                    {t("palette.live.tab.products")}
                   </h2>
                   <ul className="space-y-0.5">
                     {data.products.map((p) => (
@@ -413,7 +415,7 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
                 <section>
                   <h2 className="mb-1.5 flex items-center gap-1.5 px-2 text-xs font-bold uppercase tracking-wider text-text-muted">
                     <Star aria-hidden="true" className="h-3.5 w-3.5" />
-                    Reviews
+                    {t("palette.live.tab.reviews")}
                   </h2>
                   <ul className="space-y-0.5">
                     {data.reviews.map((r) => (
@@ -425,7 +427,7 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
                         >
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-medium text-text">{r.title}</p>
-                            <p className="truncate text-xs text-text-muted">@{r.authorHandle} on {r.productName}</p>
+                            <p className="truncate text-xs text-text-muted">{t("palette.live.review.meta", { handle: r.authorHandle, product: r.productName })}</p>
                           </div>
                           <span className="inline-flex shrink-0 items-center gap-0.5 text-xs font-bold tabular-nums text-text">
                             <Star aria-hidden="true" className="h-3 w-3 fill-current text-star" />
@@ -449,7 +451,7 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
               onClick={() => go(`/search?q=${encodeURIComponent(trimmed)}${tab !== "all" ? `&tab=${tab}` : ""}`, trimmed)}
               className="flex w-full items-center justify-between text-xs font-semibold text-link hover:underline"
             >
-              <span>See all results for &ldquo;{trimmed}&rdquo;</span>
+              <span>{t("palette.viewAll", { q: trimmed })}</span>
               <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
             </button>
           </div>

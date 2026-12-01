@@ -13,10 +13,12 @@ import {
   Store,
   type LucideIcon,
 } from "lucide-react";
+import type { MessageKey } from "@/i18n/en";
 
 export interface NavItem {
   key: string;
-  label: string;
+  /** Message key; translate with `t(label)` where it is rendered. */
+  label: MessageKey;
   href: string;
   icon: LucideIcon;
   match: (pathname: string) => boolean;
@@ -32,47 +34,48 @@ const starts = (...prefixes: string[]) => (p: string) => prefixes.some((x) => p 
 
 /** Primary app navigation (ApexFans left sidebar). Profile href is resolved per user at render time. */
 export const NAV_ITEMS: readonly NavItem[] = [
-  { key: "home", label: "Home", href: "/", icon: House, match: (p) => p === "/" },
-  { key: "explore", label: "Shop", href: "/products", icon: ShoppingBag, match: starts("/products") },
-  { key: "search", label: "Search", href: "/search", icon: Search, match: starts("/search") },
-  { key: "create", label: "Create Post", href: "/create", icon: SquarePlus, match: starts("/create"), auth: true },
-  { key: "saved", label: "Saved", href: "/bookmarks", icon: Bookmark, match: starts("/bookmarks"), auth: true },
-  { key: "notifications", label: "Notifications", href: "/account/notifications", icon: Bell, match: starts("/account/notifications"), auth: true },
-  { key: "profile", label: "Profile", href: "/account/profile", icon: CircleUserRound, match: (p) => p.startsWith("/u/") || p === "/account/profile", auth: true },
-  { key: "submissions", label: "My Reviews", href: "/account/submissions", icon: FileText, match: starts("/account/submissions"), auth: true },
-  { key: "seller", label: "Seller Hub", href: "/seller", icon: Store, match: (p) => p === "/seller" || p.startsWith("/seller/"), auth: true, seller: true },
-  { key: "admin", label: "Moderation", href: "/admin/moderation", icon: ShieldHalf, match: starts("/admin"), auth: true, staff: true },
+  { key: "home", label: "shell.nav.home", href: "/", icon: House, match: (p) => p === "/" },
+  { key: "explore", label: "shell.nav.shop", href: "/products", icon: ShoppingBag, match: starts("/products") },
+  { key: "search", label: "shell.nav.search", href: "/search", icon: Search, match: starts("/search") },
+  { key: "create", label: "shell.nav.create", href: "/create", icon: SquarePlus, match: starts("/create"), auth: true },
+  { key: "saved", label: "shell.nav.saved", href: "/bookmarks", icon: Bookmark, match: starts("/bookmarks"), auth: true },
+  { key: "notifications", label: "shell.nav.notifications", href: "/account/notifications", icon: Bell, match: starts("/account/notifications"), auth: true },
+  { key: "profile", label: "shell.nav.profile", href: "/account/profile", icon: CircleUserRound, match: (p) => p.startsWith("/u/") || p === "/account/profile", auth: true },
+  { key: "submissions", label: "shell.nav.submissions", href: "/account/submissions", icon: FileText, match: starts("/account/submissions"), auth: true },
+  { key: "seller", label: "shell.nav.seller", href: "/seller", icon: Store, match: (p) => p === "/seller" || p.startsWith("/seller/"), auth: true, seller: true },
+  { key: "admin", label: "shell.nav.moderation", href: "/admin/moderation", icon: ShieldHalf, match: starts("/admin"), auth: true, staff: true },
 ];
 
-export interface PageTitle { label: string; icon: LucideIcon }
+/** `label` is a message key; translate with `t(label)` where it is rendered. */
+export interface PageTitle { label: MessageKey; icon: LucideIcon }
 
 /** Header title for the current route (ApexFans "⌂ Home" page header). Falls back to the matching nav item. */
 export function pageTitleFor(pathname: string): PageTitle {
-  const extra: [RegExp, string, LucideIcon][] = [
-    [/^\/p\//, "Post", FileText],
-    [/^\/u\//, "Profile", CircleUserRound],
-    [/^\/account\/security/, "Security", ShieldCheck],
-    [/^\/account\/delete/, "Delete Account", CircleUserRound],
-    [/^\/account\/profile/, "Edit Profile", CircleUserRound],
-    [/^\/products\/[^/]+\/review/, "Write a Review", FileText],
-    [/^\/products\/[^/]+/, "Product", ShoppingBag],
-    [/^\/sellers\/new/, "Become a Seller", Store],
-    [/^\/sellers\//, "Seller", Store],
-    [/^\/invitations/, "Invitation", Store],
-    [/^\/ownership-transfers/, "Ownership Transfer", Store],
-    [/^\/claims/, "Seller Claim", Store],
-    [/^\/verify-email/, "Verify Email", ShieldCheck],
-    [/^\/(forgot-password|reset-password)/, "Reset Password", ShieldCheck],
-    [/^\/account\/blocked/, "Blocked Accounts", CircleUserRound],
-    [/^\/(about|help|contact|terms|privacy|transparency)(\/|$)/, "Information", ShieldCheck],
-    [/^\/business\/pricing/, "Plans", Store],
-    [/^\/seller\/[^/]+\/analytics/, "Analytics", Store],
-    [/^\/compare/, "Compare", Scale],
-    [/^\/(trust|appeals|decisions)(\/|$)/, "Trust & Safety", ShieldCheck],
+  const extra: [RegExp, MessageKey, LucideIcon][] = [
+    [/^\/p\//, "shell.title.post", FileText],
+    [/^\/u\//, "shell.nav.profile", CircleUserRound],
+    [/^\/account\/security/, "shell.title.security", ShieldCheck],
+    [/^\/account\/delete/, "shell.title.deleteAccount", CircleUserRound],
+    [/^\/account\/profile/, "shell.title.editProfile", CircleUserRound],
+    [/^\/products\/[^/]+\/review/, "shell.title.writeReview", FileText],
+    [/^\/products\/[^/]+/, "shell.title.product", ShoppingBag],
+    [/^\/sellers\/new/, "shell.title.becomeSeller", Store],
+    [/^\/sellers\//, "shell.title.seller", Store],
+    [/^\/invitations/, "shell.title.invitation", Store],
+    [/^\/ownership-transfers/, "shell.title.ownershipTransfer", Store],
+    [/^\/claims/, "shell.title.sellerClaim", Store],
+    [/^\/verify-email/, "shell.title.verifyEmail", ShieldCheck],
+    [/^\/(forgot-password|reset-password)/, "shell.title.resetPassword", ShieldCheck],
+    [/^\/account\/blocked/, "shell.title.blockedAccounts", CircleUserRound],
+    [/^\/(about|help|contact|terms|privacy|transparency)(\/|$)/, "shell.title.information", ShieldCheck],
+    [/^\/business\/pricing/, "shell.title.plans", Store],
+    [/^\/seller\/[^/]+\/analytics/, "shell.title.analytics", Store],
+    [/^\/compare/, "shell.title.compare", Scale],
+    [/^\/(trust|appeals|decisions)(\/|$)/, "shell.title.trustSafety", ShieldCheck],
   ];
   for (const [re, label, icon] of extra) if (re.test(pathname)) return { label, icon };
   const item = NAV_ITEMS.find((i) => i.match(pathname));
-  return item ? { label: item.label, icon: item.icon } : { label: "Home", icon: House };
+  return item ? { label: item.label, icon: item.icon } : { label: "shell.nav.home", icon: House };
 }
 
 /** Routes that render full-bleed without the app chrome (ApexFans auth screens). */

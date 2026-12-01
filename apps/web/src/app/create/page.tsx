@@ -3,13 +3,17 @@ import { turnstileSiteKey } from "@/server/turnstile";
 import { db } from "@/server/db";
 import { pageUser } from "@/server/page-auth";
 import { CreatePostComposer } from "@/components/create/CreatePostComposer";
-import { t } from "@/i18n/en";
+import { getT } from "@/i18n/server";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: `Create · ${t("app.name")}` };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: `${t("pages.create.title")} · ${t("app.name")}` };
+}
 
 /** Split-screen Instagram / Creator Studio page. Role-guarded via pageUser: signed-out users redirect to /login. */
 export default async function CreatePostPage({ searchParams }: { searchParams: Promise<{ mode?: string }> }) {
+  const t = await getT();
   const user = await pageUser("/create");
   const sp = await searchParams;
   const rawMode = sp.mode?.toUpperCase();
@@ -37,7 +41,7 @@ export default async function CreatePostPage({ searchParams }: { searchParams: P
       <CreatePostComposer
         products={products}
         handle={profileRow?.handle ?? user.handle}
-        displayName={profileRow?.displayName ?? "You"}
+        displayName={profileRow?.displayName ?? t("pages.create.you")}
         avatarUrl={avatarUrl}
         canCreateProduct={canCreateProduct}
         initialMode={initialMode}

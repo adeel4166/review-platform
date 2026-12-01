@@ -1,9 +1,13 @@
-import { t } from "@/i18n/en";
+import { getT } from "@/i18n/server";
 import { ForgotPasswordForm } from "@/components/PasswordResetForms";
 
-export const metadata = { title: `${t("reset.forgotTitle")} · ${t("app.name")}` };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: `${t("reset.forgotTitle")} · ${t("app.name")}` };
+}
 
-export default function ForgotPasswordPage() {
+export default async function ForgotPasswordPage() {
+  const t = await getT();
   return (
     <main className="mx-auto my-8 max-w-md rounded-xl border border-border bg-surface p-6 shadow-lg md:my-16 md:p-8">
       <h1 className="text-2xl font-bold leading-tight md:text-3xl">{t("reset.forgotTitle")}</h1>

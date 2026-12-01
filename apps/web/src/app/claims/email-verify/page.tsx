@@ -1,12 +1,16 @@
 import { auth } from "@/server/auth";
 import { TokenAction } from "@/components/seller/TokenAction";
-import { t } from "@/i18n/en";
+import { getT } from "@/i18n/server";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: `${t("claimemail.title")} · ${t("app.name")}`, referrer: "no-referrer" };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: `${t("claimemail.title")} · ${t("app.name")}`, referrer: "no-referrer" as const };
+}
 
 /** Business-email claim link. Confirming needs the submitting account to be signed in; "This wasn't me" works from the mailbox alone. */
 export default async function ClaimEmailVerifyPage({ searchParams }: { searchParams: Promise<{ token?: string | string[] }> }) {
+  const t = await getT();
   const raw = (await searchParams).token;
   const signedIn = !!(await auth())?.user?.id;
   return (

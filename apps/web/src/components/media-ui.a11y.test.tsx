@@ -23,7 +23,7 @@ const review: PublicReview = {
 
 describe("media display", () => {
   it("renders lazy responsive photos with alt text and an accessible, non-autoplay video", async () => {
-    const html = renderToStaticMarkup(createElement(ReviewCard, { review }));
+    const html = renderToStaticMarkup(await ReviewCard({ review }));
     expect(html).toContain('loading="lazy"');
     expect(html).toContain("256w");
     expect(html).toContain('alt="Photo 1 of review &quot;Solid&quot;"');
@@ -32,7 +32,7 @@ describe("media display", () => {
     expect(html).toContain('type="video/mp4"');
     expect(html).not.toContain("autoplay");
     expect(html).toContain('preload="none"');
-    expect(await check(createElement(ReviewCard, { review }))).toHaveNoViolations();
+    expect(await check(await ReviewCard({ review }))).toHaveNoViolations();
   });
 });
 

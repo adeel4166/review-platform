@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { TurnstileWidget } from "./TurnstileWidget";
 import Link from "next/link";
 import { AlertCircle, Eye, EyeOff } from "lucide-react";
-import { t } from "@/i18n/en";
+import { useT } from "@/i18n/client";
 
 const MIN_PASSWORD = 10;
 const field = "mt-2 block h-12 w-full rounded-md border border-transparent bg-bg px-4 text-[0.9rem] text-text transition-shadow placeholder:text-text-muted/80 focus:outline-hidden focus:ring-2 focus:ring-primary motion-reduce:transition-none";
@@ -12,7 +12,8 @@ const button = "inline-flex h-12 w-full items-center justify-center rounded-md b
 
 type Errors = Partial<Record<"email" | "password" | "displayName" | "handle" | "terms", string>>;
 
-function PasswordField({ id, autoComplete, placeholder = "Enter your password", error, hint }: { id: string; autoComplete: string; placeholder?: string; error?: string; hint?: string }) {
+function PasswordField({ id, autoComplete, placeholder, error, hint }: { id: string; autoComplete: string; placeholder?: string; error?: string; hint?: string }) {
+  const t = useT();
   const [shown, setShown] = useState(false);
   const describedBy = [hint ? `${id}-hint` : "", error ? `${id}-error` : ""].filter(Boolean).join(" ") || undefined;
   return (
@@ -25,7 +26,7 @@ function PasswordField({ id, autoComplete, placeholder = "Enter your password", 
           name="password"
           type={shown ? "text" : "password"}
           autoComplete={autoComplete}
-          placeholder={placeholder}
+          placeholder={placeholder ?? t("auth.password.placeholder")}
           className={`${field} pe-11`}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
@@ -113,6 +114,7 @@ function useAuthState() {
 }
 
 function Summary({ s }: { s: ReturnType<typeof useAuthState> }) {
+  const t = useT();
   const msgs = Object.values(s.errors);
   return (
     <div ref={s.summaryRef} tabIndex={-1} className="focus:outline-none">
@@ -133,6 +135,7 @@ function Summary({ s }: { s: ReturnType<typeof useAuthState> }) {
 }
 
 export function LoginForm({ callbackUrl, hideFooterLink = false }: { callbackUrl: string; hideFooterLink?: boolean }) {
+  const t = useT();
   const s = useAuthState();
 
   async function onSubmit(ev: React.FormEvent<HTMLFormElement>) {
@@ -180,6 +183,7 @@ export function LoginForm({ callbackUrl, hideFooterLink = false }: { callbackUrl
 }
 
 export function RegisterForm({ callbackUrl, hideFooterLink = false, captchaSiteKey = null }: { callbackUrl: string; hideFooterLink?: boolean; captchaSiteKey?: string | null }) {
+  const t = useT();
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaReset, setCaptchaReset] = useState(0);
   const s = useAuthState();
@@ -199,7 +203,7 @@ export function RegisterForm({ callbackUrl, hideFooterLink = false, captchaSiteK
     if (!/^[a-z0-9_]{3,32}$/.test(handle)) errs.handle = t("auth.err.handle");
     if (password.length < MIN_PASSWORD || password.length > 128) errs.password = t("auth.err.passwordMin", { min: MIN_PASSWORD });
     const acceptTerms = fd.get("acceptTerms") === "on";
-    if (!acceptTerms) errs.terms = "Confirm you are 16 or older and accept the Terms and Privacy Policy.";
+    if (!acceptTerms) errs.terms = t("auth.err.terms");
     s.setErrors(errs);
     s.setFormError(null);
     if (Object.keys(errs).length) return s.focusSummary();
@@ -217,7 +221,7 @@ export function RegisterForm({ callbackUrl, hideFooterLink = false, captchaSiteK
         setSent(true); // identical for new and existing emails (SEC-05); no automatic sign-in
         return;
       } else if (res.status === 400 && ((await res.clone().json().catch(() => null)) as { error?: { code?: string } } | null)?.error?.code === "captcha_failed") {
-        s.setFormError("Please complete the security check and try again.");
+        s.setFormError(t("auth.err.captcha"));
       } else if (res.status === 409 || res.status === 400) {
         s.setFormError(t("register.error.failed")); // generic: never reveals which field collided
       } else {
@@ -246,15 +250,18 @@ export function RegisterForm({ callbackUrl, hideFooterLink = false, captchaSiteK
     <form onSubmit={onSubmit} noValidate aria-busy={s.busy} className="mt-7 space-y-5">
       <Summary s={s} />
       <div className="grid gap-3.5 sm:grid-cols-2">
-        <TextField id="displayName" name="displayName" label={t("auth.displayName")} autoComplete="name" placeholder="Full name" error={s.errors.displayName} />
-        <TextField id="handle" name="handle" label={t("auth.handle")} autoComplete="username" placeholder="username" error={s.errors.handle} />
+        <TextField id="displayName" name="displayName" label={t("auth.displayName")} autoComplete="name" placeholder={t("auth.displayName.placeholder")} error={s.errors.displayName} />
+        <TextField id="handle" name="handle" label={t("auth.handle")} autoComplete="username" placeholder={t("auth.handle.placeholder")} error={s.errors.handle} />
       </div>
       <TextField id="email" name="email" label={t("auth.email")} type="email" autoComplete="email" placeholder="you@example.com" error={s.errors.email} />
-      <PasswordField id="password" autoComplete="new-password" placeholder="At least 10 characters" hint={t("auth.password.hint", { min: MIN_PASSWORD })} error={s.errors.password} />
+      <PasswordField id="password" autoComplete="new-password" placeholder={t("auth.password.newPlaceholder")} hint={t("auth.password.hint", { min: MIN_PASSWORD })} error={s.errors.password} />
       <div>
         <label className="flex items-start gap-2.5 text-sm text-text">
           <input id="acceptTerms" name="acceptTerms" type="checkbox" aria-invalid={s.errors.terms ? true : undefined} aria-describedby={s.errors.terms ? "acceptTerms-err" : undefined} className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--color-primary)]" />
-          <span>I am 16 or older and I accept the <Link className="font-semibold text-link hover:underline" href="/terms" target="_blank">Terms</Link> and the <Link className="font-semibold text-link hover:underline" href="/privacy" target="_blank">Privacy Policy</Link>.</span>
+          <span>{t("auth.terms.accept").split(/(\{terms\}|\{privacy\})/).map((part, i) =>
+            part === "{terms}" ? <Link key={i} className="font-semibold text-link hover:underline" href="/terms" target="_blank">{t("auth.terms.terms")}</Link>
+            : part === "{privacy}" ? <Link key={i} className="font-semibold text-link hover:underline" href="/privacy" target="_blank">{t("auth.terms.privacy")}</Link>
+            : part)}</span>
         </label>
         {s.errors.terms && <p id="acceptTerms-err" className="mt-1.5 text-sm text-danger">{s.errors.terms}</p>}
       </div>

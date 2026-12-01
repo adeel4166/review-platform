@@ -1,14 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { t } from "@/i18n/en";
+import { t as enT } from "@/i18n/en";
+import { useT } from "@/i18n/client";
+import type { T } from "@/i18n/format";
 import { rejectionKey } from "@/lib/review-form";
 import { api } from "@/lib/upload";
 
 export interface OwnMediaItem { id: string; status: "UPLOADING" | "PROCESSING" | "READY" | "FAILED"; failureReason: string | null; kind?: "IMAGE" | "VIDEO" }
 
 /** Pure: label for one item's state (also used by tests). */
-export function mediaStateText(i: Pick<OwnMediaItem, "status" | "failureReason">): { text: string; tone: "info" | "ok" | "error" } {
+export function mediaStateText(i: Pick<OwnMediaItem, "status" | "failureReason">, t: T = enT): { text: string; tone: "info" | "ok" | "error" } {
   if (i.status === "FAILED") return { text: t("media.state.rejected", { message: t(rejectionKey(i.failureReason)) }), tone: "error" };
   if (i.status === "READY") return { text: t("media.state.ready"), tone: "ok" };
   if (i.status === "UPLOADING") return { text: t("media.state.pending"), tone: "info" };
@@ -22,6 +24,7 @@ export const isTerminal = (i: Pick<OwnMediaItem, "status">) => i.status === "REA
  * Polls the owner-only endpoint until every item is terminal. Never shows file bytes or threat names.
  */
 export function MediaStatusList({ reviewId, pollMs = 3000, initial, level = 3 }: { reviewId: string; pollMs?: number; initial?: OwnMediaItem[]; level?: 3 | 4 | 5 }) {
+  const t = useT();
   const [items, setItems] = useState<OwnMediaItem[] | null>(initial ?? null);
   useEffect(() => {
     let live = true;
@@ -50,7 +53,7 @@ export function MediaStatusList({ reviewId, pollMs = 3000, initial, level = 3 }:
       <ul className="mt-2 grid gap-2">
         {items.map((i) => {
           const label = i.kind === "VIDEO" ? t("media.state.video", { n: ++video }) : t("media.state.photo", { n: ++photo });
-          const s = mediaStateText(i);
+          const s = mediaStateText(i, t);
           return (
             <li key={i.id} className="flex flex-wrap items-center gap-2 rounded-md border border-border p-2" data-status={i.status}>
               <span className="font-medium">{label}</span>

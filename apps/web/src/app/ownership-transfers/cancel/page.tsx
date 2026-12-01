@@ -1,11 +1,15 @@
 import { TokenAction } from "@/components/seller/TokenAction";
-import { t } from "@/i18n/en";
+import { getT } from "@/i18n/server";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: `${t("own.link.title")} · ${t("app.name")}`, referrer: "no-referrer" };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: `${t("own.link.title")} · ${t("app.name")}`, referrer: "no-referrer" as const };
+}
 
 /** Cancel link from the notification email. No sign-in: the unused token is the credential (T6). */
 export default async function CancelByLinkPage({ searchParams }: { searchParams: Promise<{ token?: string | string[] }> }) {
+  const t = await getT();
   const raw = (await searchParams).token;
   return (
     <main className="mx-auto max-w-md px-4 py-10">

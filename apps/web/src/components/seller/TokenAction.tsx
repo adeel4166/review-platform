@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { t, type MessageKey } from "@/i18n/en";
+import { type MessageKey } from "@/i18n/en";
+import { useT } from "@/i18n/client";
 import { api } from "@/lib/upload";
 import { primaryBtn, secondaryBtn } from "./ui";
 
@@ -14,6 +15,7 @@ export function TokenAction({ urlToken, endpoint, denyEndpoint, labels, signInHr
   urlToken: string; endpoint: string; denyEndpoint?: string; signInHref?: string;
   labels: { confirm: MessageKey; deny?: MessageKey; done: MessageKey; denied?: MessageKey; invalid: MessageKey };
 }) {
+  const t = useT();
   const [token, setToken] = useState(urlToken);
   const [state, setState] = useState<"idle" | "busy" | "done" | "denied" | "bad">("idle");
   // With a sign-in round-trip the token waits in sessionStorage, never in the callbackUrl (same rule as T-07 for invitations).

@@ -1,12 +1,16 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/server/auth";
 import { TransferResponse } from "@/components/seller/TransferResponse";
-import { t } from "@/i18n/en";
+import { getT } from "@/i18n/server";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: `${t("own.page.title")} · ${t("app.name")}`, referrer: "no-referrer" };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: `${t("own.page.title")} · ${t("app.name")}`, referrer: "no-referrer" as const };
+}
 
 export default async function TransferPage({ params }: { params: Promise<{ id: string }> }) {
+  const t = await getT();
   const { id } = await params;
   if (!(await auth())?.user?.id) redirect(`/login?callbackUrl=${encodeURIComponent(`/ownership-transfers/${id}`)}`);
   return (

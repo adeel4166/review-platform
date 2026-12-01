@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { t } from "@/i18n/en";
+import { useT } from "@/i18n/client";
 import { secondaryBtn } from "./ui";
 
 export function EmailVerificationBanner() {
+  const t = useT();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [show, setShow] = useState(false);
@@ -37,6 +38,7 @@ export function EmailVerificationBanner() {
 }
 
 export function EmailBannerView({ busy, msg, onResend }: { busy: boolean; msg: { ok: boolean; text: string } | null; onResend: () => void }) {
+  const t = useT();
   return (
     <section aria-label={t("verify.title")} className="border-b border-warning bg-warning-bg px-4 py-3" data-testid="email-banner">
       <div className="mx-auto flex max-w-content flex-wrap items-center gap-3">

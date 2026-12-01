@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { CheckCircle2, LogOut, Mail, ShieldCheck } from "lucide-react";
+import { useT } from "@/i18n/client";
 
 /**
  * ApexFans-style Security Cards:
@@ -16,6 +17,7 @@ export function SecurityPreferencesCard({
   email: string;
   emailVerified: boolean;
 }) {
+  const t = useT();
   const [sessionMsg, setSessionMsg] = useState<string | null>(null);
   const [busySessions, setBusySessions] = useState(false);
 
@@ -25,10 +27,10 @@ export function SecurityPreferencesCard({
     setSessionMsg(null);
     try {
       const res = await fetch("/api/account/sessions/revoke-others", { method: "POST" });
-      if (res.ok) setSessionMsg("Signed out of all other devices.");
-      else setSessionMsg("Could not sign out other devices right now.");
+      if (res.ok) setSessionMsg(t("secPrefs.sessions.done"));
+      else setSessionMsg(t("secPrefs.sessions.failed"));
     } catch {
-      setSessionMsg("Network error. Please try again.");
+      setSessionMsg(t("secPrefs.sessions.network"));
     } finally {
       setBusySessions(false);
     }
@@ -45,13 +47,13 @@ export function SecurityPreferencesCard({
             </span>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base font-bold text-text">Security email alerts</h2>
+                <h2 className="text-base font-bold text-text">{t("secPrefs.alerts.h")}</h2>
                 <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${emailVerified ? "bg-success-bg text-success" : "bg-bg-subtle text-text-muted"}`}>
-                  {emailVerified ? "Always on" : "Email not verified"}
+                  {emailVerified ? t("secPrefs.alerts.on") : t("secPrefs.alerts.unverified")}
                 </span>
               </div>
               <p className="mt-1 text-xs leading-relaxed text-text-muted">
-                We email <strong className="text-text">{email}</strong> whenever two-factor sign-in or your recovery codes change, so you notice if it was not you. For stronger sign-in protection, use an authenticator app (two-factor sign-in on this page).
+                {t("secPrefs.alerts.bodyBefore")}<strong className="text-text">{email}</strong>{t("secPrefs.alerts.bodyAfter")}
               </p>
             </div>
           </div>
@@ -66,9 +68,9 @@ export function SecurityPreferencesCard({
               <ShieldCheck aria-hidden="true" className="h-5 w-5" strokeWidth={1.8} />
             </span>
             <div>
-              <h2 className="text-base font-bold text-text">Active sessions</h2>
+              <h2 className="text-base font-bold text-text">{t("secPrefs.sessions.h")}</h2>
               <p className="mt-1 text-xs text-text-muted">
-                If you notice unfamiliar activity, sign out of every other browser and phone immediately.
+                {t("secPrefs.sessions.lead")}
               </p>
               {sessionMsg && (
                 <p role="status" className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-success">
@@ -86,7 +88,7 @@ export function SecurityPreferencesCard({
             className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-bg-subtle px-3.5 text-xs font-semibold text-text transition-colors hover:bg-surface disabled:opacity-60"
           >
             <LogOut aria-hidden="true" className="h-3.5 w-3.5" />
-            <span>{busySessions ? "Signing out…" : "Sign out other devices"}</span>
+            <span>{busySessions ? t("secPrefs.sessions.busy") : t("secPrefs.sessions.revoke")}</span>
           </button>
         </div>
       </section>

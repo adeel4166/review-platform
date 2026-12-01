@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Dialog as D } from "radix-ui";
 import { ChevronRight, LockKeyhole, LogIn, Menu, Settings, UserPlus, X } from "lucide-react";
-import { t } from "@/i18n/en";
+import { useT } from "@/i18n/client";
 import { useSessionUser } from "@/lib/use-session-user";
 import { Avatar } from "@/components/ui/Avatar";
 import { SignOutButton } from "@/components/SignOutButton";
@@ -21,6 +21,7 @@ const IN_BOTTOM_BAR = new Set(["home", "search", "create", "explore", "profile"]
  * Holds the secondary destinations, account links, appearance and log out, so the top bar stays to two icons.
  */
 export function MobileMenuSheet() {
+  const t = useT();
   const pathname = usePathname() || "/";
   const [open, setOpen] = useState(false);
   const session = useSessionUser();
@@ -41,7 +42,7 @@ export function MobileMenuSheet() {
   return (
     <D.Root open={open} onOpenChange={setOpen}>
       <D.Trigger
-        aria-label="Open menu"
+        aria-label={t("shell.openMenu")}
         className="inline-flex h-10 w-10 items-center justify-center rounded-full text-text transition-colors hover:bg-surface focus-visible:ring-2 focus-visible:ring-focus outline-hidden"
       >
         <Menu aria-hidden="true" className="h-6 w-6" strokeWidth={1.7} />
@@ -53,12 +54,12 @@ export function MobileMenuSheet() {
         >
           <div aria-hidden="true" className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-border" />
           <div className="mb-2 flex items-center justify-between">
-            <D.Title className="text-lg font-bold">Menu</D.Title>
+            <D.Title className="text-lg font-bold">{t("shell.menu")}</D.Title>
             <D.Close aria-label={t("report.close")} className="inline-flex h-10 w-10 items-center justify-center rounded-full text-text-muted hover:bg-bg hover:text-text">
               <X aria-hidden="true" className="h-5 w-5" strokeWidth={1.75} />
             </D.Close>
           </div>
-          <D.Description className="sr-only">Navigation, account and appearance</D.Description>
+          <D.Description className="sr-only">{t("shell.menu.description")}</D.Description>
 
           {signedIn ? (
             <Link href={profileHref} className="mb-3 flex items-center gap-3 rounded-lg bg-bg p-3">
@@ -76,7 +77,7 @@ export function MobileMenuSheet() {
             </div>
           ) : null}
 
-          <nav aria-label="More">
+          <nav aria-label={t("shell.more")}>
             <ul className="flex flex-col">
               {items.map(({ key, label, href, icon: Icon, match }) => {
                 const active = match(pathname);
@@ -84,7 +85,7 @@ export function MobileMenuSheet() {
                   <li key={key}>
                     <Link href={href} aria-current={active ? "page" : undefined} className={`${row} ${active ? "text-link" : ""}`}>
                       <Icon aria-hidden="true" className={`h-[22px] w-[22px] ${active ? "text-link" : "text-text-muted"}`} strokeWidth={1.6} />
-                      <span className="flex-1">{label}</span>
+                      <span className="flex-1">{t(label)}</span>
                       <ChevronRight aria-hidden="true" className="h-4 w-4 text-text-muted/70" strokeWidth={1.75} />
                     </Link>
                   </li>
@@ -95,14 +96,14 @@ export function MobileMenuSheet() {
                   <li>
                     <Link href="/account/profile" className={row}>
                       <Settings aria-hidden="true" className="h-[22px] w-[22px] text-text-muted" strokeWidth={1.6} />
-                      <span className="flex-1">Account settings</span>
+                      <span className="flex-1">{t("shell.accountSettings")}</span>
                       <ChevronRight aria-hidden="true" className="h-4 w-4 text-text-muted/70" strokeWidth={1.75} />
                     </Link>
                   </li>
                   <li>
                     <Link href="/account/security/2fa/setup" className={row}>
                       <LockKeyhole aria-hidden="true" className="h-[22px] w-[22px] text-text-muted" strokeWidth={1.6} />
-                      <span className="flex-1">Security</span>
+                      <span className="flex-1">{t("shell.title.security")}</span>
                       <ChevronRight aria-hidden="true" className="h-4 w-4 text-text-muted/70" strokeWidth={1.75} />
                     </Link>
                   </li>
@@ -116,7 +117,7 @@ export function MobileMenuSheet() {
             <ThemeSwitch />
           </div>
 
-          {showBecomeSeller && <Link href="/sellers/new" className="apx-btn apx-btn-pill mt-5 w-full">Become a Seller</Link>}
+          {showBecomeSeller && <Link href="/sellers/new" className="apx-btn apx-btn-pill mt-5 w-full">{t("shell.title.becomeSeller")}</Link>}
 
           {signedIn && (
             <div className="mt-3 overflow-hidden rounded-md text-danger [&_button]:justify-center [&_button]:font-semibold [&_button]:text-danger [&_svg]:text-danger">

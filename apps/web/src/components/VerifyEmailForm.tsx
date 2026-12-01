@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { t } from "@/i18n/en";
+import { useT } from "@/i18n/client";
 
 export function VerifyEmailForm({ token }: { token: string }) {
+  const t = useT();
   const [state, setState] = useState<"idle" | "busy" | "ok" | "bad">("idle");
   const [password, setPassword] = useState("");
   async function confirm() {

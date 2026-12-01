@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { Flag } from "lucide-react";
-import { t, type MessageKey } from "@/i18n/en";
+import type { MessageKey } from "@/i18n/en";
+import { useT } from "@/i18n/client";
 import { ApiError, api } from "@/lib/upload";
 import dynamic from "next/dynamic";
 import { field, primaryBtn, secondaryBtn } from "./seller/ui";
@@ -24,7 +25,8 @@ function errKey(e: unknown): MessageKey {
  * Report a review (default), a business reply (`target="reply"`), or a photo post / comment (`target="post" | "comment"` with an
  * explicit `endpoint`). Same reasons and flow. `compact` renders a small flag icon for the social action rows (hidden when signed out).
  */
-export function ReportDialog({ reviewId, reviewTitle, signedIn, loginHref, target = "review", endpoint, compact = false }: { reviewId: string; reviewTitle: string; signedIn: boolean; loginHref: string; target?: "review" | "reply" | "post" | "comment"; endpoint?: string; compact?: boolean }) {
+export function ReportDialog({ reviewId, reviewTitle, signedIn, loginHref, target = "review", endpoint, compact = false }: { reviewId: string; reviewTitle: string; signedIn: boolean; loginHref: string; target?: "review" | "reply" | "post" | "comment" | "question" | "answer"; endpoint?: string; compact?: boolean }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [details, setDetails] = useState("");
@@ -50,7 +52,7 @@ export function ReportDialog({ reviewId, reviewTitle, signedIn, loginHref, targe
   return (
     <>
       {compact ? (
-        <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={target === "post" || target === "comment" ? `Report ${reviewTitle}` : t("report.open.for", { title: reviewTitle })} title={t("report.open")} className="inline-flex min-h-target items-center justify-center rounded-lg p-1 text-text-muted transition-colors hover:text-danger">
+        <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label={target !== "review" && target !== "reply" ? t("report.compact.for", { title: reviewTitle }) : t("report.open.for", { title: reviewTitle })} title={t("report.open")} className="inline-flex min-h-target items-center justify-center rounded-lg p-1 text-text-muted transition-colors hover:text-danger">
           <Flag aria-hidden="true" className="h-4 w-4" strokeWidth={1.8} />
         </button>
       ) : (
@@ -59,7 +61,7 @@ export function ReportDialog({ reviewId, reviewTitle, signedIn, loginHref, targe
         </button>
       )}
       {open && (
-        <Dialog titleId={`${id}-t`} title={target === "post" ? "Report this post" : target === "comment" ? "Report this comment" : t("report.title")} onClose={close}>
+        <Dialog titleId={`${id}-t`} title={target === "review" || target === "reply" ? t("report.title") : t(`report.titleFor.${target}` as MessageKey)} onClose={close}>
           {done ? (
             <>
               <p role="status" className="mt-3">{t("report.done")}</p>

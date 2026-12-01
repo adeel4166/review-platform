@@ -10,16 +10,20 @@ import { ProductCard } from "@/components/ui/ProductCard";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { CompareToggle, CompareTray, SortSelect } from "@/components/products/StorefrontControls";
 import { SORTS } from "@/components/products/sorts";
-import { t } from "@/i18n/en";
+import { getT } from "@/i18n/server";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: `${t("products.title")} · ${t("app.name")}` };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: `${t("products.title")} · ${t("app.name")}` };
+}
 
 type SP = Promise<Record<string, string | string[] | undefined>>;
 const PAGE_SIZE = 16;
 
 /** Storefront collection page (Shopify pattern): collection header, search + category chips + sort toolbar, 2/3/4-up product grid, floating compare tray. */
 export default async function ProductsPage({ searchParams }: { searchParams: SP }) {
+  const t = await getT();
   const raw = Object.fromEntries(Object.entries(await searchParams).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]));
   const parsed = productListQuery.safeParse({ ...raw, pageSize: PAGE_SIZE });
   const q = parsed.success ? parsed.data : productListQuery.parse({ pageSize: PAGE_SIZE });
@@ -40,7 +44,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: SP 
   };
   const href = (p: number) => qsFor({ page: p > 1 ? String(p) : undefined });
   const activeCat = cats.find((c) => c.slug === q.category);
-  const heading = activeCat?.name ?? (q.q ? `“${q.q}”` : "Shop all products");
+  const heading = activeCat?.name ?? (q.q ? `“${q.q}”` : t("pages.products.shopAll"));
   const sortHrefs = Object.fromEntries(SORTS.map((s) => [s.value, qsFor({ sort: s.value })]));
 
   return (
@@ -49,7 +53,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: SP 
       <header className="flex flex-col gap-1">
         {(q.q || activeCat) && <p className="text-xs font-bold uppercase tracking-[0.12em] text-link">{q.q ? t("nav.search") : t("products.category.label")}</p>}
         <h1 className="text-[1.75rem] font-bold leading-tight text-text md:text-[2.4rem]">{heading}</h1>
-        <p className="text-sm text-text-muted" role="status">{t("products.count", { total })} · honest reviews from real buyers</p>
+        <p className="text-sm text-text-muted" role="status">{t("products.count", { total })} · {t("pages.products.honest")}</p>
       </header>
 
       {/* Toolbar: search, categories, sort */}
@@ -99,10 +103,10 @@ export default async function ProductsPage({ searchParams }: { searchParams: SP 
           {sponsored.length > 0 && (
             <section aria-labelledby="sponsored-h" className="mb-8 rounded-lg bg-bg-subtle p-4">
               <h2 id="sponsored-h" className="text-xs font-bold uppercase tracking-[0.12em] text-text-muted">
-                Sponsored <span className="font-medium normal-case tracking-normal">· paid placement, not a ranking. Reviews and ratings are unaffected.</span>
+                {t("pages.products.sponsored")} <span className="font-medium normal-case tracking-normal">· {t("pages.products.sponsoredNote")}</span>
               </h2>
               <ul className="mt-3 grid grid-cols-2 gap-x-3 gap-y-7 sm:gap-x-5 md:grid-cols-3 xl:grid-cols-4">
-                {sponsored.map((p) => <li key={`sp-${p.id}`} className="relative"><ProductCard product={p} /></li>)}
+                {sponsored.map((p) => <li key={`sp-${p.id}`} className="relative"><ProductCard product={p} t={t} /></li>)}
               </ul>
             </section>
           )}
@@ -110,13 +114,13 @@ export default async function ProductsPage({ searchParams }: { searchParams: SP 
           <ul className="grid grid-cols-2 gap-x-3 gap-y-7 sm:gap-x-5 md:grid-cols-3 xl:grid-cols-4">
             {items.map((p, i) => (
               <li key={p.id}>
-                <ProductCard product={p} priority={i < 4} extra={<CompareToggle id={p.id} name={p.name} />} />
+                <ProductCard product={p} priority={i < 4} t={t} extra={<CompareToggle id={p.id} name={p.name} />} />
               </li>
             ))}
           </ul>
           <p className="mt-8 flex items-center justify-center gap-2 text-center text-xs text-text-muted">
             <SlidersHorizontal aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.8} />
-            Tap <span className="font-bold text-text">+</span> on up to 4 products to compare them side by side.
+            {t("pages.products.tap.pre")} <span className="font-bold text-text">+</span> {t("pages.products.tap.post")}
           </p>
           <noscript>
             <div className="mt-4 flex justify-center"><button type="submit" className="apx-btn">{t("compare.go")}</button></div>

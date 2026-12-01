@@ -1,12 +1,16 @@
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { db } from "@/server/db";
 import { pageUser } from "@/server/page-auth";
-import { t } from "@/i18n/en";
+import { getT } from "@/i18n/server";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: `${t("notif.h1")} · ${t("app.name")}` };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: `${t("notif.h1")} · ${t("app.name")}` };
+}
 
 export default async function NotificationsPage() {
+  const t = await getT();
   const user = await pageUser("/account/notifications");
   const isStaff = user.role !== "user";
   const isSeller = isStaff

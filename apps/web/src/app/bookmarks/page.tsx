@@ -3,11 +3,14 @@ import { Bookmark, Film, Heart, MessageCircle } from "lucide-react";
 import { cloudinaryDeliveryUrl } from "@rp/core";
 import { db } from "@/server/db";
 import { pageUser } from "@/server/page-auth";
-import { t } from "@/i18n/en";
+import { getT } from "@/i18n/server";
 import { EmptyState } from "@/components/ui/EmptyState";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: `Saved · ${t("app.name")}` };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: `${t("pages.bookmarks.metaTitle")} · ${t("app.name")}` };
+}
 
 function resolveThumb(cloudName: string, key: string, isVideo: boolean) {
   if (!cloudName) return null;
@@ -17,6 +20,7 @@ function resolveThumb(cloudName: string, key: string, isVideo: boolean) {
 
 /** ApexFans / Instagram-style Bookmarks & Saved Posts collection (role-guarded via pageUser). */
 export default async function BookmarksPage() {
+  const t = await getT();
   const user = await pageUser("/bookmarks");
   const saved = await db.socialPostBookmark.findMany({
     where: { userId: user.id, post: { status: "PUBLISHED", author: { status: "ACTIVE" } } },
@@ -45,23 +49,23 @@ export default async function BookmarksPage() {
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-text">
             <Bookmark aria-hidden="true" className="h-5 w-5 text-link" />
-            <span>Saved posts</span>
+            <span>{t("pages.bookmarks.h1")}</span>
           </h1>
-          <p className="mt-1 text-sm text-text-muted">Only you can see what you&apos;ve bookmarked.</p>
+          <p className="mt-1 text-sm text-text-muted">{t("pages.bookmarks.intro")}</p>
         </div>
         <span className="rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold tabular-nums text-text-muted">
-          {saved.length} saved
+          {t("pages.bookmarks.count", { count: saved.length })}
         </span>
       </div>
 
       {saved.length === 0 ? (
         <EmptyState
           level={2}
-          title="No saved posts yet"
-          description="Tap the bookmark icon on any photo or reel in your feed to save it here for later."
+          title={t("pages.bookmarks.empty.title")}
+          description={t("pages.bookmarks.empty.body")}
           action={
             <Link href="/" className="inline-flex min-h-target items-center rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover">
-              Explore feed
+              {t("pages.bookmarks.explore")}
             </Link>
           }
         />
@@ -79,19 +83,19 @@ export default async function BookmarksPage() {
                   {thumb ? (
                     <img
                       src={thumb}
-                      alt={p.caption || `@${p.author.handle}'s post`}
+                      alt={p.caption || t("pages.bookmarks.postAlt", { handle: p.author.handle })}
                       loading="lazy"
                       className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105 motion-reduce:transition-none"
                     />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center p-3 text-center text-xs text-text-muted">
-                      {p.caption || "Saved post"}
+                      {p.caption || t("pages.bookmarks.savedPost")}
                     </div>
                   )}
                   {isVideo && (
                     <span className="absolute end-2 top-2 inline-flex items-center gap-1 rounded-full bg-surface/90 px-2 py-0.5 text-[10px] font-semibold text-text backdrop-blur-xs">
                       <Film aria-hidden="true" className="h-3 w-3 text-link" />
-                      <span className="hidden sm:inline">Reel</span>
+                      <span className="hidden sm:inline">{t("pages.post.reel")}</span>
                     </span>
                   )}
                   <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-bg-inverse/55 px-2 text-on-primary opacity-0 transition-opacity group-hover:opacity-100 motion-reduce:transition-none">

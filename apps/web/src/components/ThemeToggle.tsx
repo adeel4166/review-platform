@@ -3,12 +3,13 @@
 import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
 import { Monitor, Moon, Sun } from "lucide-react";
-import { t } from "@/i18n/en";
+import { useT } from "@/i18n/client";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "./ui/primitives/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./ui/primitives/tooltip";
 
 /** System / Light / Dark preference (ADR-0034 D7). Stored in localStorage only; the no-flash script is injected by ThemeProvider. */
 export function ThemeToggle() {
+  const t = useT();
   const { theme = "system", setTheme, resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);

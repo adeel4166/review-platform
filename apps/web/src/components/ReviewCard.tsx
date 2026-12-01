@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
-import { t, type MessageKey } from "@/i18n/en";
+import { ReviewText } from "./ReviewText";
+import type { MessageKey } from "@/i18n/en";
+import { getT } from "@/i18n/server";
 import { Stars } from "./Stars";
 import { Avatar } from "./ui/Avatar";
 import { VerifiedBadge } from "./VerifiedBadge";
@@ -17,6 +19,8 @@ export interface PublicReview {
   rating: number;
   title: string;
   body: string;
+  /** Language the review was written in, when known (hides "Translate" for the same language). */
+  language?: string | null;
   incentive?: string | null;
   invited?: boolean;
   verifiedBuyer?: boolean;
@@ -36,7 +40,8 @@ export interface PublicReview {
 
 export interface ViewerCtx { signedIn: boolean; loginHref: string }
 
-export function ReviewCard({ review: r, replyBox, ownBox, viewer }: { review: PublicReview; replyBox?: ReactNode; ownBox?: ReactNode; viewer?: ViewerCtx }) {
+export async function ReviewCard({ review: r, replyBox, ownBox, viewer }: { review: PublicReview; replyBox?: ReactNode; ownBox?: ReactNode; viewer?: ViewerCtx }) {
+  const t = await getT();
   const date = r.publishedAt ? new Date(r.publishedAt).toISOString().slice(0, 10) : null;
   return (
     <article className="rounded-lg bg-surface p-4 shadow-sm transition-shadow hover:shadow-md motion-reduce:transition-none md:p-6" aria-labelledby={`rv-${r.id}`}>
@@ -48,9 +53,9 @@ export function ReviewCard({ review: r, replyBox, ownBox, viewer }: { review: Pu
         {r.editedAt && <span data-testid="edited-indicator">· {t("review.edited")}</span>}
       </div>
       <div className="mt-3 flex items-center gap-2"><Stars value={r.rating} /><span aria-hidden="true" className="rounded-full bg-bg-subtle px-2 py-0.5 text-sm font-semibold tabular-nums">{r.rating}.0</span></div>
-      <h3 id={`rv-${r.id}`} className="mt-1 text-lg font-semibold">{r.title}</h3>
-      <p className="mt-2 whitespace-pre-line break-words">{r.body}</p>
-      {r.invited && <p className="mt-2 me-2 inline-flex rounded-full bg-bg-subtle px-2.5 py-0.5 text-xs font-semibold text-text-muted" title="The business invited this customer to leave a review. Invited reviews are moderated like every other review and may be positive or negative.">Invited by the business</p>}
+      {/* Title, text, pros/cons and the "Translate" control (client component; translations are cached on the server). */}
+      <ReviewText reviewId={r.id} title={r.title} body={r.body} language={r.language ?? null} headingId={`rv-${r.id}`} />
+      {r.invited && <p className="mt-2 me-2 inline-flex rounded-full bg-bg-subtle px-2.5 py-0.5 text-xs font-semibold text-text-muted" title={t("review.invited.title")}>{t("review.invited")}</p>}
       {r.incentive && r.incentive !== "NONE" && (
         <p data-testid="incentive-label" className="mt-2 inline-flex rounded-full bg-warning-bg px-2.5 py-0.5 text-xs font-semibold text-warning">
           {t(`review.incentive.${r.incentive}` as MessageKey)}

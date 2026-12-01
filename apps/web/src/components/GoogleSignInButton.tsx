@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useT } from "@/i18n/client";
 
 /**
  * "Continue with Google". Starts the Auth.js OAuth flow with a CSRF token and follows the returned Google URL (a fetch + full
  * navigation, so the CSP `form-action 'self'` is respected). After Google, /login/continue sends 2FA users to the second step.
  */
 export function GoogleSignInButton({ callbackUrl }: { callbackUrl: string }) {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
@@ -26,7 +28,7 @@ export function GoogleSignInButton({ callbackUrl }: { callbackUrl: string }) {
       if (!res.ok || !url) throw new Error("no url");
       window.location.assign(url);
     } catch {
-      setErr("Google sign-in is not available right now. Please use your email and password.");
+      setErr(t("google.err"));
       setBusy(false);
     }
   }
@@ -45,14 +47,17 @@ export function GoogleSignInButton({ callbackUrl }: { callbackUrl: string }) {
           <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
           <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
         </svg>
-        {busy ? "Opening Google…" : "Continue with Google"}
+        {busy ? t("google.opening") : t("google.continue")}
       </button>
       <p className="mt-2 text-center text-xs text-text-muted">
-        By continuing with Google you confirm you are 16 or older and accept the <Link className="text-link hover:underline" href="/terms">Terms</Link> and <Link className="text-link hover:underline" href="/privacy">Privacy Policy</Link>.
+        {t("google.terms").split(/(\{terms\}|\{privacy\})/).map((part, i) =>
+          part === "{terms}" ? <Link key={i} className="text-link hover:underline" href="/terms">{t("auth.terms.terms")}</Link>
+          : part === "{privacy}" ? <Link key={i} className="text-link hover:underline" href="/privacy">{t("auth.terms.privacy")}</Link>
+          : part)}
       </p>
       {err && <p role="alert" className="mt-2 text-center text-sm text-danger">{err}</p>}
       <div className="mt-6 flex items-center gap-3 text-xs text-text-muted" aria-hidden="true">
-        <span className="h-px flex-1 bg-border" /> or use your email <span className="h-px flex-1 bg-border" />
+        <span className="h-px flex-1 bg-border" /> {t("google.or")} <span className="h-px flex-1 bg-border" />
       </div>
     </div>
   );

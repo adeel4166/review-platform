@@ -8,18 +8,20 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { db } from "@/server/db";
 import { getPublicSeller } from "@/server/seller-views";
 import { excerpt } from "@/server/seo";
-import { t } from "@/i18n/en";
+import { getT } from "@/i18n/server";
 
 export const dynamic = "force-dynamic"; // verification state must never be served from a stale cache
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  const t = await getT();
   const s = await getPublicSeller(db, (await params).slug);
-  if (!s) return { title: `Business not found · ${t("app.name")}` };
-  return { title: `${s.name} reviews · ${t("app.name")}`, description: excerpt(s.description) ?? `Reviews and replies from ${s.name} on ${t("app.name")}.`, alternates: { canonical: `/sellers/${s.slug}` } };
+  if (!s) return { title: `${t("pages.sellerPublic.notFound")} · ${t("app.name")}` };
+  return { title: `${t("pages.sellerPublic.metaTitle", { name: s.name })} · ${t("app.name")}`, description: excerpt(s.description) ?? t("pages.sellerPublic.metaDescription", { name: s.name, app: t("app.name") }), alternates: { canonical: `/sellers/${s.slug}` } };
 }
 
 /** Redesigned ApexFans-style Public Brand Storefront Page. */
 export default async function PublicSellerPage({ params }: { params: Promise<{ slug: string }> }) {
+  const t = await getT();
   const seller = await getPublicSeller(db, (await params).slug);
   if (!seller) notFound();
 
@@ -42,7 +44,7 @@ export default async function PublicSellerPage({ params }: { params: Promise<{ s
                 className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-bg-subtle px-4 text-xs font-semibold text-text transition-colors hover:bg-surface"
               >
                 <Globe aria-hidden="true" className="h-3.5 w-3.5 text-link" />
-                <span>Visit website</span>
+                <span>{t("pages.sellerPublic.visitWebsite")}</span>
                 <ExternalLink aria-hidden="true" className="h-3 w-3 text-text-muted" />
               </a>
             )}
@@ -92,7 +94,7 @@ export default async function PublicSellerPage({ params }: { params: Promise<{ s
           <EmptyState
             level={3}
             title={t("seller.public.noProducts")}
-            description="When this brand lists official products, they will appear here for verified reviews."
+            description={t("pages.sellerPublic.noProductsBody")}
           />
         ) : (
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

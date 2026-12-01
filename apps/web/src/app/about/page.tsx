@@ -1,28 +1,29 @@
 import Link from "next/link";
 import { StaticPage } from "@/components/StaticPage";
-import { t } from "@/i18n/en";
+import { getT } from "@/i18n/server";
 
-export const metadata = { title: `About · ${t("app.name")}`, description: "Review Platform: honest, moderated product reviews from real buyers." };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: `${t("pages.about.metaTitle")} · ${t("app.name")}`, description: t("pages.about.metaDescription") };
+}
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const t = await getT();
   return (
-    <StaticPage title={`About ${t("app.name")}`} intro="Ask real buyers before you buy.">
+    <StaticPage title={t("pages.about.title", { app: t("app.name") })} intro={t("pages.about.intro")}>
       <section>
-        <h2>What we do</h2>
-        <p>
-          {t("app.name")} is a community where shoppers share honest reviews, photos and short videos of products they have used. Every review
-          is moderated, and reviews backed by a checked proof of purchase are marked as verified.
-        </p>
+        <h2>{t("pages.about.what.h2")}</h2>
+        <p>{t("pages.about.what.p", { app: t("app.name") })}</p>
       </section>
       <section>
-        <h2>Why it matters</h2>
-        <p>Fake and paid reviews make it hard to know what to trust. We keep businesses and reviewers separate, require disclosure of anything given for a review, and show how every review was checked.</p>
+        <h2>{t("pages.about.why.h2")}</h2>
+        <p>{t("pages.about.why.p")}</p>
       </section>
       <section>
-        <h2>For businesses</h2>
-        <p>Businesses can list products with a link to their store, reply to customers and invite them to review. <Link href="/sellers/new">Set up your business</Link>.</p>
+        <h2>{t("pages.about.business.h2")}</h2>
+        <p>{t("pages.about.business.p")} <Link href="/sellers/new">{t("pages.about.business.link")}</Link>.</p>
       </section>
-      <p><Link href="/trust/how-reviews-work">How reviews work</Link> · <Link href="/help">Help</Link> · <Link href="/contact">Contact</Link></p>
+      <p><Link href="/trust/how-reviews-work">{t("pages.link.howReviewsWork")}</Link> · <Link href="/help">{t("footer.help")}</Link> · <Link href="/contact">{t("footer.contact")}</Link></p>
     </StaticPage>
   );
 }

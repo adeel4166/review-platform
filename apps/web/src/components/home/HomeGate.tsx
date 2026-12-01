@@ -1,7 +1,9 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Bookmark, MessageSquareText, ShieldCheck, Store } from "lucide-react";
-import { t } from "@/i18n/en";
+import { t as enT } from "@/i18n/en";
+import type { T } from "@/i18n/format";
+import { getT } from "@/i18n/server";
 import { db } from "@/server/db";
 import { listCategoryCounts } from "@/server/home-stats";
 import { listProducts } from "@/server/products";
@@ -12,7 +14,8 @@ import { PostFollowButton } from "./PostFollowButton";
 import { SocialFeed, type FeedFilter } from "./SocialFeed";
 
 /** Signed-out hero: says what the platform is and offers sign-up, above the public feed (no login wall). */
-function GuestHero() {
+async function GuestHero() {
+  const t = await getT();
   return (
     <section aria-labelledby="home-h1" className="rounded-lg bg-surface p-5 shadow-sm sm:p-6">
       <p className="text-xs font-bold uppercase tracking-wider text-link">{t("app.name")}</p>
@@ -22,9 +25,9 @@ function GuestHero() {
       <p className="mt-2 max-w-reading text-[0.95rem] text-text-muted">{t("home.tagline")} {t("home.sub")}</p>
       <ul className="mt-4 grid gap-2 text-sm text-text sm:grid-cols-3">
         {[
-          [ShieldCheck, "Verified-purchase labels, checked by people"],
-          [MessageSquareText, "Every review is moderated before it goes live"],
-          [Store, "Businesses can reply, never delete reviews"],
+          [ShieldCheck, t("home.guest.point1")],
+          [MessageSquareText, t("home.guest.point2")],
+          [Store, t("home.guest.point3")],
         ].map(([Icon, text]) => {
           const I = Icon as typeof ShieldCheck;
           return (
@@ -38,14 +41,17 @@ function GuestHero() {
       <div className="mt-5 flex flex-wrap gap-2.5">
         <Link href="/register" className="apx-btn apx-btn-pill">{t("login.createAccount")}</Link>
         <Link href="/login" className="apx-btn-soft min-h-10 px-5 text-sm">{t("nav.signIn")}</Link>
-        <Link href="/products" className="inline-flex min-h-10 items-center px-2 text-sm font-semibold text-link hover:underline">Browse products</Link>
+        <Link href="/products" className="inline-flex min-h-10 items-center px-2 text-sm font-semibold text-link hover:underline">{t("home.guest.browse")}</Link>
       </div>
     </section>
   );
 }
 
-/** Loading placeholder for `/` (kept neutral so neither guests nor members see the wrong screen while the session resolves). */
-export function HomeSkeleton() {
+/**
+ * Loading placeholder for `/` (kept neutral so neither guests nor members see the wrong screen while the session resolves).
+ * Stays synchronous (it is a Suspense fallback); pass `t` from the page to translate it, English otherwise.
+ */
+export function HomeSkeleton({ t = enT }: { t?: T } = {}) {
   return (
     <div className="mx-auto max-w-[680px] space-y-4 px-3 py-4 sm:px-4 md:py-8">
       <h1 id="home-h1" className="sr-only">{t("app.name")}: {t("home.hero.title.pre")} {t("home.hero.title.accent")}</h1>
@@ -63,6 +69,7 @@ const widgetTitle = "text-[1.05rem] font-bold text-text";
  * signed-in users get the ApexFans feed layout (center feed + right discovery sidebar). Primary navigation lives in the app sidebar.
  */
 export async function HomeGate({ searchParams }: { searchParams?: Promise<{ feed?: string; before?: string }> }) {
+  const t = await getT();
   const { auth } = await import("@/server/auth");
   const session = await auth().catch(() => null);
   const sp = searchParams ? await searchParams : {};
@@ -81,7 +88,7 @@ export async function HomeGate({ searchParams }: { searchParams?: Promise<{ feed
             <GuestHero />
             <SocialFeed viewerId={null} viewerName="" filter={guestFeed} before={before} />
           </div>
-          <aside aria-label="Discover" className="sticky top-24 hidden space-y-6 xl:block">
+          <aside aria-label={t("home.discover")} className="sticky top-24 hidden space-y-6 xl:block">
             <TopicsWidget categories={categories} />
             <TrendingWidget trending={trendingRes.items} />
           </aside>
@@ -134,14 +141,14 @@ export async function HomeGate({ searchParams }: { searchParams?: Promise<{ feed
         </div>
 
         {/* Right discovery sidebar (ApexFans: Suggested Creators, topics, subscriptions-style widgets) */}
-        <aside aria-label="Discover" className="sticky top-24 hidden space-y-6 xl:block">
+        <aside aria-label={t("home.discover")} className="sticky top-24 hidden space-y-6 xl:block">
           <section className={widget}>
             <div className="flex items-center justify-between">
-              <h2 className={widgetTitle}>Suggested Creators</h2>
-              <Link href="/search" className="text-[0.85rem] font-semibold text-link underline underline-offset-4 hover:text-primary-hover">See All</Link>
+              <h2 className={widgetTitle}>{t("home.suggested")}</h2>
+              <Link href="/search" className="text-[0.85rem] font-semibold text-link underline underline-offset-4 hover:text-primary-hover">{t("home.seeAll")}</Link>
             </div>
             {suggestedCreators.length === 0 ? (
-              <p className="mt-3 text-sm text-text-muted">You&apos;re following everyone active right now.</p>
+              <p className="mt-3 text-sm text-text-muted">{t("home.suggested.none")}</p>
             ) : (
               <ul className="mt-4 space-y-4">
                 {suggestedCreators.map((c) => (
@@ -151,7 +158,7 @@ export async function HomeGate({ searchParams }: { searchParams?: Promise<{ feed
                       <div className="min-w-0">
                         <p className="truncate text-[0.9rem] font-semibold text-text hover:text-link">{c.displayName}</p>
                         <p className="truncate text-xs text-text-muted">
-                          @{c.handle} · {c._count.socialPosts} posts
+                          @{c.handle} · {t("home.suggested.posts", { count: c._count.socialPosts })}
                         </p>
                       </div>
                     </Link>
@@ -167,10 +174,10 @@ export async function HomeGate({ searchParams }: { searchParams?: Promise<{ feed
           <TrendingWidget trending={trending}>
             <div className="mt-4 grid grid-cols-2 gap-2 border-t border-border pt-4">
               <Link href="/bookmarks" className="apx-widget-row flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold">
-                <Bookmark aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />Saved <span className="tabular-nums">{savedCount}</span>
+                <Bookmark aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />{t("shell.nav.saved")} <span className="tabular-nums">{savedCount}</span>
               </Link>
               <Link href={sellerMembership ? `/seller/${sellerMembership.sellerId}` : "/sellers/new"} className="apx-widget-row flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold">
-                <Store aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />{sellerMembership ? "Seller Hub" : "Sell here"}
+                <Store aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />{sellerMembership ? t("shell.nav.seller") : t("home.sellHere")}
               </Link>
             </div>
           </TrendingWidget>
@@ -183,12 +190,13 @@ export async function HomeGate({ searchParams }: { searchParams?: Promise<{ feed
 type CategoryCount = Awaited<ReturnType<typeof listCategoryCounts>>[number];
 type TrendingProduct = Awaited<ReturnType<typeof listProducts>>["items"][number];
 
-function TopicsWidget({ categories }: { categories: CategoryCount[] }) {
+async function TopicsWidget({ categories }: { categories: CategoryCount[] }) {
+  const t = await getT();
   return (
     <>
       {categories.length > 0 && (
         <section className={widget}>
-          <h2 className={widgetTitle}>Trending Topics</h2>
+          <h2 className={widgetTitle}>{t("home.topics")}</h2>
           <div className="mt-4 flex flex-wrap gap-2">
             {categories.map((cat) => (
               <Link
@@ -206,15 +214,16 @@ function TopicsWidget({ categories }: { categories: CategoryCount[] }) {
   );
 }
 
-function TrendingWidget({ trending, children }: { trending: TrendingProduct[]; children?: ReactNode }) {
+async function TrendingWidget({ trending, children }: { trending: TrendingProduct[]; children?: ReactNode }) {
+  const t = await getT();
   return (
     <section className={widget}>
       <div className="flex items-center justify-between">
-        <h2 className={widgetTitle}>Trending Products</h2>
-        <Link href="/products?sort=top" className="text-[0.85rem] font-semibold text-link underline underline-offset-4 hover:text-primary-hover">Shop</Link>
+        <h2 className={widgetTitle}>{t("home.trendingProducts")}</h2>
+        <Link href="/products?sort=top" className="text-[0.85rem] font-semibold text-link underline underline-offset-4 hover:text-primary-hover">{t("shell.nav.shop")}</Link>
       </div>
       {trending.length === 0 ? (
-        <p className="mt-3 text-sm text-text-muted">No products listed yet.</p>
+        <p className="mt-3 text-sm text-text-muted">{t("home.trendingProducts.empty")}</p>
       ) : (
         <ul className="mt-4 space-y-3">
           {trending.map((p) => (

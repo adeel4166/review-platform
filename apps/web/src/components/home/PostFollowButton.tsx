@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useT } from "@/i18n/client";
 
 /** Compact Instagram-style Follow / Following button for post & feed headers. */
 export function PostFollowButton({
@@ -13,6 +14,7 @@ export function PostFollowButton({
   initialFollowId: string | null;
   signedIn: boolean;
 }) {
+  const t = useT();
   const router = useRouter();
   const [followId, setFollowId] = useState<string | null>(initialFollowId);
   const [busy, setBusy] = useState(false);
@@ -58,7 +60,7 @@ export function PostFollowButton({
           : "bg-primary text-on-primary hover:bg-primary-hover"
       }`}
     >
-      {followId ? "Following" : "Follow"}
+      {followId ? t("follow.following") : t("follow.follow")}
     </button>
   );
 }

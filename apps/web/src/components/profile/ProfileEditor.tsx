@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { t } from "@/i18n/en";
+import { useT } from "@/i18n/client";
 import { ApiError, api } from "@/lib/upload";
 
 export const BIO_MAX = 300;
@@ -13,6 +13,7 @@ export function profileErrorKey(e: unknown) {
 const inputCls = "mt-1.5 block w-full rounded-md border border-transparent bg-bg px-3.5 py-2.5 text-sm text-text transition-colors focus:outline-hidden focus:ring-2 focus:ring-primary motion-reduce:transition-none";
 
 export function ProfileEditor({ initial }: { initial: { handle: string; displayName: string; bio: string | null } }) {
+  const t = useT();
   const [v, setV] = useState({ handle: initial.handle, displayName: initial.displayName, bio: initial.bio ?? "" });
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   async function save(e: React.FormEvent) {

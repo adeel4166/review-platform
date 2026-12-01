@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { t, type MessageKey } from "@/i18n/en";
+import { type MessageKey } from "@/i18n/en";
+import { getT } from "@/i18n/server";
 import { Badge, type BadgeVariant } from "@/components/ui/Badge";
 import { Avatar } from "@/components/ui/Avatar";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -14,7 +15,8 @@ export function statusVariant(status: string): BadgeVariant {
 export interface SellerPick { id: string; name: string; role: string; status?: string }
 
 /** Seller picker (design 05): one card per seller with a text status badge; the empty state offers registration. */
-export function SellerPicker({ sellers }: { sellers: SellerPick[] }) {
+export async function SellerPicker({ sellers }: { sellers: SellerPick[] }) {
+  const t = await getT();
   if (sellers.length === 0) {
     return <EmptyState title={t("seller.list.empty.title")} description={t("seller.list.empty.body")} level={2} action={<Link href="/sellers/new" className={addBtn}>{t("seller.list.create")}</Link>} />;
   }
@@ -49,7 +51,8 @@ export function SectionCard({ id, title, children }: { id: string; title: string
 }
 
 /** Verification status card: text badge + next step, never colour alone. */
-export function VerificationStatusCard({ sellerId, verified, inProgress, canManage }: { sellerId: string; verified: boolean; inProgress: boolean; canManage: boolean }) {
+export async function VerificationStatusCard({ sellerId, verified, inProgress, canManage }: { sellerId: string; verified: boolean; inProgress: boolean; canManage: boolean }) {
+  const t = await getT();
   const label = verified ? t("seller.dash.statusCard.verified") : inProgress ? t("seller.dash.statusCard.progress") : t("seller.dash.statusCard.unverified");
   return (
     <SectionCard id="vstatus-h" title={t("seller.dash.statusCard")}>

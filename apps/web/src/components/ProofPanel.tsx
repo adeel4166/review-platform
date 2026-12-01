@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { t, type MessageKey } from "@/i18n/en";
+import type { MessageKey } from "@/i18n/en";
+import { useT } from "@/i18n/client";
 import { ApiError, api, putWithProgress } from "@/lib/upload";
 import { field, primaryBtn, secondaryBtn } from "./seller/ui";
 
@@ -28,6 +29,7 @@ export function validateProofForm(f: { method: Method; consent: boolean; files: 
 
 /** 'Add proof of purchase' flow on the author's own review, with the current proof's status (m4-m5-spec 5.4, 5.7). */
 export function ProofPanel({ reviewId, verified, initial, consentVersion, Heading = "h5" }: { Heading?: "h4" | "h5"; reviewId: string; verified: boolean; initial: OwnProof[]; consentVersion: string }) {
+  const t = useT();
   const router = useRouter();
   const [proofs, setProofs] = useState<OwnProof[]>(initial);
   const [open, setOpen] = useState(false);
@@ -113,7 +115,7 @@ export function ProofPanel({ reviewId, verified, initial, consentVersion, Headin
             <>
               <label htmlFor={`${id}-mk`} className="mt-3 block font-medium">{t("proof.marketplace")}</label>
               <select id={`${id}-mk`} value={marketplace} onChange={(e) => setMarketplace(e.target.value as typeof marketplace)} className={field}>
-                {MARKETPLACES.map((m) => <option key={m} value={m}>{m[0] + m.slice(1).toLowerCase()}</option>)}
+                {MARKETPLACES.map((m) => <option key={m} value={m}>{m === "OTHER" ? t("proof.marketplace.other") : m[0] + m.slice(1).toLowerCase()}</option>)}
               </select>
               <label htmlFor={`${id}-o`} className="mt-3 block font-medium">{t("proof.orderRef")}</label>
               <p id={`${id}-oh`} className="text-sm text-text-muted">{t("proof.orderRef.hint")}</p>
