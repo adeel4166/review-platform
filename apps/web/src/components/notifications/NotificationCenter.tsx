@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { BadgeCheck, Bell, CheckCheck, Heart, MessageCircle, Settings, ShieldAlert, Star, UserPlus } from "lucide-react";
-import { en, t, type MessageKey } from "@/i18n/en";
+import { en, t as enT, type MessageKey } from "@/i18n/en";
+import { useT } from "@/i18n/client";
+import type { T } from "@/i18n/format";
 import { api } from "@/lib/upload";
 import { Avatar } from "../ui/Avatar";
 
@@ -16,6 +18,7 @@ interface NotifData {
   /** Social moderation decisions: "post" | "reel" | "comment", and the reason the moderator wrote (statement of reasons). */
   subject?: string;
   reason?: string;
+  productSlug?: string;
 }
 interface Notif {
   id: string;
@@ -37,13 +40,14 @@ export const groupPrefs = (rows: Pref[]) => {
   return [...m.entries()];
 };
 
-export const typeLabel = (type: string): string => {
+export const typeLabel = (type: string, t: T = enT): string => {
   const k = `notif.type.${type}`;
   return k in en ? t(k as MessageKey) : type;
 };
 
 export const notifHref = (n: { type: string; entityType: string | null; entityId: string | null; data?: NotifData | null }) => {
   if (n.entityType === "SocialPost" && n.entityId) return `/p/${n.entityId}`;
+  if (n.entityType === "ProductQA" && n.data?.productSlug) return `/products/${n.data.productSlug}#questions`;
   if (n.type === "NEW_FOLLOWER" && n.data?.actorHandle) return `/u/${n.data.actorHandle}`;
   if (n.entityType === "ModerationCase" && n.entityId) return `/decisions/${n.entityId}`;
   if (n.entityType === "Appeal" && n.entityId) return `/appeals/${n.entityId}`;
@@ -57,32 +61,40 @@ export const notifHref = (n: { type: string; entityType: string | null; entityId
 
 const OWN_CONTENT_TYPES = new Set(["REVIEW_PUBLISHED", "REVIEW_VOTED_HELPFUL", "SELLER_REPLIED", "PROOF_VERIFIED", "PROOF_REJECTED", "VERIFIED_LABEL_REVOKED", "REPORT_RESOLVED", "MEDIA_REJECTED"]);
 
-function notifMessage(n: Notif): { actor: string | null; action: string; preview: string | null } {
+/** "post" | "reel" | "comment" from the moderation payload, translated when known. */
+function subjectLabel(subject: string, t: T): string {
+  const k = `notif.center.subject.${subject}`;
+  return k in en ? t(k as MessageKey) : subject;
+}
+
+function notifMessage(n: Notif, t: T = enT): { actor: string | null; action: string; preview: string | null } {
   const actor = n.data?.actorHandle ? `@${n.data.actorHandle}` : null;
   if (n.type === "POST_LIKED") {
     return {
       actor,
-      action: `liked your ${n.data?.kind === "REEL" ? "reel" : "photo"}`,
+      action: n.data?.kind === "REEL" ? t("notif.center.likedReel") : t("notif.center.likedPhoto"),
       preview: n.data?.preview || null,
     };
   }
   if (n.type === "POST_COMMENTED") {
     return {
       actor,
-      action: `commented on your ${n.data?.kind === "REEL" ? "reel" : "photo"}`,
+      action: n.data?.kind === "REEL" ? t("notif.center.commentedReel") : t("notif.center.commentedPhoto"),
       preview: n.data?.preview ? `"${n.data.preview}"` : null,
     };
   }
   if (n.type === "NEW_FOLLOWER") {
-    return { actor, action: "started following you", preview: null };
+    return { actor, action: t("notif.center.followed"), preview: null };
   }
   if (n.type === "CONTENT_REMOVED" && n.data?.subject) {
-    return { actor: null, action: `Your ${n.data.subject} was removed by our moderators. Reason: ${n.data.reason || "it broke our rules"}`, preview: n.data.preview ? `"${n.data.preview}"` : null };
+    return { actor: null, action: t("notif.center.removed", { subject: subjectLabel(n.data.subject, t), reason: n.data.reason || t("notif.center.removed.defaultReason") }), preview: n.data.preview ? `"${n.data.preview}"` : null };
   }
+  if (n.type === "QUESTION_ASKED") return { actor, action: t("notif.center.questionAsked"), preview: n.data?.preview || null };
+  if (n.type === "QUESTION_ANSWERED") return { actor, action: t("notif.center.questionAnswered"), preview: n.data?.preview || null };
   if (n.type === "CONTENT_RESTORED" && n.data?.subject) {
-    return { actor: null, action: `Your ${n.data.subject} was approved and is now live`, preview: n.data.preview ? `"${n.data.preview}"` : null };
+    return { actor: null, action: t("notif.center.restored", { subject: subjectLabel(n.data.subject, t) }), preview: n.data.preview ? `"${n.data.preview}"` : null };
   }
-  return { actor: null, action: typeLabel(n.type), preview: null };
+  return { actor: null, action: typeLabel(n.type, t), preview: null };
 }
 
 function notifIcon(type: string) {
@@ -97,6 +109,7 @@ function notifIcon(type: string) {
 
 /** Instagram-style Notifications Activity Feed + clean, role-relevant Alert Preferences. */
 export function NotificationCenter({ isSellerOrStaff = false }: { isSellerOrStaff?: boolean }) {
+  const t = useT();
   const [tab, setTab] = useState<"activity" | "settings">("activity");
   const [filter, setFilter] = useState<"all" | "unread">("all");
   const [prefs, setPrefs] = useState<Pref[] | null>(null);
@@ -157,7 +170,7 @@ export function NotificationCenter({ isSellerOrStaff = false }: { isSellerOrStaf
     <div className="mt-4 space-y-5">
       {/* Clean Tab Switcher: Activity | Alert settings */}
       <div className="flex items-center justify-between gap-3 border-b border-border pb-3">
-        <div role="tablist" aria-label="Notifications view" className="inline-flex rounded-full bg-surface p-1 shadow-xs">
+        <div role="tablist" aria-label={t("notif.center.view")} className="inline-flex rounded-full bg-surface p-1 shadow-xs">
           <button
             type="button"
             role="tab"
@@ -166,7 +179,7 @@ export function NotificationCenter({ isSellerOrStaff = false }: { isSellerOrStaf
             className={`inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[0.85rem] font-semibold transition-colors ${tab === "activity" ? "bg-primary text-on-primary shadow-glow" : "text-text-muted hover:text-link"}`}
           >
             <Bell aria-hidden="true" className="h-3.5 w-3.5" />
-            <span>Activity</span>
+            <span>{t("notif.center.activity")}</span>
             {unread > 0 && (
               <span className="rounded-full bg-[#f9197f] px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">{unread}</span>
             )}
@@ -179,7 +192,7 @@ export function NotificationCenter({ isSellerOrStaff = false }: { isSellerOrStaf
             className={`inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[0.85rem] font-semibold transition-colors ${tab === "settings" ? "bg-primary text-on-primary shadow-glow" : "text-text-muted hover:text-link"}`}
           >
             <Settings aria-hidden="true" className="h-3.5 w-3.5" />
-            <span>Preferences</span>
+            <span>{t("notif.center.preferences")}</span>
           </button>
         </div>
 
@@ -190,13 +203,13 @@ export function NotificationCenter({ isSellerOrStaff = false }: { isSellerOrStaf
             className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary-subtle px-4 text-[0.8rem] font-semibold text-on-primary-subtle transition-colors hover:bg-primary hover:text-on-primary"
           >
             <CheckCheck aria-hidden="true" className="h-3.5 w-3.5" />
-            <span>Mark all read</span>
+            <span>{t("notif.center.markAllRead")}</span>
           </button>
         )}
       </div>
 
       {tab === "activity" ? (
-        <section aria-label="Activity">
+        <section aria-label={t("notif.center.activity")}>
           {/* Filter Pills: All / Unread */}
           <div className="mb-5 flex items-center gap-2">
             <button
@@ -204,14 +217,14 @@ export function NotificationCenter({ isSellerOrStaff = false }: { isSellerOrStaf
               onClick={() => setFilter("all")}
               className={`rounded-full border px-3.5 py-1 text-[0.85rem] font-semibold transition-colors ${filter === "all" ? "border-primary bg-primary text-on-primary shadow-glow" : "border-surface bg-surface text-text-muted hover:border-primary hover:bg-primary hover:text-on-primary"}`}
             >
-              All
+              {t("notif.center.filter.all")}
             </button>
             <button
               type="button"
               onClick={() => setFilter("unread")}
               className={`rounded-full border px-3.5 py-1 text-[0.85rem] font-semibold transition-colors ${filter === "unread" ? "border-primary bg-primary text-on-primary shadow-glow" : "border-surface bg-surface text-text-muted hover:border-primary hover:bg-primary hover:text-on-primary"}`}
             >
-              Unread {unread > 0 ? `(${unread})` : ""}
+              {t("notif.center.unread")} {unread > 0 ? `(${unread})` : ""}
             </button>
           </div>
 
@@ -223,17 +236,17 @@ export function NotificationCenter({ isSellerOrStaff = false }: { isSellerOrStaf
                 <Bell aria-hidden="true" className="h-5 w-5" strokeWidth={1.75} />
               </span>
               <p className="mt-3 text-sm font-semibold text-text">
-                {filter === "unread" ? "You're all caught up" : "No notifications yet"}
+                {filter === "unread" ? t("notif.center.caughtUp") : t("notif.center.emptyTitle")}
               </p>
               <p className="mt-1 text-xs text-text-muted">
-                When someone likes your post, leaves a comment, or follows you, you&apos;ll see it right here.
+                {t("notif.center.emptyBody")}
               </p>
             </div>
           ) : (
             <ul className="flex flex-col gap-4">
               {visibleItems.map((n) => {
                 const href = notifHref(n);
-                const info = notifMessage(n);
+                const info = notifMessage(n, t);
                 const { Icon, cls, fill } = notifIcon(n.type);
                 const dateLabel = n.createdAt ? n.createdAt.slice(0, 10) : "";
                 const isUnread = !n.readAt;
@@ -267,7 +280,7 @@ export function NotificationCenter({ isSellerOrStaff = false }: { isSellerOrStaf
                     </div>
 
                     {isUnread && (
-                      <span aria-label="Unread" className="h-2.5 w-2.5 shrink-0 rounded-full bg-primary" />
+                      <span aria-label={t("notif.center.unread")} className="h-2.5 w-2.5 shrink-0 rounded-full bg-primary" />
                     )}
                   </div>
                 );
@@ -300,7 +313,7 @@ export function NotificationCenter({ isSellerOrStaff = false }: { isSellerOrStaf
       ) : (
         <section aria-label={t("notif.prefs")} className="space-y-4">
           <p className="text-xs text-text-muted">
-            Choose which alerts you want to receive in the app or by email. Essential security notices are always delivered.
+            {t("notif.center.prefsIntro")}
           </p>
           {msg && <p role="status" className="text-xs font-medium text-success">{msg}</p>}
 
@@ -309,14 +322,14 @@ export function NotificationCenter({ isSellerOrStaff = false }: { isSellerOrStaf
           ) : (
             <div className="overflow-hidden rounded-lg bg-surface shadow-sm">
               <div className="grid grid-cols-[1fr_auto_auto] items-center gap-4 border-b border-border bg-bg px-5 py-3 text-xs font-bold uppercase tracking-wide text-text-muted">
-                <span>Alert type</span>
-                <span className="w-14 text-center">In-app</span>
-                <span className="w-14 text-center">Email</span>
+                <span>{t("notif.center.col.type")}</span>
+                <span className="w-14 text-center">{t("notif.center.col.inApp")}</span>
+                <span className="w-14 text-center">{t("notif.center.col.email")}</span>
               </div>
               <ul className="divide-y divide-border">
                 {groupPrefs(relevantPrefs).map(([type, rows]) => (
                   <li key={type} className="grid grid-cols-[1fr_auto_auto] items-center gap-4 px-5 py-4">
-                    <span className="text-sm font-medium text-text">{typeLabel(type)}</span>
+                    <span className="text-sm font-medium text-text">{typeLabel(type, t)}</span>
                     {rows.map((p) => (
                       <label key={p.channel} className="flex w-14 cursor-pointer justify-center">
                         <input
@@ -326,7 +339,7 @@ export function NotificationCenter({ isSellerOrStaff = false }: { isSellerOrStaf
                           disabled={p.mandatory}
                           onChange={(e) => toggle(p, e.target.checked)}
                         />
-                        <span className="sr-only">{typeLabel(type)}: {t(`notif.col.${p.channel}` as MessageKey)}</span>
+                        <span className="sr-only">{typeLabel(type, t)}: {t(`notif.col.${p.channel}` as MessageKey)}</span>
                       </label>
                     ))}
                   </li>

@@ -2,15 +2,19 @@ import Link from "next/link";
 import { addMs, systemClock } from "@rp/core";
 import { db } from "@/server/db";
 import { StaticPage } from "@/components/StaticPage";
-import { t } from "@/i18n/en";
+import { getT } from "@/i18n/server";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: `Transparency · ${t("app.name")}`, description: "Live numbers on how reviews are moderated and verified." };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: `${t("footer.transparency")} · ${t("app.name")}`, description: t("pages.transparency.metaDescription") };
+}
 
 const DAY = 24 * 60 * 60 * 1000;
 
 /** Public moderation numbers (Trustpilot-style transparency), computed live from the database. Counts only, never personal data. */
 export default async function TransparencyPage() {
+  const t = await getT();
   const since = addMs(systemClock.now(), -90 * DAY);
   const count = (p: Promise<number>) => p.catch(() => 0);
   const [published, rejected, removed, verified, proofsChecked, proofsRejected, submitted90, rejected90] = await Promise.all([
@@ -25,14 +29,14 @@ export default async function TransparencyPage() {
   ]);
   const pct = (a: number, b: number) => (b > 0 ? `${Math.round((a / b) * 1000) / 10}%` : "—");
   const stats: [string, string, string][] = [
-    ["Published reviews", published.toLocaleString("en"), "Live on product pages now"],
-    ["Verified purchases", pct(verified, published), `${verified.toLocaleString("en")} published reviews with a checked proof of purchase`],
-    ["Not approved or removed", (rejected + removed).toLocaleString("en"), "Reviews that broke the rules (all time)"],
-    ["Last 90 days", pct(rejected90, submitted90), `of ${submitted90.toLocaleString("en")} submitted reviews were not approved or removed`],
-    ["Proofs checked", proofsChecked.toLocaleString("en"), `${proofsRejected.toLocaleString("en")} rejected as insufficient or not matching`],
+    [t("pages.transparency.published"), published.toLocaleString("en"), t("pages.transparency.published.note")],
+    [t("pages.transparency.verified"), pct(verified, published), t("pages.transparency.verified.note", { count: verified.toLocaleString("en") })],
+    [t("pages.transparency.removed"), (rejected + removed).toLocaleString("en"), t("pages.transparency.removed.note")],
+    [t("pages.transparency.last90"), pct(rejected90, submitted90), t("pages.transparency.last90.note", { count: submitted90.toLocaleString("en") })],
+    [t("pages.transparency.proofs"), proofsChecked.toLocaleString("en"), t("pages.transparency.proofs.note", { count: proofsRejected.toLocaleString("en") })],
   ];
   return (
-    <StaticPage title="Transparency" intro="Live numbers on how reviews on this platform are moderated and verified. Updated on every visit.">
+    <StaticPage title={t("footer.transparency")} intro={t("pages.transparency.intro")}>
       <div className="grid gap-3 sm:grid-cols-2">
         {stats.map(([label, value, note]) => (
           <div key={label} className="rounded-lg bg-bg p-4">
@@ -42,7 +46,7 @@ export default async function TransparencyPage() {
           </div>
         ))}
       </div>
-      <p>How these decisions are made is explained in <Link href="/trust/how-reviews-work">How reviews work</Link>.</p>
+      <p>{t("pages.transparency.explained")} <Link href="/trust/how-reviews-work">{t("pages.link.howReviewsWork")}</Link>.</p>
     </StaticPage>
   );
 }

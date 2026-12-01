@@ -12,7 +12,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     const id = idParam.parse((await ctx.params).id);
     const q = reviewListQuery.parse(Object.fromEntries(new URL(req.url).searchParams));
     const viewer = await requireUser().then((a) => a.id, () => null); // optional: only for the caller's own `myVote`
-    return json(await listPublishedReviews(db, id, q.page, q.pageSize, getStorage(), { verifiedOnly: req.url.includes("verified=true"), viewerId: viewer }));
+    return json(await listPublishedReviews(db, id, q.page, q.pageSize, getStorage(), { verifiedOnly: !!q.verified, viewerId: viewer, sort: q.sort, stars: q.stars ?? null, withMedia: !!q.media }));
   });
 }
 

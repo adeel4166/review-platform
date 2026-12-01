@@ -81,7 +81,7 @@ describe("M3b UI accessibility (jest-axe)", () => {
     const pending = createElement(SellerReplyBox, { reviewId: "r1", reviewer: "Alex", sellerName: "Acme", initial: { id: "p", status: "PENDING", body: "Thanks" } });
     expect(renderToStaticMarkup(pending)).toContain("Pending moderation");
     expect(await check(pending)).toHaveNoViolations();
-    const card = createElement(ReviewCard, { review });
+    const card = await ReviewCard({ review });
     expect(renderToStaticMarkup(card)).toContain("Reply from Acme");
     expect(await check(card)).toHaveNoViolations();
   });

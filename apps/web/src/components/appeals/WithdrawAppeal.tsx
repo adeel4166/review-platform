@@ -2,12 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { t } from "@/i18n/en";
+import { useT } from "@/i18n/client";
 import { api } from "@/lib/upload";
 import { Dialog } from "../Dialog";
 import { primaryBtn, secondaryBtn } from "../seller/ui";
 
 export function WithdrawAppeal({ id }: { id: string }) {
+  const t = useT();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [err, setErr] = useState("");

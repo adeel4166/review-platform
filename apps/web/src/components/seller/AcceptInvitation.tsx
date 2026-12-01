@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { t } from "@/i18n/en";
+import { useT } from "@/i18n/client";
 import { ApiError, api } from "@/lib/upload";
 import { primaryBtn } from "./ui";
 
@@ -14,6 +14,7 @@ const STORE_KEY = "rp.invite";
  * sessionStorage for the sign-in round-trip, and removed from the address bar as soon as the page has read it.
  */
 export function AcceptInvitation({ token: urlToken, signedIn }: { token: string; signedIn: boolean }) {
+  const t = useT();
   const [token, setToken] = useState(urlToken);
   useEffect(() => {
     if (urlToken) {

@@ -4,6 +4,7 @@ import type { Db } from "./db";
 import { HttpError } from "./http";
 import { notifyUser } from "./notifications";
 import type { Actor } from "./session";
+import { notifyAsker, notifySellerOfQuestion } from "./product-qa";
 
 /**
  * Sprint 1 safety for photo posts, reels and their comments (DSA Art. 16/17, PECA):
@@ -50,27 +51,64 @@ export async function decideNewPostStatus(db: Db, authorId: string, caption: str
 export const socialReportInput = z.object({ reason: z.enum(REPORT_REASONS), details: z.string().trim().min(1).max(1000).optional() }).strict();
 
 const isUnique = (e: unknown) => typeof e === "object" && e !== null && (e as { code?: string }).code === "P2002";
-type Target = { postId: string } | { commentId: string };
+export type ReportTarget = { postId: string } | { commentId: string } | { questionId: string } | { answerId: string };
+type Kind = "post" | "comment" | "question" | "answer";
+const ENTITY: Record<Kind, string> = { post: "SocialPost", comment: "SocialPostComment", question: "ProductQuestion", answer: "ProductAnswer" };
 
-/** A signed-in, verified user reports a post or comment. Idempotent per reporter; enough weight hides the content for review. */
+function kindOf(t: ReportTarget): { kind: Kind; id: string; where: Record<string, string> } {
+  if ("postId" in t) return { kind: "post", id: t.postId, where: { postId: t.postId } };
+  if ("commentId" in t) return { kind: "comment", id: t.commentId, where: { commentId: t.commentId } };
+  if ("questionId" in t) return { kind: "question", id: t.questionId, where: { questionId: t.questionId } };
+  return { kind: "answer", id: t.answerId, where: { answerId: t.answerId } };
+}
+
+/** The live (PUBLISHED) item and its author, or null. */
+async function loadLive(db: Db, kind: Kind, id: string): Promise<{ id: string; authorId: string } | null> {
+  const sel = { id: true, authorId: true } as const;
+  switch (kind) {
+    case "post": return db.socialPost.findFirst({ where: { id, status: "PUBLISHED" }, select: sel });
+    case "comment": return db.socialPostComment.findFirst({ where: { id, status: "PUBLISHED", post: { status: "PUBLISHED" } }, select: sel });
+    case "question": return db.productQuestion.findFirst({ where: { id, status: "PUBLISHED" }, select: sel });
+    case "answer": return db.productAnswer.findFirst({ where: { id, status: "PUBLISHED", question: { status: "PUBLISHED" } }, select: sel });
+  }
+}
+
+/** PUBLISHED -> HIDDEN while a moderator looks at it. Returns how many rows changed. */
+async function hide(tx: Db, kind: Kind, id: string): Promise<number> {
+  const w = { where: { id, status: "PUBLISHED" as const }, data: { status: "HIDDEN" as const } };
+  switch (kind) {
+    case "post": return (await tx.socialPost.updateMany(w)).count;
+    case "comment": return (await tx.socialPostComment.updateMany(w)).count;
+    case "question": return (await tx.productQuestion.updateMany(w)).count;
+    case "answer": {
+      const n = (await tx.productAnswer.updateMany(w)).count;
+      if (n) await recountAnswers(tx, id);
+      return n;
+    }
+  }
+}
+
+async function recountAnswers(tx: Db, answerId: string) {
+  const a = await tx.productAnswer.findUnique({ where: { id: answerId }, select: { questionId: true } });
+  if (a) await tx.productQuestion.update({ where: { id: a.questionId }, data: { answersCount: await tx.productAnswer.count({ where: { questionId: a.questionId, status: "PUBLISHED" } }) } });
+}
+
+/** A signed-in, verified user reports a post, comment, question or answer. Idempotent per reporter; enough weight hides it for review. */
 export async function createSocialReport(
   db: Db,
   reporterId: string,
-  target: Target,
+  target: ReportTarget,
   input: z.infer<typeof socialReportInput>,
   ctx: { ipHash?: string | null; charge?: () => Promise<void> } = {},
 ) {
   const now = systemClock.now();
-  const isPost = "postId" in target;
-  const content = isPost
-    ? await db.socialPost.findFirst({ where: { id: target.postId, status: "PUBLISHED" }, select: { id: true, authorId: true } })
-    : await db.socialPostComment.findFirst({ where: { id: target.commentId, status: "PUBLISHED", post: { status: "PUBLISHED" } }, select: { id: true, authorId: true } });
+  const { kind, id, where } = kindOf(target);
+  const content = await loadLive(db, kind, id);
   if (!content) throw new HttpError(404, "not_found", "This content is no longer available");
   if (content.authorId === reporterId) throw new HttpError(403, "SELF_REPORT", "You cannot report your own content");
   const reporter = await db.user.findUnique({ where: { id: reporterId }, select: { emailVerifiedAt: true, createdAt: true, status: true } });
   if (!reporter?.emailVerifiedAt || reporter.status !== "ACTIVE") throw new HttpError(403, "EMAIL_NOT_VERIFIED", "Verify your email address first");
 
-  const where = isPost ? { postId: target.postId } : { commentId: (target as { commentId: string }).commentId };
   if (await db.socialReport.findFirst({ where: { reporterId, ...where }, select: { id: true } })) return { status: "received" as const };
   await ctx.charge?.();
   const weight = reportWeightFor(isNewAccount(reporter.createdAt, now));
@@ -79,15 +117,10 @@ export async function createSocialReport(
       const tx = t as unknown as Db;
       await tx.socialReport.create({ data: { reporterId, reason: input.reason, details: input.details ?? null, weight, ipHash: ctx.ipHash ?? null, ...where } });
       const open = await tx.socialReport.aggregate({ where: { ...where, status: "OPEN" }, _sum: { weight: true } });
-      if ((open._sum.weight ?? 0) >= AUTO_HIDE_WEIGHT) {
-        const hidden = isPost
-          ? await tx.socialPost.updateMany({ where: { id: (target as { postId: string }).postId, status: "PUBLISHED" }, data: { status: "HIDDEN" } })
-          : await tx.socialPostComment.updateMany({ where: { id: (target as { commentId: string }).commentId, status: "PUBLISHED" }, data: { status: "HIDDEN" } });
-        if (hidden.count) {
-          await tx.auditLog.create({ data: { actorType: "SYSTEM", action: isPost ? "post.auto_hidden" : "comment.auto_hidden", entityType: isPost ? "SocialPost" : "SocialPostComment", entityId: content.id, metadata: { weight: open._sum.weight ?? 0 } } });
-        }
+      if ((open._sum.weight ?? 0) >= AUTO_HIDE_WEIGHT && (await hide(tx, kind, id))) {
+        await tx.auditLog.create({ data: { actorType: "SYSTEM", action: `${kind}.auto_hidden`, entityType: ENTITY[kind], entityId: content.id, metadata: { weight: open._sum.weight ?? 0 } } });
       }
-      await tx.auditLog.create({ data: { actorType: "USER", actorId: reporterId, action: "social_report.created", entityType: isPost ? "SocialPost" : "SocialPostComment", entityId: content.id, metadata: { reason: input.reason } } });
+      await tx.auditLog.create({ data: { actorType: "USER", actorId: reporterId, action: "social_report.created", entityType: ENTITY[kind], entityId: content.id, metadata: { reason: input.reason } } });
     });
   } catch (e) {
     if (!isUnique(e)) throw e; // the same reporter raced themselves: already received
@@ -157,7 +190,9 @@ function postMediaUrl(key: string): string | null {
 
 /** Moderator queue: posts waiting for approval, hidden/reported posts and comments, and notices about other pages. */
 export async function listSocialQueue(db: Db) {
-  const [pending, reportedPosts, reportedComments, notices] = await Promise.all([
+  const qaSel = { id: true, body: true, createdAt: true, status: true, author: { select: { handle: true, trustBand: true } } } as const;
+  const openReports = { where: { status: "OPEN" as const }, select: { reason: true, details: true, weight: true, createdAt: true }, take: 20 };
+  const [pending, reportedPosts, reportedComments, notices, questions, answers] = await Promise.all([
     db.socialPost.findMany({
       where: { status: "PENDING" }, orderBy: { createdAt: "asc" }, take: 50,
       select: { id: true, kind: true, caption: true, mediaKey: true, createdAt: true, status: true, author: { select: { handle: true, trustBand: true, createdAt: true } } },
@@ -181,6 +216,17 @@ export async function listSocialQueue(db: Db) {
       orderBy: { createdAt: "asc" }, take: 50,
       select: { id: true, targetUrl: true, reason: true, details: true, createdAt: true, noticeEmail: true },
     }),
+    // Q&A waiting for approval, or live/hidden with open reports.
+    db.productQuestion.findMany({
+      where: { OR: [{ status: "PENDING" }, { status: { in: ["PUBLISHED", "HIDDEN"] }, reports: { some: { status: "OPEN" } } }] },
+      orderBy: { createdAt: "asc" }, take: 50,
+      select: { ...qaSel, product: { select: { slug: true, name: true } }, reports: openReports },
+    }),
+    db.productAnswer.findMany({
+      where: { OR: [{ status: "PENDING" }, { status: { in: ["PUBLISHED", "HIDDEN"] }, reports: { some: { status: "OPEN" } } }] },
+      orderBy: { createdAt: "asc" }, take: 50,
+      select: { ...qaSel, asSeller: true, question: { select: { body: true, product: { select: { slug: true, name: true } } } }, reports: openReports },
+    }),
   ]);
   const withMedia = <T extends { mediaKey: string }>({ mediaKey, ...p }: T) => ({ ...p, mediaUrl: postMediaUrl(mediaKey) });
   return {
@@ -189,11 +235,15 @@ export async function listSocialQueue(db: Db) {
     reportedComments,
     // Moderators see whether they can answer the notifier, never the address itself in the list.
     notices: notices.map(({ noticeEmail, ...n }) => ({ ...n, canReply: !!noticeEmail })),
+    qa: [
+      ...questions.map((q) => ({ kind: "QUESTION" as const, id: q.id, body: q.body, createdAt: q.createdAt, status: q.status, author: q.author, product: q.product, context: null as string | null, asSeller: false, reports: q.reports })),
+      ...answers.map((a) => ({ kind: "ANSWER" as const, id: a.id, body: a.body, createdAt: a.createdAt, status: a.status, author: a.author, product: a.question.product, context: a.question.body, asSeller: a.asSeller, reports: a.reports })),
+    ].sort((x, y) => x.createdAt.getTime() - y.createdAt.getTime()),
   };
 }
 
 export const socialDecisionInput = z.object({
-  kind: z.enum(["POST", "COMMENT", "NOTICE"]),
+  kind: z.enum(["POST", "COMMENT", "NOTICE", "QUESTION", "ANSWER"]),
   id: z.string().min(1).max(64),
   decision: z.enum(["KEEP", "REMOVE"]),
   reason: z.string().trim().max(500).optional(),
@@ -219,6 +269,8 @@ export async function decideSocial(db: Db, actor: Actor, input: z.infer<typeof s
     await db.auditLog.create({ data: { actorType: "STAFF", actorId: actor.id, action: keep ? "notice.no_action" : "notice.action_taken", entityType: "SocialReport", entityId: input.id, metadata: {} } });
     return { id: input.id, status: reportStatus };
   }
+
+  if (input.kind === "QUESTION" || input.kind === "ANSWER") return decideQa(db, actor, input, keep, close, now);
 
   const isPost = input.kind === "POST";
   const row = isPost
@@ -259,6 +311,57 @@ export async function decideSocial(db: Db, actor: Actor, input: z.infer<typeof s
     await notifyUser(db, { recipientId: row.authorId, actorId: actor.id, type: "CONTENT_REMOVED", entityType: "SocialModeration", entityId: row.id, groupKey: `social:removed:${row.id}`, data: { subject, reason: input.reason ?? "", preview } }, now);
   } else if (row.status === "PENDING" || row.status === "HIDDEN") {
     await notifyUser(db, { recipientId: row.authorId, actorId: actor.id, type: "CONTENT_RESTORED", entityType: "SocialPost", entityId: isPost ? row.id : (row as { postId: string }).postId, groupKey: `social:live:${row.id}`, data: { subject, preview } }, now);
+  }
+  return { id: row.id, status: to };
+}
+
+type CloseData = { status: "NO_ACTION" | "ACTION_TAKEN"; resolvedAt: Date; resolvedById: string; resolutionNote: string | null };
+
+/** Same KEEP/REMOVE rules for product questions and answers, plus answer counts and the "answered"/"asked" notifications on approval. */
+async function decideQa(db: Db, actor: Actor, input: z.infer<typeof socialDecisionInput>, keep: boolean, close: CloseData, now: Date) {
+  const isQ = input.kind === "QUESTION";
+  const live = ["PENDING", "PUBLISHED", "HIDDEN"] as ("PENDING" | "PUBLISHED" | "HIDDEN")[];
+  const row = isQ
+    ? await db.productQuestion.findFirst({ where: { id: input.id, status: { in: live } }, select: { id: true, authorId: true, status: true, body: true, product: { select: { id: true, slug: true, name: true, sellerId: true } } } })
+    : await db.productAnswer.findFirst({ where: { id: input.id, status: { in: live } }, select: { id: true, authorId: true, status: true, body: true, questionId: true, question: { select: { authorId: true, product: { select: { slug: true, name: true } } } } } });
+  if (!row) throw new HttpError(404, "not_found", "This content was already decided or deleted");
+  if (row.authorId === actor.id) throw new HttpError(403, "CONFLICT_OF_INTEREST", "Another moderator has to decide your own content");
+  const to = keep ? "PUBLISHED" : "REMOVED";
+  const target = isQ ? { questionId: row.id } : { answerId: row.id };
+  await db.$transaction(async (t) => {
+    const tx = t as unknown as Db;
+    const res = isQ
+      ? await tx.productQuestion.updateMany({ where: { id: row.id, status: row.status }, data: { status: to } })
+      : await tx.productAnswer.updateMany({ where: { id: row.id, status: row.status }, data: { status: to } });
+    if (res.count !== 1) throw new HttpError(409, "invalid_transition", "Another moderator already decided this");
+    const notices = await tx.socialReport.findMany({ where: { ...target, status: "OPEN", noticeEmail: { not: null } }, select: { id: true } });
+    await tx.socialReport.updateMany({ where: { ...target, status: "OPEN" }, data: close });
+    for (const n of notices) await tx.outboxEvent.create({ data: { type: "notice.decided", aggregateId: n.id, payload: { noticeId: n.id } } });
+    if (!isQ) await recountAnswers(tx, row.id);
+    await tx.auditLog.create({
+      data: {
+        actorType: "STAFF", actorId: actor.id, action: `${isQ ? "question" : "answer"}.${keep ? "approve" : "remove"}`,
+        entityType: isQ ? "ProductQuestion" : "ProductAnswer", entityId: row.id, metadata: { from: row.status, to, ...(input.reason ? { reason: input.reason } : {}) },
+      },
+    });
+  });
+  const subject = isQ ? "question" : "answer";
+  const preview = row.body.slice(0, 80);
+  if (!keep) {
+    await notifyUser(db, { recipientId: row.authorId, actorId: actor.id, type: "CONTENT_REMOVED", entityType: "SocialModeration", entityId: row.id, groupKey: `social:removed:${row.id}`, data: { subject, reason: input.reason ?? "", preview } }, now);
+  } else if (row.status === "PENDING" || row.status === "HIDDEN") {
+    const slug = isQ ? (row as { product: { slug: string } }).product.slug : (row as { question: { product: { slug: string } } }).question.product.slug;
+    await notifyUser(db, { recipientId: row.authorId, actorId: actor.id, type: "CONTENT_RESTORED", entityType: "ProductQA", entityId: row.id, groupKey: `social:live:${row.id}`, data: { subject, preview, productSlug: slug } }, now);
+    // First time it goes live: the business hears about the question, the asker about the answer.
+    if (row.status === "PENDING") {
+      if (isQ) {
+        const q = row as { id: string; authorId: string; product: { id: string; slug: string; name: string; sellerId: string | null } };
+        await notifySellerOfQuestion(db, q.product, q.id, q.authorId);
+      } else {
+        const a = row as { authorId: string; questionId: string; question: { authorId: string; product: { slug: string; name: string } } };
+        await notifyAsker(db, a.question.authorId, a.authorId, a.questionId, a.question.product.slug, a.question.product.name);
+      }
+    }
   }
   return { id: row.id, status: to };
 }

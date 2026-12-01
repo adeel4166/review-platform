@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { t, type MessageKey } from "@/i18n/en";
+import { type MessageKey } from "@/i18n/en";
+import { useT } from "@/i18n/client";
 import { api } from "@/lib/upload";
 import { field, formatDate, primaryBtn, secondaryBtn } from "./ui";
 
@@ -15,6 +16,7 @@ interface Props {
 }
 
 export function TeamPanel({ sellerId, members, invitations, canInvite, canRemove, selfId }: Props) {
+  const t = useT();
   const router = useRouter();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);

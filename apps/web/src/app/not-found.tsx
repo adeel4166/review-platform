@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { t } from "@/i18n/en";
+import { getT } from "@/i18n/server";
 import { EmptyState } from "@/components/ui/EmptyState";
 
-export default function NotFound() {
+export default async function NotFound() {
+  const t = await getT();
   return (
     <main className="mx-auto max-w-2xl px-4 py-12">
       <h1 className="sr-only">{t("state.notFound.title")}</h1>

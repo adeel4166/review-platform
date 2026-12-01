@@ -5,6 +5,8 @@ import { TurnstileWidget } from "@/components/TurnstileWidget";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, ArrowLeft, Film, Globe, Hash, ImagePlus, MapPin, Plus, SlidersHorizontal, Sparkles, Star, Upload, X } from "lucide-react";
+import { useT } from "@/i18n/client";
+import type { MessageKey } from "@/i18n/en";
 import { Avatar } from "../ui/Avatar";
 
 interface ProductOption {
@@ -30,13 +32,13 @@ const ASPECTS: { key: AspectKey; label: string; cls: string }[] = [
   { key: "original", label: "Original", cls: "max-h-[460px]" },
 ];
 
-const FILTERS: { key: string; label: string; style: string }[] = [
-  { key: "normal", label: "Normal", style: "" },
-  { key: "vivid", label: "Vivid", style: "contrast-110 saturate-125" },
-  { key: "warm", label: "Warm", style: "sepia-[.25] saturate-125 brightness-105" },
-  { key: "cool", label: "Mood", style: "contrast-110 saturate-75 brightness-95" },
-  { key: "bw", label: "B&W", style: "grayscale contrast-115" },
-  { key: "fade", label: "Fade", style: "contrast-90 brightness-105 saturate-90" },
+const FILTERS: { key: string; label: MessageKey; style: string }[] = [
+  { key: "normal", label: "create.filter.normal", style: "" },
+  { key: "vivid", label: "create.filter.vivid", style: "contrast-110 saturate-125" },
+  { key: "warm", label: "create.filter.warm", style: "sepia-[.25] saturate-125 brightness-105" },
+  { key: "cool", label: "create.filter.mood", style: "contrast-110 saturate-75 brightness-95" },
+  { key: "bw", label: "create.filter.bw", style: "grayscale contrast-115" },
+  { key: "fade", label: "create.filter.fade", style: "contrast-90 brightness-105 saturate-90" },
 ];
 
 const inputCls = "mt-1.5 block w-full rounded-md border border-transparent bg-bg px-3.5 py-2.5 text-sm text-text transition-colors placeholder:text-text-muted/80 focus:outline-hidden focus:ring-2 focus:ring-primary motion-reduce:transition-none";
@@ -50,7 +52,7 @@ const inputCls = "mt-1.5 block w-full rounded-md border border-transparent bg-bg
 export function CreatePostComposer({
   products,
   handle,
-  displayName = "You",
+  displayName,
   avatarUrl = null,
   canCreateProduct = false,
   initialMode = "PHOTO",
@@ -65,6 +67,8 @@ export function CreatePostComposer({
   /** Cloudflare Turnstile site key when the bot check is on (server/turnstile.ts). */
   captchaSiteKey?: string | null;
 }) {
+  const t = useT();
+  const name = displayName ?? t("create.you");
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaReset, setCaptchaReset] = useState(0);
   const router = useRouter();
@@ -108,20 +112,20 @@ export function CreatePostComposer({
     const isVideo = f.type.startsWith("video/");
     const isImage = f.type.startsWith("image/");
     if (mode === "PHOTO" && !isImage) {
-      setError("Please choose a JPEG, PNG, or WebP photo.");
+      setError(t("create.err.photoType"));
       return;
     }
     if (mode === "REEL" && !isVideo) {
-      setError("Please choose an MP4 or MOV video for your reel.");
+      setError(t("create.err.reelType"));
       return;
     }
     if (!isImage && !isVideo) {
-      setError("Unsupported file format. Choose an image (JPEG/PNG/WebP) or video (MP4/MOV).");
+      setError(t("create.err.format"));
       return;
     }
     const maxBytes = (isVideo ? MAX_VIDEO_MB : MAX_PHOTO_MB) * 1024 * 1024;
     if (f.size > maxBytes) {
-      setError(`File is too large. Max ${isVideo ? `${MAX_VIDEO_MB} MB for videos` : `${MAX_PHOTO_MB} MB for photos`}.`);
+      setError(isVideo ? t("create.err.tooLargeVideo", { mb: MAX_VIDEO_MB }) : t("create.err.tooLargePhoto", { mb: MAX_PHOTO_MB }));
       return;
     }
     if (mediaPreview) URL.revokeObjectURL(mediaPreview);
@@ -158,7 +162,7 @@ export function CreatePostComposer({
 
     if (mode === "PHOTO" || mode === "REEL") {
       if (!mediaFile) {
-        setError(mode === "REEL" ? "Select or drag a video for your reel." : "Select or drag a photo to share.");
+        setError(mode === "REEL" ? t("create.err.needVideo") : t("create.err.needPhoto"));
         return;
       }
       setBusy(true);
@@ -175,7 +179,7 @@ export function CreatePostComposer({
         setCaptchaReset((n) => n + 1);
         const data = (await res.json().catch(() => ({}))) as { status?: string; error?: { message?: string } };
         if (!res.ok) {
-          setError(data.error?.message ?? "Could not share post. Please try again.");
+          setError(data.error?.message ?? t("create.err.share"));
           setBusy(false);
           return;
         }
@@ -188,7 +192,7 @@ export function CreatePostComposer({
         router.push(dest);
         router.refresh();
       } catch {
-        setError("Network error while uploading. Please try again.");
+        setError(t("create.err.networkUpload"));
         setBusy(false);
       }
       return;
@@ -196,15 +200,15 @@ export function CreatePostComposer({
 
     if (reviewSource === "external") {
       if (externalItemName.trim().length < 2) {
-        setError("Enter the name of the item you purchased (at least 2 characters).");
+        setError(t("create.err.itemName"));
         return;
       }
       if (title.trim().length < 3) {
-        setError("Enter a short headline (at least 3 characters).");
+        setError(t("create.err.headline"));
         return;
       }
       if (body.trim().length < 10) {
-        setError("Write a brief review (at least 10 characters).");
+        setError(t("create.err.body"));
         return;
       }
       setBusy(true);
@@ -222,7 +226,7 @@ export function CreatePostComposer({
         setCaptchaReset((n) => n + 1);
         const data = (await res.json().catch(() => ({}))) as { status?: string; error?: { message?: string } };
         if (!res.ok) {
-          setError(data.error?.message ?? "Could not publish review. Please try again.");
+          setError(data.error?.message ?? t("create.err.publish"));
           setBusy(false);
           return;
         }
@@ -234,26 +238,26 @@ export function CreatePostComposer({
         router.push(handle ? `/u/${handle}` : "/");
         router.refresh();
       } catch {
-        setError("Network error while publishing. Please try again.");
+        setError(t("create.err.networkPublish"));
         setBusy(false);
       }
       return;
     }
 
     if (!canCreateProduct && products.length === 0) {
-      setError("No catalog products are available yet. Switch to 'External Purchase' to review anything you bought elsewhere.");
+      setError(t("create.err.noCatalog"));
       return;
     }
     if (productMode === "new" && canCreateProduct && productName.trim().length < 2) {
-      setError("Enter a product name (at least 2 characters).");
+      setError(t("create.err.productName"));
       return;
     }
     if (title.trim().length < 3) {
-      setError("Enter a short headline (at least 3 characters).");
+      setError(t("create.err.headline"));
       return;
     }
     if (body.trim().length < 10) {
-      setError("Write a brief review (at least 10 characters).");
+      setError(t("create.err.body"));
       return;
     }
     setBusy(true);
@@ -274,14 +278,14 @@ export function CreatePostComposer({
       const res = await fetch("/api/posts", { method: "POST", body: fd });
       const data = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
       if (!res.ok) {
-        setError(data.error?.message ?? "Could not publish review. Please try again.");
+        setError(data.error?.message ?? t("create.err.publish"));
         setBusy(false);
         return;
       }
       router.push(handle ? `/u/${handle}?tab=reviews` : "/");
       router.refresh();
     } catch {
-      setError("Network error while publishing. Please try again.");
+      setError(t("create.err.networkPublish"));
       setBusy(false);
     }
   }
@@ -303,15 +307,15 @@ export function CreatePostComposer({
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-6">
         <Link href="/" className="inline-flex items-center gap-1.5 text-sm font-medium text-text-muted transition-colors hover:text-text">
           <ArrowLeft aria-hidden="true" className="h-4 w-4" strokeWidth={1.8} />
-          <span className="hidden sm:inline">Back</span>
+          <span className="hidden sm:inline">{t("shell.back")}</span>
         </Link>
 
-        <div role="tablist" aria-label="Create mode" className="inline-flex rounded-full border border-border bg-bg-subtle p-1">
+        <div role="tablist" aria-label={t("create.mode")} className="inline-flex rounded-full border border-border bg-bg-subtle p-1">
           {(
             [
-              { id: "PHOTO", label: "Photo", icon: ImagePlus },
-              { id: "REEL", label: "Reel", icon: Film },
-              { id: "REVIEW", label: "Review", icon: Star },
+              { id: "PHOTO", label: t("feed.photo"), icon: ImagePlus },
+              { id: "REEL", label: t("feed.reel"), icon: Film },
+              { id: "REVIEW", label: t("feed.review"), icon: Star },
             ] as const
           ).map(({ id, label, icon: Icon }) => (
             <button
@@ -335,7 +339,7 @@ export function CreatePostComposer({
           disabled={busy}
           className="inline-flex h-9 items-center justify-center rounded-full bg-primary px-5 text-xs font-semibold text-on-primary shadow-xs transition-colors hover:bg-primary-hover disabled:opacity-60"
         >
-          {busy ? "Publishing…" : mode === "PHOTO" ? "Share" : mode === "REEL" ? "Post Reel" : "Publish"}
+          {busy ? t("create.publishing") : mode === "PHOTO" ? t("create.share") : mode === "REEL" ? t("create.postReel") : t("create.publish")}
         </button>
       </header>
 
@@ -368,7 +372,7 @@ export function CreatePostComposer({
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-surface/15 px-3 py-1 text-[11px] font-medium text-on-primary backdrop-blur-xs">
                   {isPreviewVideo ? <Film className="h-3.5 w-3.5" /> : <ImagePlus className="h-3.5 w-3.5" />}
-                  {mediaFile ? `${(mediaFile.size / (1024 * 1024)).toFixed(1)} MB · auto-optimized` : "Ready"}
+                  {mediaFile ? t("create.media.size", { size: (mediaFile.size / (1024 * 1024)).toFixed(1) }) : t("create.media.ready")}
                 </span>
                 <div className="flex items-center gap-1.5">
                   <button
@@ -376,12 +380,12 @@ export function CreatePostComposer({
                     onClick={() => fileInputRef.current?.click()}
                     className="rounded-full bg-surface/15 px-3 py-1 text-[11px] font-semibold text-on-primary transition-colors hover:bg-surface/25"
                   >
-                    Replace
+                    {t("create.media.replace")}
                   </button>
                   <button
                     type="button"
                     onClick={clearMedia}
-                    aria-label="Remove media"
+                    aria-label={t("create.media.remove")}
                     className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-surface/15 text-on-primary transition-colors hover:bg-danger"
                   >
                     <X aria-hidden="true" className="h-3.5 w-3.5" />
@@ -397,7 +401,7 @@ export function CreatePostComposer({
                   ) : (
                     <img
                       src={mediaPreview}
-                      alt="Post preview"
+                      alt={t("create.media.previewAlt")}
                       className={`h-full w-full object-cover transition-all ${activeFilter.style}`}
                     />
                   )}
@@ -409,7 +413,7 @@ export function CreatePostComposer({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-on-primary/75">
                     <SlidersHorizontal aria-hidden="true" className="h-3.5 w-3.5" />
-                    Frame
+                    {t("create.frame")}
                   </span>
                   <div className="flex items-center gap-1">
                     {ASPECTS.map((a) => (
@@ -421,7 +425,7 @@ export function CreatePostComposer({
                           aspect === a.key ? "bg-surface text-text" : "bg-surface/15 text-on-primary/80 hover:bg-surface/25"
                         }`}
                       >
-                        {a.label}
+                        {a.key === "original" ? t("create.aspect.original") : a.label}
                       </button>
                     ))}
                   </div>
@@ -439,7 +443,7 @@ export function CreatePostComposer({
                           filterKey === f.key ? "bg-primary text-on-primary" : "bg-surface/10 text-on-primary/80 hover:bg-surface/20"
                         }`}
                       >
-                        {f.label}
+                        {t(f.label)}
                       </button>
                     ))}
                   </div>
@@ -457,17 +461,17 @@ export function CreatePostComposer({
               </div>
               <h1 className="mt-5 text-lg font-bold tracking-tight text-on-primary">
                 {mode === "PHOTO"
-                  ? "Drag photos here"
+                  ? t("create.drop.photo")
                   : mode === "REEL"
-                    ? "Drag a short video reel here"
-                    : "Add a photo or video (optional)"}
+                    ? t("create.drop.reel")
+                    : t("create.drop.review")}
               </h1>
               <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-on-primary/70">
                 {mode === "PHOTO"
-                  ? "JPEG, PNG, or WebP up to 10 MB · automatically optimized for crisp quality & fast load."
+                  ? t("create.drop.photoHint")
                   : mode === "REEL"
-                    ? "MP4 or MOV up to 30 sec (50 MB) · compressed automatically for smooth mobile playback."
-                    : "Attach real product media to make your review stand out."}
+                    ? t("create.drop.reelHint")
+                    : t("create.drop.reviewHint")}
               </p>
               <button
                 type="button"
@@ -475,7 +479,7 @@ export function CreatePostComposer({
                 className="mt-5 inline-flex h-10 items-center gap-2 rounded-full bg-primary px-5 text-xs font-semibold text-on-primary shadow-sm transition-colors hover:bg-primary-hover"
               >
                 <ImagePlus aria-hidden="true" className="h-4 w-4" />
-                <span>Select from device</span>
+                <span>{t("create.selectDevice")}</span>
               </button>
             </div>
           )}
@@ -487,12 +491,12 @@ export function CreatePostComposer({
             {/* Author Row */}
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <Avatar name={displayName} src={avatarUrl} size="sm" />
+                <Avatar name={name} src={avatarUrl} size="sm" />
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-text">{handle ? `@${handle}` : displayName}</p>
+                  <p className="truncate text-sm font-semibold text-text">{handle ? `@${handle}` : name}</p>
                   <p className="flex items-center gap-1 text-[11px] text-text-muted">
                     <Globe aria-hidden="true" className="h-3 w-3" />
-                    <span>Public · {mode === "PHOTO" ? "Photo post" : mode === "REEL" ? "Video reel" : "Product review"}</span>
+                    <span>{t("create.public", { kind: mode === "PHOTO" ? t("create.kind.photo") : mode === "REEL" ? t("create.kind.reel") : t("create.kind.review") })}</span>
                   </p>
                 </div>
               </div>
@@ -502,8 +506,8 @@ export function CreatePostComposer({
 
             {pendingNotice && (
               <div role="status" className="rounded-lg bg-success-bg px-3.5 py-3 text-xs font-medium text-success">
-                <p>Thanks! Your post was sent for a quick check by our team. It appears on your profile as soon as it is approved, and you get a notification.</p>
-                <a href={handle ? `/u/${handle}` : "/"} className="mt-1.5 inline-block font-semibold underline">Go to my profile</a>
+                <p>{t("create.pending")}</p>
+                <a href={handle ? `/u/${handle}` : "/"} className="mt-1.5 inline-block font-semibold underline">{t("create.goProfile")}</a>
               </div>
             )}
 
@@ -518,20 +522,20 @@ export function CreatePostComposer({
               <>
                 {/* Caption Composer */}
                 <div>
-                  <label htmlFor="cp-caption" className="block text-xs font-semibold text-text-muted">Caption</label>
+                  <label htmlFor="cp-caption" className="block text-xs font-semibold text-text-muted">{t("create.caption")}</label>
                   <textarea
                     id="cp-caption"
                     rows={5}
                     value={caption}
                     onChange={(e) => setCaption(e.target.value)}
-                    placeholder={mode === "REEL" ? "Write a catchy caption for your reel…" : "Write a caption…"}
+                    placeholder={mode === "REEL" ? t("create.caption.reelPlaceholder") : t("create.caption.placeholder")}
                     maxLength={2200}
                     className={inputCls}
                   />
                   <div className="mt-1.5 flex items-center justify-between text-[11px] text-text-muted">
                     <span className="inline-flex items-center gap-1">
                       <Hash aria-hidden="true" className="h-3 w-3" />
-                      Tap tags below to add
+                      {t("create.tagsHint")}
                     </span>
                     <span className="tabular-nums">{caption.length} / 2,200</span>
                   </div>
@@ -555,14 +559,14 @@ export function CreatePostComposer({
                 <div className="border-t border-border pt-4">
                   <label htmlFor="cp-loc" className="flex items-center gap-1.5 text-xs font-semibold text-text-muted">
                     <MapPin aria-hidden="true" className="h-3.5 w-3.5" />
-                    <span>Add location (optional)</span>
+                    <span>{t("create.location")}</span>
                   </label>
                   <input
                     id="cp-loc"
                     type="text"
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
-                    placeholder="e.g. Lahore, Pakistan"
+                    placeholder={t("create.location.placeholder")}
                     maxLength={80}
                     className={inputCls}
                   />
@@ -579,7 +583,7 @@ export function CreatePostComposer({
                       reviewSource === "catalog" ? "bg-surface text-text shadow-xs" : "text-text-muted hover:text-text"
                     }`}
                   >
-                    Catalog Product
+                    {t("create.src.catalog")}
                   </button>
                   <button
                     type="button"
@@ -588,26 +592,26 @@ export function CreatePostComposer({
                       reviewSource === "external" ? "bg-surface text-text shadow-xs" : "text-text-muted hover:text-text"
                     }`}
                   >
-                    External Purchase
+                    {t("create.src.external")}
                   </button>
                 </div>
 
                 {reviewSource === "external" ? (
                   <div className="space-y-2.5 rounded-xl border border-border bg-bg-subtle/40 p-3.5">
-                    <p className="text-xs font-semibold text-text">Bought somewhere else?</p>
-                    <p className="text-[11px] text-text-muted">Review any product you purchased on Amazon, Daraz, Shopify, or a local store.</p>
+                    <p className="text-xs font-semibold text-text">{t("create.external.title")}</p>
+                    <p className="text-[11px] text-text-muted">{t("create.external.body")}</p>
                     <div className="grid gap-2.5 sm:grid-cols-2">
                       <div className="sm:col-span-2">
                         <input
                           value={externalItemName}
                           onChange={(e) => setExternalItemName(e.target.value)}
-                          placeholder="Product / item name (e.g. AirPods Pro 2)"
+                          placeholder={t("create.external.itemPlaceholder")}
                           maxLength={120}
                           className={inputCls}
                         />
                       </div>
                       <div className="sm:col-span-2">
-                        <label htmlFor="cp-store" className="block text-[11px] font-semibold text-text-muted">Purchased from</label>
+                        <label htmlFor="cp-store" className="block text-[11px] font-semibold text-text-muted">{t("create.external.store")}</label>
                         <select
                           id="cp-store"
                           value={externalStoreName}
@@ -622,7 +626,7 @@ export function CreatePostComposer({
                 ) : (
                   <div className="space-y-2.5 rounded-xl border border-border bg-bg-subtle/40 p-3.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-text">Catalog product</span>
+                      <span className="text-xs font-semibold text-text">{t("create.catalog.title")}</span>
                       {canCreateProduct && products.length > 0 && (
                         <button
                           type="button"
@@ -630,14 +634,14 @@ export function CreatePostComposer({
                           className="inline-flex items-center gap-1 text-xs font-semibold text-link hover:underline"
                         >
                           <Plus aria-hidden="true" className="h-3.5 w-3.5" />
-                          {productMode === "existing" ? "Add new product" : "Choose existing"}
+                          {productMode === "existing" ? t("create.catalog.addNew") : t("create.catalog.chooseExisting")}
                         </button>
                       )}
                     </div>
 
                     {products.length === 0 && !canCreateProduct ? (
                       <p className="rounded-lg bg-surface px-3 py-2.5 text-xs text-text-muted">
-                        No catalog products listed yet. Switch to <strong>External Purchase</strong> above to review anything you bought elsewhere.
+                        {t("create.catalog.empty.pre")} <strong>{t("create.src.external")}</strong> {t("create.catalog.empty.post")}
                       </p>
                     ) : productMode === "existing" && products.length > 0 ? (
                       <select id="cp-product" value={productId} onChange={(e) => setProductId(e.target.value)} className={inputCls}>
@@ -650,9 +654,9 @@ export function CreatePostComposer({
                     ) : (
                       <div className="grid gap-2.5 sm:grid-cols-2">
                         <div className="sm:col-span-2">
-                          <input value={productName} onChange={(e) => setProductName(e.target.value)} placeholder="Product name" maxLength={120} className={inputCls} />
+                          <input value={productName} onChange={(e) => setProductName(e.target.value)} placeholder={t("create.productName")} maxLength={120} className={inputCls} />
                         </div>
-                        <input value={brandName} onChange={(e) => setBrandName(e.target.value)} placeholder="Brand (optional)" maxLength={80} className={inputCls} />
+                        <input value={brandName} onChange={(e) => setBrandName(e.target.value)} placeholder={t("create.brand")} maxLength={80} className={inputCls} />
                         <select value={categoryName} onChange={(e) => setCategoryName(e.target.value)} className={inputCls}>
                           {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
                         </select>
@@ -663,14 +667,14 @@ export function CreatePostComposer({
 
                 {/* Star Rating */}
                 <div>
-                  <span className="block text-xs font-semibold text-text-muted">Your rating</span>
+                  <span className="block text-xs font-semibold text-text-muted">{t("create.rating")}</span>
                   <div className="mt-1.5 flex items-center gap-1">
                     {[1, 2, 3, 4, 5].map((n) => (
                       <button
                         key={n}
                         type="button"
                         onClick={() => setRating(n)}
-                        aria-label={`Rate ${n} out of 5`}
+                        aria-label={t("create.rate", { n })}
                         aria-pressed={rating === n}
                         className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-bg-subtle transition-colors hover:bg-primary-subtle"
                       >
@@ -682,13 +686,13 @@ export function CreatePostComposer({
                 </div>
 
                 <div>
-                  <label htmlFor="cp-title" className="block text-xs font-semibold text-text-muted">Headline</label>
-                  <input id="cp-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Sum up your experience" maxLength={140} className={inputCls} />
+                  <label htmlFor="cp-title" className="block text-xs font-semibold text-text-muted">{t("create.headline")}</label>
+                  <input id="cp-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("create.headline.placeholder")} maxLength={140} className={inputCls} />
                 </div>
 
                 <div>
-                  <label htmlFor="cp-body" className="block text-xs font-semibold text-text-muted">Review details</label>
-                  <textarea id="cp-body" rows={4} value={body} onChange={(e) => setBody(e.target.value)} placeholder="What did you like or dislike?" maxLength={10000} className={inputCls} />
+                  <label htmlFor="cp-body" className="block text-xs font-semibold text-text-muted">{t("create.body")}</label>
+                  <textarea id="cp-body" rows={4} value={body} onChange={(e) => setBody(e.target.value)} placeholder={t("create.body.placeholder")} maxLength={10000} className={inputCls} />
                 </div>
               </div>
             )}
@@ -701,7 +705,7 @@ export function CreatePostComposer({
               disabled={busy}
               className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-primary px-5 text-sm font-semibold text-on-primary shadow-xs transition-colors hover:bg-primary-hover disabled:opacity-60"
             >
-              {busy ? "Uploading & optimizing…" : mode === "PHOTO" ? "Share Photo" : mode === "REEL" ? "Share Reel" : "Publish Review"}
+              {busy ? t("create.uploading") : mode === "PHOTO" ? t("create.sharePhoto") : mode === "REEL" ? t("create.shareReel") : t("create.publishReview")}
             </button>
           </div>
         </div>

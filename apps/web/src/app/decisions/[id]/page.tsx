@@ -1,16 +1,21 @@
 import Link from "next/link";
 import { db } from "@/server/db";
-import { t, type MessageKey } from "@/i18n/en";
+import { type MessageKey } from "@/i18n/en";
+import { getT } from "@/i18n/server";
 import { clock } from "@/server/m6-routes";
 import { getDecisionNotice } from "@/server/m6-ui";
 import { pageUser } from "@/server/page-auth";
 import { dateText, daysLeft } from "@/components/appeals/format";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: `${t("notice.meta")} · ${t("app.name")}` };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: `${t("notice.meta")} · ${t("app.name")}` };
+}
 
 /** 11.1 Decision notice (statement of reasons). Author only; anyone else gets the neutral 404 from the service. */
 export default async function DecisionPage({ params }: { params: Promise<{ id: string }> }) {
+  const t = await getT();
   const { id } = await params;
   const user = await pageUser(`/decisions/${id}`);
   const now = clock.now();

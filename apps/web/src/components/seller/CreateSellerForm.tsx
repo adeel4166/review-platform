@@ -3,27 +3,30 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Building2, Globe, Mail, MapPin, Tag } from "lucide-react";
+import { useT } from "@/i18n/client";
 
+/** Values stay English (they are written into the stored description); only the option labels are translated. */
 const INDUSTRIES = [
-  "Electronics & Gadgets",
-  "Fashion & Apparel",
-  "Software & SaaS",
-  "Beauty & Personal Care",
-  "Home & Kitchen",
-  "Health & Fitness",
-  "Digital Services",
-  "Automotive",
-  "Other",
-];
+  ["Electronics & Gadgets", "sellerForm.industry.electronics"],
+  ["Fashion & Apparel", "sellerForm.industry.fashion"],
+  ["Software & SaaS", "sellerForm.industry.software"],
+  ["Beauty & Personal Care", "sellerForm.industry.beauty"],
+  ["Home & Kitchen", "sellerForm.industry.home"],
+  ["Health & Fitness", "sellerForm.industry.health"],
+  ["Digital Services", "sellerForm.industry.digital"],
+  ["Automotive", "sellerForm.industry.automotive"],
+  ["Other", "sellerForm.industry.other"],
+] as const;
 
 const inputCls = "mt-1.5 block h-11 w-full rounded-md border border-transparent bg-bg px-3.5 text-sm text-text transition-colors placeholder:text-text-muted/80 focus:outline-hidden focus:ring-2 focus:ring-primary motion-reduce:transition-none";
 const textareaCls = "mt-1.5 block w-full rounded-md border border-transparent bg-bg px-3.5 py-2.5 text-sm text-text transition-colors placeholder:text-text-muted/80 focus:outline-hidden focus:ring-2 focus:ring-primary motion-reduce:transition-none";
 
 /** Real-world brand & seller onboarding form (Shopify / Trustpilot Business / ApexFans aesthetic). */
 export function CreateSellerForm() {
+  const t = useT();
   const router = useRouter();
   const [name, setName] = useState("");
-  const [industry, setIndustry] = useState(INDUSTRIES[0]!);
+  const [industry, setIndustry] = useState<string>(INDUSTRIES[0][0]);
   const [websiteUrl, setWebsiteUrl] = useState("");
   const [supportEmail, setSupportEmail] = useState("");
   const [country, setCountry] = useState("");
@@ -36,7 +39,7 @@ export function CreateSellerForm() {
     if (busy) return;
     setError(null);
     if (name.trim().length < 2) {
-      setError("Enter your brand or business name (at least 2 characters).");
+      setError(t("sellerForm.err.name"));
       return;
     }
 
@@ -67,14 +70,14 @@ export function CreateSellerForm() {
       });
       const data = (await res.json().catch(() => ({}))) as { id?: string; error?: { message?: string } };
       if (!res.ok || !data.id) {
-        setError(data.error?.message ?? "Could not create brand account. Check your details and try again.");
+        setError(data.error?.message ?? t("sellerForm.err.create"));
         setBusy(false);
         return;
       }
       router.push(`/seller/${data.id}`);
       router.refresh();
     } catch {
-      setError("Network error while creating brand account.");
+      setError(t("sellerForm.err.network"));
       setBusy(false);
     }
   }
@@ -92,33 +95,33 @@ export function CreateSellerForm() {
         <div className="sm:col-span-2">
           <label htmlFor="s-name" className="flex items-center gap-1.5 text-xs font-semibold text-text-muted">
             <Building2 aria-hidden="true" className="h-3.5 w-3.5" />
-            <span>Brand / Business name *</span>
+            <span>{t("sellerForm.name")}</span>
           </label>
-          <input id="s-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Bokasha Technologies" maxLength={120} required className={inputCls} />
+          <input id="s-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={t("sellerForm.name.ph")} maxLength={120} required className={inputCls} />
         </div>
 
         <div>
           <label htmlFor="s-industry" className="flex items-center gap-1.5 text-xs font-semibold text-text-muted">
             <Tag aria-hidden="true" className="h-3.5 w-3.5" />
-            <span>Industry / Category</span>
+            <span>{t("sellerForm.industry")}</span>
           </label>
           <select id="s-industry" value={industry} onChange={(e) => setIndustry(e.target.value)} className={inputCls}>
-            {INDUSTRIES.map((ind) => <option key={ind} value={ind}>{ind}</option>)}
+            {INDUSTRIES.map(([ind, key]) => <option key={ind} value={ind}>{t(key)}</option>)}
           </select>
         </div>
 
         <div>
           <label htmlFor="s-country" className="flex items-center gap-1.5 text-xs font-semibold text-text-muted">
             <MapPin aria-hidden="true" className="h-3.5 w-3.5" />
-            <span>Country / Region</span>
+            <span>{t("sellerForm.country")}</span>
           </label>
-          <input id="s-country" value={country} onChange={(e) => setCountry(e.target.value)} placeholder="e.g. Pakistan, UAE, US" maxLength={60} className={inputCls} />
+          <input id="s-country" value={country} onChange={(e) => setCountry(e.target.value)} placeholder={t("sellerForm.country.ph")} maxLength={60} className={inputCls} />
         </div>
 
         <div>
           <label htmlFor="s-url" className="flex items-center gap-1.5 text-xs font-semibold text-text-muted">
             <Globe aria-hidden="true" className="h-3.5 w-3.5" />
-            <span>Official website</span>
+            <span>{t("sellerForm.website")}</span>
           </label>
           <input id="s-url" type="url" value={websiteUrl} onChange={(e) => setWebsiteUrl(e.target.value)} placeholder="bokasha.com" maxLength={255} className={inputCls} />
         </div>
@@ -126,14 +129,14 @@ export function CreateSellerForm() {
         <div>
           <label htmlFor="s-email" className="flex items-center gap-1.5 text-xs font-semibold text-text-muted">
             <Mail aria-hidden="true" className="h-3.5 w-3.5" />
-            <span>Customer support email</span>
+            <span>{t("sellerForm.email")}</span>
           </label>
           <input id="s-email" type="email" value={supportEmail} onChange={(e) => setSupportEmail(e.target.value)} placeholder="support@bokasha.com" maxLength={120} className={inputCls} />
         </div>
 
         <div className="sm:col-span-2">
-          <label htmlFor="s-desc" className="block text-xs font-semibold text-text-muted">About your brand</label>
-          <textarea id="s-desc" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Tell customers what your brand builds, sells, and stands for…" maxLength={1500} className={textareaCls} />
+          <label htmlFor="s-desc" className="block text-xs font-semibold text-text-muted">{t("sellerForm.about")}</label>
+          <textarea id="s-desc" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t("sellerForm.about.ph")} maxLength={1500} className={textareaCls} />
         </div>
       </div>
 
@@ -142,7 +145,7 @@ export function CreateSellerForm() {
         disabled={busy}
         className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-primary px-5 text-sm font-semibold text-on-primary shadow-xs transition-colors hover:bg-primary-hover disabled:opacity-60"
       >
-        {busy ? "Creating brand hub…" : "Create Seller Account"}
+        {busy ? t("sellerForm.busy") : t("sellerForm.submit")}
       </button>
     </form>
   );

@@ -3,12 +3,13 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { Search } from "lucide-react";
-import { t } from "@/i18n/en";
+import { useT } from "@/i18n/client";
 
 /** Palette code is only fetched on first open (button, Cmd/Ctrl+K); the header carries just this tiny trigger. */
 const CommandPalette = dynamic(() => import("./CommandPalette"), { ssr: false });
 
 export function CommandPaletteTrigger() {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {

@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { t, type MessageKey } from "@/i18n/en";
+import type { MessageKey } from "@/i18n/en";
+import { useT } from "@/i18n/client";
 import { ApiError, api } from "@/lib/upload";
 import { MediaStatusList } from "./MediaStatusList";
 import { ProofPanel, type OwnProof } from "./ProofPanel";
@@ -23,6 +24,7 @@ export function validateEdit(title: string, body: string): MessageKey | null {
 
 /** Author-only block under a review: edit (versioned, goes back through moderation) and proof of purchase. */
 export function OwnReviewActions({ reviewId, rating, title, body, own, level = 4 }: { reviewId: string; rating: number; title: string; body: string; own: OwnReviewInfo; level?: 3 | 4 }) {
+  const t = useT();
   const H = `h${level}` as "h3" | "h4";
   const H2 = `h${level + 1}` as "h4" | "h5";
   const router = useRouter();

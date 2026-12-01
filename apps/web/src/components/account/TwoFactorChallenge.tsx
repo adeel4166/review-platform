@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { t } from "@/i18n/en";
+import { useT } from "@/i18n/client";
 import { ApiError, api } from "@/lib/upload";
 import { field, primaryBtn } from "../seller/ui";
 
@@ -14,6 +14,7 @@ const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "
  * (role=timer is not a live region by default; the separate status text carries the two announcements).
  */
 export function TwoFactorChallenge({ callbackUrl }: { callbackUrl: string }) {
+  const t = useT();
   const [mode, setMode] = useState<"totp" | "recovery">("totp");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -31,7 +32,7 @@ export function TwoFactorChallenge({ callbackUrl }: { callbackUrl: string }) {
       if (s === 0) { setEnded(true); setAnnounce(t("tf.challenge.expired")); clearInterval(id); }
     }, 1000);
     return () => clearInterval(id);
-  }, []);
+  }, [t]);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();

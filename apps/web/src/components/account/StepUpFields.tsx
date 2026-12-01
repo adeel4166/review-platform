@@ -1,6 +1,6 @@
 "use client";
 
-import { t } from "@/i18n/en";
+import { useT } from "@/i18n/client";
 import { ApiError, api } from "@/lib/upload";
 import { field } from "../seller/ui";
 
@@ -15,6 +15,7 @@ export async function stepUp(password: string, code?: string): Promise<void> {
 
 /** Password (+ optional authenticator code) inputs for a step-up. Uncontrolled: read by name from the surrounding form. */
 export function StepUpFields({ idPrefix, withCode }: { idPrefix: string; withCode?: boolean }) {
+  const t = useT();
   return (
     <>
       <div>

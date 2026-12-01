@@ -129,6 +129,12 @@ export const limitReport = (userId: string, ipHash: string | null) =>
 /** DSA notices from the public form (no sign-in): 10/day per ipHash, fails closed so the form cannot be used to flood the queue. */
 export const limitNotice = (ipHash: string) => enforce([closed({ key: `notice:ip:d:${ipHash}`, rule: rule(10, DAY) })]);
 
+/** Review translations (AI cost): 40/hour per ipHash and 3000/day site-wide; cached results do not count. Fails closed. */
+export const limitTranslate = (ipHash: string) => enforce([
+  closed({ key: `translate:ip:h:${ipHash}`, rule: rule(40, HOUR) }),
+  closed({ key: "translate:all:d", rule: rule(3000, DAY) }),
+]);
+
 /** Proof creations: 5 per user per day. */
 export const limitProofCreate = (userId: string) => enforce([{ key: `proof:u:d:${userId}`, rule: rule(5, DAY) }]);
 

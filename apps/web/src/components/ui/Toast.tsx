@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { t } from "@/i18n/en";
+import { useT } from "@/i18n/client";
 
 export type ToastVariant = "success" | "info" | "warning" | "error";
 interface ToastItem { id: number; variant: ToastVariant; message: string }
@@ -12,6 +12,7 @@ const ttl: Record<ToastVariant, number | null> = { success: 5000, info: 5000, wa
 export function useToast() { return useContext(Ctx); }
 
 function ToastView({ item, onClose }: { item: ToastItem; onClose: (id: number) => void }) {
+  const t = useT();
   const paused = useRef(false);
   useEffect(() => {
     const ms = ttl[item.variant];

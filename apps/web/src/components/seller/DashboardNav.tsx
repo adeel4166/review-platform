@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { t } from "@/i18n/en";
+import { getT } from "@/i18n/server";
 
 /** Section navigation as a link list: tabs on small screens (wraps, no hidden overflow, 360px safe), `aria-current` marks the page. */
-export function DashboardNav({ sellerId, current }: { sellerId: string; current: "overview" | "verification" }) {
+export async function DashboardNav({ sellerId, current }: { sellerId: string; current: "overview" | "verification" }) {
+  const t = await getT();
   const items = [
     { key: "overview", href: `/seller/${sellerId}`, label: t("seller.dash.overview") },
     { key: "team", href: `/seller/${sellerId}#team-h`, label: t("seller.dash.team") },

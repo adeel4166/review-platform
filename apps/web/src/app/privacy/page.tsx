@@ -1,56 +1,61 @@
 import Link from "next/link";
 import { StaticPage } from "@/components/StaticPage";
-import { t } from "@/i18n/en";
+import { getT } from "@/i18n/server";
 
-export const metadata = { title: `Privacy · ${t("app.name")}` };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: `${t("pages.privacy.metaTitle")} · ${t("app.name")}` };
+}
 
-export default function PrivacyPage() {
+export default async function PrivacyPage() {
+  const t = await getT();
   return (
-    <StaticPage title="Privacy policy" updated="2026-12-01" intro="What we collect, why, and the choices you have.">
+    <StaticPage title={t("pages.privacy.title")} updated="2026-12-01" intro={t("pages.privacy.intro")}>
       <section>
-        <h2>What we collect</h2>
+        <h2>{t("pages.privacy.collect.h2")}</h2>
         <ul>
-          <li><strong>Account:</strong> email address, display name, username, password (stored only as a secure hash) and optional profile details.</li>
-          <li><strong>Your content:</strong> reviews, posts, comments, photos and videos you publish, and the votes and follows you make.</li>
-          <li><strong>Proof of purchase:</strong> files or order numbers you choose to submit. Personal details are masked automatically; moderators see only the masked copy and the original is deleted once a decision is made.</li>
-          <li><strong>Security data:</strong> sign-in sessions and a one-way hash of your IP address, used to stop spam, fake votes and account abuse.</li>
+          <li><strong>{t("pages.privacy.collect.account.label")}</strong> {t("pages.privacy.collect.account.text")}</li>
+          <li><strong>{t("pages.privacy.collect.content.label")}</strong> {t("pages.privacy.collect.content.text")}</li>
+          <li><strong>{t("pages.privacy.collect.proof.label")}</strong> {t("pages.privacy.collect.proof.text")}</li>
+          <li><strong>{t("pages.privacy.collect.security.label")}</strong> {t("pages.privacy.collect.security.text")}</li>
         </ul>
       </section>
       <section>
-        <h2>How we use it</h2>
+        <h2>{t("pages.privacy.use.h2")}</h2>
         <ul>
-          <li>To run your account and show your public content.</li>
-          <li>To moderate content, using automated checks and human moderators.</li>
-          <li>To keep the platform safe: rate limits, fraud and fake-review detection, and security alerts.</li>
-          <li>To send emails you need (account confirmation, password reset, decisions on your content) and notifications you opt into.</li>
+          <li>{t("pages.privacy.use.li1")}</li>
+          <li>{t("pages.privacy.use.li2")}</li>
+          <li>{t("pages.privacy.use.li3")}</li>
+          <li>{t("pages.privacy.use.li4")}</li>
         </ul>
-        <p className="mt-2">We do not sell your personal data and we do not show third-party advertising based on it.</p>
+        <p className="mt-2">{t("pages.privacy.use.noSell")}</p>
       </section>
       <section>
-        <h2>Service providers</h2>
-        <p>We use trusted providers to host images and videos, send email and run automated moderation and text tools. They process data only to provide those services to us.</p>
+        <h2>{t("pages.privacy.providers.h2")}</h2>
+        <p>{t("pages.privacy.providers.p")}</p>
       </section>
       <section>
-        <h2>Cookies</h2>
-        <p>We use only what the site needs to work, so we do not show a consent banner:</p>
+        <h2>{t("pages.privacy.cookies.h2")}</h2>
+        <p>{t("pages.privacy.cookies.p1")}</p>
         <ul>
-          <li>Sign-in cookies that keep you logged in and protect forms against cross-site attacks (deleted when you sign out or they expire).</li>
-          <li>Storage in your own browser for things you asked for: your recent searches and the reviews you saved on this device. You can clear it in your browser settings.</li>
-          <li>When it is switched on, a bot check from Cloudflare Turnstile on sign-up and posting forms, used only to stop automated abuse.</li>
+          <li>{t("pages.privacy.cookies.li1")}</li>
+          <li>{t("pages.privacy.cookies.li2")}</li>
+          <li>{t("pages.privacy.cookies.li3")}</li>
+          <li>{t("pages.privacy.cookies.li4")}</li>
         </ul>
-        <p>We do not use advertising, analytics or social-media tracking cookies. If we ever add any, we will ask for your consent first and let you refuse as easily as you accept.</p>
+        <p>{t("pages.privacy.cookies.p2")}</p>
       </section>
       <section>
-        <h2>Your choices and rights</h2>
+        <h2>{t("pages.privacy.rights.h2")}</h2>
         <ul>
-          <li>Edit your profile and content at any time.</li>
-          <li>Download a copy of your data or delete your account from <Link href="/account/profile">Settings</Link>.</li>
-          <li>Choose which notifications you receive in <Link href="/account/notifications">Notifications</Link>.</li>
+          <li>{t("pages.privacy.rights.li1")}</li>
+          <li>{t("pages.privacy.rights.li2.pre")} <Link href="/account/profile">{t("pages.blocked.back")}</Link>.</li>
+          <li>{t("pages.privacy.rights.li3.pre")} <Link href="/account/notifications">{t("notif.h1")}</Link>.</li>
         </ul>
       </section>
       <section>
-        <h2>Questions</h2>
-        <p>See <Link href="/contact">Contact</Link>.</p>
+        <h2>{t("pages.privacy.questions.h2")}</h2>
+        <p>{t("pages.privacy.questions.pre")} <Link href="/contact">{t("footer.contact")}</Link>.</p>
       </section>
     </StaticPage>
   );

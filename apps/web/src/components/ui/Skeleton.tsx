@@ -1,4 +1,6 @@
-import { t } from "@/i18n/en";
+"use client";
+
+import { useT } from "@/i18n/client";
 import { SkeletonPrimitive } from "./primitives/skeleton";
 
 /** Static-by-default block; shimmer only when motion is allowed. Size it to match the final element to avoid layout shift. */
@@ -8,6 +10,7 @@ export function Skeleton({ className = "" }: { className?: string }) {
 
 /** Wrapper that announces loading once for assistive tech. */
 export function SkeletonRegion({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  const t = useT();
   return (
     <div aria-busy="true" className={className}>
       <p role="status" className="sr-only">{t("state.loading")}</p>

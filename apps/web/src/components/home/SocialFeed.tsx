@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight, BadgeCheck, BookOpen, Camera, Compass, Dumbbell, Film, Headphones, Home, ImagePlus, Laptop, Layers, PenLine, Scale, ShieldCheck, Sparkles, Star, Watch } from "lucide-react";
 import { cloudinaryDeliveryUrl, productImageUrl } from "@rp/core";
+import { getT } from "@/i18n/server";
 import { db } from "@/server/db";
 import { getImageResolver } from "@/server/storage";
 import { listCategoryCounts } from "@/server/home-stats";
@@ -39,6 +40,7 @@ export async function SocialFeed({
   /** Pagination cursor: only items older than this epoch-ms are shown ("Load older posts"). */
   before?: number;
 }) {
+  const t = await getT();
   const resolver = getImageResolver();
   const followWhere = filter === "following" ? { authorId: { in: followedIds.length ? followedIds : ["__none__"] } } : {};
 
@@ -137,16 +139,16 @@ export async function SocialFeed({
   };
 
   const highlights = [
-    { href: "/products", label: "Explore", icon: Compass, accent: true },
-    { href: "/products?verified=1", label: "Verified", icon: ShieldCheck, accent: true },
-    { href: "/compare", label: "Compare", icon: Scale, accent: false },
+    { href: "/products", label: t("feed.explore"), icon: Compass, accent: true },
+    { href: "/products?verified=1", label: t("feed.verified"), icon: ShieldCheck, accent: true },
+    { href: "/compare", label: t("shell.title.compare"), icon: Scale, accent: false },
     ...cats.map((c) => ({ href: `/products?category=${encodeURIComponent(c.slug)}`, label: c.name, icon: ringIcon(c.slug), accent: false })),
   ];
 
   return (
     <div className="space-y-4 sm:space-y-6">
       {/* ApexFans story ring strip */}
-      <section aria-label="Highlights" className="overflow-hidden rounded-lg bg-surface px-3 py-4 shadow-sm sm:px-5 sm:py-5">
+      <section aria-label={t("feed.highlights")} className="overflow-hidden rounded-lg bg-surface px-3 py-4 shadow-sm sm:px-5 sm:py-5">
         <ul className="apx-strip apx-fade-end -mx-1 flex gap-3 overflow-x-auto px-1 sm:gap-4">
           {highlights.map((h) => {
             const Icon = h.icon;
@@ -167,14 +169,14 @@ export async function SocialFeed({
       </section>
       {/* ApexFans-style Inline Quick Composer Card (signed-in only; guests get the landing hero instead) */}
       {viewerId && (
-      <section aria-label="Quick create" className="rounded-lg bg-surface p-4 shadow-sm sm:p-5">
+      <section aria-label={t("feed.quickCreate")} className="rounded-lg bg-surface p-4 shadow-sm sm:p-5">
         <div className="flex items-center gap-3">
           <Avatar name={viewerName} size="md" />
           <Link
             href="/create"
             className="flex min-h-[3.25rem] flex-1 items-center rounded-md bg-bg px-4 text-[0.95rem] text-text-muted transition-shadow hover:ring-2 hover:ring-primary/40"
           >
-            Share a photo, reel, or product review…
+            {t("feed.quickCreate.prompt")}
           </Link>
         </div>
         <div className="apx-dashed-top mt-4 grid grid-cols-3 gap-2.5 pt-4">
@@ -183,34 +185,34 @@ export async function SocialFeed({
             className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-bg text-[0.8rem] font-semibold text-text-muted transition-colors hover:bg-primary-subtle hover:text-link"
           >
             <ImagePlus aria-hidden="true" className="h-4 w-4 text-link" strokeWidth={1.8} />
-            <span>Photo</span>
+            <span>{t("feed.photo")}</span>
           </Link>
           <Link
             href="/create?mode=REEL"
             className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-bg text-[0.8rem] font-semibold text-text-muted transition-colors hover:bg-primary-subtle hover:text-link"
           >
             <Film aria-hidden="true" className="h-4 w-4 text-link" strokeWidth={1.8} />
-            <span>Reel</span>
+            <span>{t("feed.reel")}</span>
           </Link>
           <Link
             href="/create?mode=REVIEW"
             className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-bg text-[0.8rem] font-semibold text-text-muted transition-colors hover:bg-primary-subtle hover:text-link"
           >
             <Star aria-hidden="true" className="h-4 w-4 text-star" strokeWidth={1.8} />
-            <span>Review</span>
+            <span>{t("feed.review")}</span>
           </Link>
         </div>
       </section>
       )}
 
       {/* Feed Filter Tabs: For You · Following · Photos & Reels · Reviews */}
-      <nav aria-label="Feed filter" className="apx-strip apx-fade-end flex items-center gap-2 overflow-x-auto">
+      <nav aria-label={t("feed.filter")} className="apx-strip apx-fade-end flex items-center gap-2 overflow-x-auto">
         {(
           [
-            { key: "all", label: "For You", href: "/" },
-            { key: "following", label: "Following", href: "/?feed=following" },
-            { key: "media", label: "Photos & Reels", href: "/?feed=media" },
-            { key: "reviews", label: "Reviews", href: "/?feed=reviews" },
+            { key: "all", label: t("feed.filter.forYou"), href: "/" },
+            { key: "following", label: t("follow.following"), href: "/?feed=following" },
+            { key: "media", label: t("feed.filter.media"), href: "/?feed=media" },
+            { key: "reviews", label: t("profile.reviews"), href: "/?feed=reviews" },
           ] as const
         ).filter((tab) => viewerId || tab.key !== "following").map((tab) => (
           <Link
@@ -234,18 +236,18 @@ export async function SocialFeed({
           <div className="apx-tile apx-tile-purple mx-auto h-16 w-16 rounded-2xl">
             <PenLine aria-hidden="true" className="h-5 w-5" strokeWidth={1.75} />
           </div>
-          <h2 className="mt-4 text-lg font-bold text-text">No posts yet</h2>
+          <h2 className="mt-4 text-lg font-bold text-text">{t("feed.empty.title")}</h2>
           <p className="mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-text-muted">
-            Share a photo, upload a short video reel, or write your first product review to start the feed.
+            {t("feed.empty.body")}
           </p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
             <Link href="/create" className="apx-btn apx-btn-pill">
               <PenLine aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-              Create post
+              {t("shell.createPost")}
             </Link>
             <Link href="/products" className="apx-btn-soft min-h-[2.9rem] rounded-full px-6 text-sm">
               <Compass aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-              Explore
+              {t("feed.explore")}
             </Link>
           </div>
         </section>
@@ -271,7 +273,7 @@ export async function SocialFeed({
                         <Link href={`/u/${p.author.handle}`} className="block truncate text-[0.95rem] font-semibold text-link hover:text-primary-hover">
                           @{p.author.handle}
                         </Link>
-                        <p className="truncate text-[0.8rem] text-text-muted">{isVideo ? "Reel" : "Photo"} · {date}</p>
+                        <p className="truncate text-[0.8rem] text-text-muted">{isVideo ? t("feed.reel") : t("feed.photo")} · {date}</p>
                       </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
@@ -284,7 +286,7 @@ export async function SocialFeed({
                       )}
                       <Link
                         href={`/p/${p.id}`}
-                        aria-label="Open post" title="Open post"
+                        aria-label={t("feed.openPost")} title={t("feed.openPost")}
                         className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-bg text-text-muted transition-colors hover:bg-primary-subtle hover:text-link"
                       >
                         <ArrowUpRight aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={1.9} />
@@ -298,12 +300,12 @@ export async function SocialFeed({
                         <video src={url} controls playsInline preload="metadata" className="h-full w-full object-contain" />
                         <span className="pointer-events-none absolute start-3 top-3 inline-flex items-center gap-1 rounded-full bg-bg-inverse/80 px-2.5 py-0.5 text-[11px] font-semibold text-on-primary">
                           <Film aria-hidden="true" className="h-3 w-3" />
-                          Reel
+                          {t("feed.reel")}
                         </span>
                       </div>
                     ) : (
                       <Link href={`/p/${p.id}`} className="group/media relative mx-4 sm:mx-6 block aspect-square max-h-[540px] w-[calc(100%-2rem)] sm:w-[calc(100%-3rem)] overflow-hidden rounded-[14px] bg-bg">
-                        <img src={url} alt={p.caption || `${p.author.displayName}'s photo`} loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover/media:scale-[1.03] motion-reduce:transition-none" />
+                        <img src={url} alt={p.caption || t("feed.photoAlt", { name: p.author.displayName })} loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover/media:scale-[1.03] motion-reduce:transition-none" />
                       </Link>
                     )
                   )}
@@ -351,7 +353,7 @@ export async function SocialFeed({
                         {isVerified && (
                           <span className="inline-flex items-center gap-0.5 rounded-full bg-success-bg px-2 py-0.5 text-[11px] font-semibold text-success">
                             <BadgeCheck aria-hidden="true" className="h-3 w-3" />
-                            Verified
+                            {t("feed.verified")}
                           </span>
                         )}
                       </div>
@@ -365,7 +367,7 @@ export async function SocialFeed({
                     href={`/products/${r.product.slug}`}
                     className="shrink-0 rounded-full bg-primary-subtle px-4 py-1.5 text-xs font-bold text-on-primary-subtle transition-colors hover:bg-primary hover:text-on-primary"
                   >
-                    Review
+                    {t("feed.review")}
                   </Link>
                 </div>
 
@@ -375,7 +377,7 @@ export async function SocialFeed({
                     <video src={videoUrl} controls playsInline preload="metadata" className="h-full w-full object-contain" />
                     <span className="pointer-events-none absolute start-3 top-3 inline-flex items-center gap-1 rounded-full bg-bg-inverse/80 px-2.5 py-0.5 text-[11px] font-semibold text-on-primary">
                       <Film aria-hidden="true" className="h-3 w-3" />
-                      Reel
+                      {t("feed.reel")}
                     </span>
                   </div>
                 ) : (
@@ -429,9 +431,9 @@ export async function SocialFeed({
         </div>
       )}
       {(olderHref || before) && (
-        <nav aria-label="Feed pages" className="flex items-center justify-center gap-3 pb-2">
-          {before && <Link href={filter !== "all" ? `/?feed=${filter}` : "/"} className="apx-btn-soft min-h-10 px-5 text-sm">Newest</Link>}
-          {olderHref && <Link href={olderHref} className="apx-btn apx-btn-pill min-h-10 px-6 text-sm">Load older posts</Link>}
+        <nav aria-label={t("feed.pages")} className="flex items-center justify-center gap-3 pb-2">
+          {before && <Link href={filter !== "all" ? `/?feed=${filter}` : "/"} className="apx-btn-soft min-h-10 px-5 text-sm">{t("feed.newest")}</Link>}
+          {olderHref && <Link href={olderHref} className="apx-btn apx-btn-pill min-h-10 px-6 text-sm">{t("feed.older")}</Link>}
         </nav>
       )}
     </div>

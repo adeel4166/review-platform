@@ -11,7 +11,7 @@ import { assertNotProductInsider } from "./review-integrity";
 import { verifyInviteToken } from "./review-invites";
 
 const publicSelect = {
-  id: true, productId: true, rating: true, title: true, body: true, incentive: true, invited: true, verifiedBuyer: true, verifiedPurchaseAt: true, verificationMethod: true,
+  id: true, productId: true, rating: true, title: true, body: true, language: true, incentive: true, invited: true, verifiedBuyer: true, verifiedPurchaseAt: true, verificationMethod: true,
   helpfulCount: true, notHelpfulCount: true, publishedAt: true, editedAt: true,
   author: { select: { handle: true, displayName: true } }, // never expose email
 } as const;
@@ -25,14 +25,32 @@ function isUniqueViolation(e: unknown): boolean {
   return typeof e === "object" && e !== null && (e as { code?: string }).code === "P2002";
 }
 
-/** Published reviews only, newest first, paginated. */
-export async function listPublishedReviews(db: Db, productId: string, page: number, pageSize: number, storage?: Storage, opts: { verifiedOnly?: boolean; viewerId?: string | null } = {}) {
+export type ReviewSortKey = "recent" | "helpful" | "high" | "low";
+
+/** Stable orderings: the review id is always the last tie-breaker so pages never repeat or skip a review. */
+export function reviewOrderBy(sort: ReviewSortKey = "recent") {
+  switch (sort) {
+    case "helpful": return [{ helpfulWeighted: "desc" as const }, { publishedAt: "desc" as const }, { id: "asc" as const }];
+    case "high": return [{ rating: "desc" as const }, { publishedAt: "desc" as const }, { id: "asc" as const }];
+    case "low": return [{ rating: "asc" as const }, { publishedAt: "desc" as const }, { id: "asc" as const }];
+    default: return [{ publishedAt: "desc" as const }, { id: "asc" as const }];
+  }
+}
+
+/** Published reviews only, paginated. Sorted newest first unless `sort` says otherwise; optional star and with-photos filters. */
+export async function listPublishedReviews(db: Db, productId: string, page: number, pageSize: number, storage?: Storage, opts: { verifiedOnly?: boolean; viewerId?: string | null; sort?: ReviewSortKey; stars?: number | null; withMedia?: boolean } = {}) {
   const product = await db.product.findFirst({ where: { id: productId, status: "ACTIVE" }, select: { id: true, sellerId: true } });
   if (!product) throw new HttpError(404, "not_found", "Product not found");
-  const where = { productId, status: "PUBLISHED" as const, ...(opts.verifiedOnly ? { verifiedPurchaseAt: { not: null } } : {}) };
+  const where = {
+    productId, status: "PUBLISHED" as const,
+    ...(opts.verifiedOnly ? { verifiedPurchaseAt: { not: null } } : {}),
+    ...(opts.stars && opts.stars >= 1 && opts.stars <= 5 ? { rating: opts.stars } : {}),
+    // Same rule as the media shown on the card: READY and public.
+    ...(opts.withMedia ? { media: { some: { status: "READY" as const, bucket: "PUBLIC" as const } } } : {}),
+  };
   const [items, total, verifiedCount, allCount] = await Promise.all([
     db.review.findMany({
-      where, select: publicSelect, orderBy: [{ publishedAt: "desc" }, { id: "asc" }],
+      where, select: publicSelect, orderBy: reviewOrderBy(opts.sort),
       skip: (page - 1) * pageSize, take: pageSize,
     }),
     db.review.count({ where }),

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CirclePlus, Ellipsis, LockKeyhole, LogIn, Settings, UserPlus } from "lucide-react";
-import { t } from "@/i18n/en";
+import { useT } from "@/i18n/client";
 import { useSessionUser } from "@/lib/use-session-user";
 import { Avatar } from "@/components/ui/Avatar";
 import { BrandMark, BrandWordmark } from "@/components/BrandMark";
@@ -20,6 +20,7 @@ import { ThemeSwitch } from "./ThemeSwitch";
  * Active item = surface "card" with purple label/icon; hover = surface fill + purple.
  */
 export function AppSidebar() {
+  const t = useT();
   const pathname = usePathname() || "/";
   const session = useSessionUser();
   const signedIn = session.kind === "in";
@@ -38,7 +39,7 @@ export function AppSidebar() {
       className="sticky top-0 z-30 hidden h-dvh w-[88px] shrink-0 flex-col border-e border-border py-5 md:flex lg:w-[260px]"
     >
       <div className="flex h-14 shrink-0 items-center justify-center px-5 lg:justify-start">
-        <Link href="/" aria-label={`${t("app.name")} home`} className="inline-flex items-center rounded-md">
+        <Link href="/" aria-label={t("shell.homeLink", { app: t("app.name") })} className="inline-flex items-center rounded-md">
           <BrandMark className="h-10 w-10 lg:hidden" />
           <span className="hidden lg:inline-flex"><BrandWordmark /></span>
         </Link>
@@ -54,7 +55,7 @@ export function AppSidebar() {
                 <Link
                   href={resolved}
                   aria-current={active ? "page" : undefined}
-                  title={label}
+                  title={t(label)}
                   className={`group flex min-h-12 items-center justify-center gap-[18px] rounded-md px-[15px] text-[0.95rem] transition-colors duration-base motion-reduce:transition-none lg:justify-start ${
                     active
                       ? "bg-surface font-semibold text-link shadow-xs"
@@ -66,7 +67,7 @@ export function AppSidebar() {
                     className={`h-[22px] w-[22px] shrink-0 transition-colors ${active ? "text-link" : "text-text-muted group-hover:text-link"}`}
                     strokeWidth={1.6}
                   />
-                  <span className="sr-only lg:not-sr-only lg:truncate">{label}</span>
+                  <span className="sr-only lg:not-sr-only lg:truncate">{t(label)}</span>
                 </Link>
               </li>
             );
@@ -78,11 +79,11 @@ export function AppSidebar() {
       <div className="shrink-0 px-2.5 pt-4">
         <Link
           href="/sellers/new"
-          title="Become a Seller"
+          title={t("shell.title.becomeSeller")}
           className="apx-btn apx-btn-pill mx-auto flex h-12 w-12 !p-0 lg:h-auto lg:w-full lg:!px-[1.875rem] lg:!py-3"
         >
           <CirclePlus aria-hidden="true" className="h-5 w-5 lg:h-4 lg:w-4" strokeWidth={2} />
-          <span className="sr-only lg:not-sr-only">Become a Seller</span>
+          <span className="sr-only lg:not-sr-only">{t("shell.title.becomeSeller")}</span>
         </Link>
       </div>
       )}
@@ -126,13 +127,13 @@ export function AppSidebar() {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" side="top" className="w-56">
                 <DropdownMenuItem asChild>
-                  <Link href={profileHref}><Avatar name={session.user.name} src={session.user.image} size="sm" />View profile</Link>
+                  <Link href={profileHref}><Avatar name={session.user.name} src={session.user.image} size="sm" />{t("shell.viewProfile")}</Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
-                  <Link href="/account/profile"><Settings aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />Settings</Link>
+                  <Link href="/account/profile"><Settings aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />{t("shell.settings")}</Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
-                  <Link href="/account/security/2fa/setup"><LockKeyhole aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />Security</Link>
+                  <Link href="/account/security/2fa/setup"><LockKeyhole aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />{t("shell.title.security")}</Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <div className="px-0.5 py-0.5"><SignOutButton variant="row" /></div>

@@ -1,5 +1,5 @@
 import { db } from "@/server/db";
-import { t } from "@/i18n/en";
+import { getT } from "@/i18n/server";
 import { clock } from "@/server/m6-routes";
 import { getDecisionNotice } from "@/server/m6-ui";
 import { pageUser } from "@/server/page-auth";
@@ -7,9 +7,13 @@ import { AppealForm } from "@/components/appeals/AppealForm";
 import { dateText } from "@/components/appeals/format";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: `${t("appeal.new.h1")} · ${t("app.name")}` };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: `${t("appeal.new.h1")} · ${t("app.name")}` };
+}
 
 export default async function NewAppealPage({ searchParams }: { searchParams: Promise<{ decision?: string }> }) {
+  const t = await getT();
   const { decision } = await searchParams;
   const user = await pageUser(`/appeals/new?decision=${decision ?? ""}`);
   let n;

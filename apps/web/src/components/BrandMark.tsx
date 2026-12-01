@@ -1,4 +1,6 @@
-import { t } from "@/i18n/en";
+"use client";
+
+import { useT } from "@/i18n/client";
 
 /** Rounded-square purple app mark with a check (icon-only contexts: tablet rail, favicons, auth panel). Pure SVG. */
 export function BrandMark({ className = "h-7 w-7" }: { className?: string }) {
@@ -21,10 +23,12 @@ export function BrandMark({ className = "h-7 w-7" }: { className?: string }) {
  * Built from the app name, so it follows the i18n string.
  */
 export function BrandWordmark({ className = "", inverted = false }: { className?: string; inverted?: boolean }) {
+  const t = useT();
   const [first, ...rest] = t("app.name").split(" ");
   const second = rest.join(" ");
   return (
-    <span className={`inline-flex items-center gap-1 whitespace-nowrap text-[1.45rem] font-extrabold leading-none tracking-[-0.02em] ${className}`}>
+    // The brand is a Latin wordmark: keep its word order left-to-right on Urdu (RTL) pages too.
+    <span dir="ltr" className={`inline-flex items-center gap-1 whitespace-nowrap text-[1.45rem] font-extrabold leading-none tracking-[-0.02em] ${className}`}>
       <span style={{ color: inverted ? "#fff" : "var(--apx-logo-coral)" }}>{first}</span>
       {second && <span className="rounded-[0.6rem] bg-primary px-2 pb-[0.2rem] pt-[0.15rem] text-on-primary">{second}</span>}
     </span>

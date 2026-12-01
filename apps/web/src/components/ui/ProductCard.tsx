@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { BadgeCheck } from "lucide-react";
-import { t } from "@/i18n/en";
+import { t as enT } from "@/i18n/en";
+import type { T } from "@/i18n/format";
 import { Stars } from "../Stars";
 import { SafeImage } from "./SafeImage";
 
@@ -41,8 +42,10 @@ export function ProductThumb({ name, image, priority = false, sizes = "(min-widt
  * Storefront product tile (Shopify collection grid pattern): edge-to-edge square image with hover zoom / second-image swap,
  * badges on the image, then vendor, title, rating and price. The whole tile is one link (stretched link on the title);
  * `extra` (the compare toggle) floats over the image corner above the link layer.
+ * Shared with client code (ProductThumb), so it cannot read the request language itself: server parents pass `t={await getT()}`;
+ * without it the text is English.
  */
-export function ProductCard({ product: p, extra, priority = false, rank }: { product: ProductCardData; extra?: ReactNode; priority?: boolean; rank?: number }) {
+export function ProductCard({ product: p, extra, priority = false, rank, t = enT }: { product: ProductCardData; extra?: ReactNode; priority?: boolean; rank?: number; t?: T }) {
   const avg = Number(p.ratingAverage);
   const vAvg = Number(p.verifiedRatingAverage);
   const showVerified = (p.verifiedRatingCount ?? 0) > 0 && Number.isFinite(vAvg);
@@ -89,7 +92,7 @@ export function ProductCard({ product: p, extra, priority = false, rank }: { pro
           ) : <span className="text-text-muted">{t("products.noRatings")}</span>}
         </p>
         <p className="mt-auto pt-2 text-base font-bold tabular-nums text-text">
-          {p.priceLabel || <span className="text-xs font-semibold text-text-muted">Price at store</span>}
+          {p.priceLabel || <span className="text-xs font-semibold text-text-muted">{t("product.priceAtStore")}</span>}
         </p>
       </div>
     </div>

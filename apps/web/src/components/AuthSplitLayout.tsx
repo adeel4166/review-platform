@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { BrandWordmark } from "./BrandMark";
-import { t } from "@/i18n/en";
+import { getT } from "@/i18n/server";
 
 /**
  * ApexFans split-screen authentication layout (login / register):
@@ -10,7 +10,7 @@ import { t } from "@/i18n/en";
  * - Right 50%: surface panel, form centred at max 460px.
  * - Below lg: compact photo banner above the form.
  */
-export function AuthSplitLayout({
+export async function AuthSplitLayout({
   imageSrc,
   imageAlt,
   accentLine,
@@ -25,6 +25,7 @@ export function AuthSplitLayout({
   subline?: string;
   children: ReactNode;
 }) {
+  const t = await getT();
   return (
     <section className="grid min-h-dvh w-full overflow-hidden bg-bg lg:grid-cols-2">
       {/* Left visual panel */}
@@ -33,7 +34,7 @@ export function AuthSplitLayout({
         <div aria-hidden="true" className="absolute inset-0 bg-[rgb(35_37_38/0.6)]" />
 
         <div className="relative z-10 p-10">
-          <Link href="/" aria-label={`${t("app.name")} home`} className="inline-flex">
+          <Link href="/" aria-label={t("brand.home", { name: t("app.name") })} className="inline-flex">
             <BrandWordmark inverted />
           </Link>
         </div>
@@ -53,7 +54,7 @@ export function AuthSplitLayout({
         <div className="relative mb-8 h-40 overflow-hidden rounded-lg bg-bg-inverse lg:hidden">
           <img src={imageSrc} alt={imageAlt} className="h-full w-full object-cover object-center" />
           <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-bg-inverse/85 via-bg-inverse/30 to-transparent" />
-          <Link href="/" aria-label={`${t("app.name")} home`} className="absolute start-4 top-4 inline-flex">
+          <Link href="/" aria-label={t("brand.home", { name: t("app.name") })} className="absolute start-4 top-4 inline-flex">
             <BrandWordmark inverted className="!text-[1.1rem]" />
           </Link>
           <p className="absolute inset-x-0 bottom-0 p-4 text-lg font-bold leading-tight text-white">

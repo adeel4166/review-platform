@@ -22,6 +22,7 @@ import {
   Star,
   X,
 } from "lucide-react";
+import { useT } from "@/i18n/client";
 import { AmazonImportCard, amazonThumb, type ImportDraft } from "./AmazonImportCard";
 
 export interface SellerProductItem {
@@ -46,9 +47,6 @@ const STORE_PLATFORMS = ["Amazon", "Walmart", "Shopify", "Daraz", "eBay", "Offic
 const inputCls = "mt-1.5 block h-10 w-full rounded-md border border-transparent bg-bg px-3.5 text-sm text-text placeholder:text-text-muted/80 focus:outline-hidden focus:ring-2 focus:ring-primary";
 const textareaCls = "mt-1.5 block w-full rounded-md border border-transparent bg-bg px-3.5 py-2.5 text-sm text-text placeholder:text-text-muted/80 focus:outline-hidden focus:ring-2 focus:ring-primary";
 
-/** Shopper-friendly names for catalog states (raw enums never reach the UI). */
-const STATUS_LABEL = { ACTIVE: "Live", PENDING: "Awaiting approval", ARCHIVED: "Archived", REMOVED: "Not approved" } as const;
-
 /**
  * Shopify / G2 Vendor Hub–grade Product & Outbound Link Manager:
  * - Add products with external Buy Link (Amazon, Walmart, Shopify, Daraz, Official Store), Price, Category & Cloudinary image
@@ -70,6 +68,9 @@ export function SellerProductsPanel({
   /** Admin policy: show the "Import from Amazon" box (Admin → Product import). */
   amazonImport?: boolean;
 }) {
+  const t = useT();
+  /** Shopper-friendly names for catalog states (raw enums never reach the UI). */
+  const STATUS_LABEL = { ACTIVE: t("sellerProducts.status.ACTIVE"), PENDING: t("sellerProducts.status.PENDING"), ARCHIVED: t("sellerProducts.status.ARCHIVED"), REMOVED: t("sellerProducts.status.REMOVED") } as const;
   const router = useRouter();
   const [openAdd, setOpenAdd] = useState(products.length === 0 && canManage);
   const [search, setSearch] = useState("");
@@ -126,11 +127,11 @@ export function SellerProductsPanel({
     if (busy) return;
     setError(null);
     if (name.trim().length < 2) {
-      setError("Enter a product name (at least 2 characters).");
+      setError(t("sellerProducts.err.name"));
       return;
     }
     if (!purchaseUrl.trim()) {
-      setError("Add the external product link (e.g. Amazon, Walmart, Shopify, or Official Store URL) so buyers can visit your store.");
+      setError(t("sellerProducts.err.url"));
       return;
     }
     setBusy(true);
@@ -150,7 +151,7 @@ export function SellerProductsPanel({
       const res = await fetch(`/api/sellers/${sellerId}/products`, { method: "POST", body: fd });
       const data = (await res.json().catch(() => ({}))) as { status?: string; error?: { message?: string } };
       if (!res.ok) {
-        setError(data.error?.message ?? "Could not publish product.");
+        setError(data.error?.message ?? t("sellerProducts.err.publish"));
         setBusy(false);
         return;
       }
@@ -162,11 +163,11 @@ export function SellerProductsPanel({
       clearDraft();
       setOpenAdd(false);
       setNotice(data.status === "PENDING"
-        ? { ok: true, text: "Submitted for approval. Your product will go live once our team reviews it (verified businesses publish instantly)." }
-        : { ok: true, text: "Product published." });
+        ? { ok: true, text: t("sellerProducts.notice.pending") }
+        : { ok: true, text: t("sellerProducts.notice.published") });
       router.refresh();
     } catch {
-      setError("Network error while adding product.");
+      setError(t("sellerProducts.err.network"));
     } finally {
       setBusy(false);
     }
@@ -200,7 +201,7 @@ export function SellerProductsPanel({
         router.refresh();
       } else {
         const data = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
-        setNotice({ ok: false, text: data.error?.message ?? "Could not save the changes. Please try again." });
+        setNotice({ ok: false, text: data.error?.message ?? t("sellerProducts.err.save") });
       }
     } finally {
       setEditBusy(false);
@@ -212,7 +213,7 @@ export function SellerProductsPanel({
       await navigator.clipboard.writeText(text);
       setNotice({ ok: true, text: done });
     } catch {
-      setNotice({ ok: false, text: `Copy this manually: ${text}` });
+      setNotice({ ok: false, text: t("sellerProducts.copyManually", { text }) });
     }
   }
 
@@ -221,10 +222,10 @@ export function SellerProductsPanel({
     const res = await fetch(`/api/sellers/${sellerId}/products/${p.id}/invite-link`, { method: "POST" });
     const data = (await res.json().catch(() => ({}))) as { url?: string; error?: { message?: string } };
     if (!res.ok || !data.url) {
-      setNotice({ ok: false, text: data.error?.message ?? "Could not create an invitation link. Please try again." });
+      setNotice({ ok: false, text: data.error?.message ?? t("sellerProducts.err.invite") });
       return;
     }
-    await copyText(data.url, "One-time invitation link copied (valid 60 days). Make a new link for each customer and invite every customer, not only happy ones; the review is labelled “Invited by the business”.");
+    await copyText(data.url, t("sellerProducts.invite.copied"));
   }
 
   async function toggleStatus(p: SellerProductItem) {
@@ -237,10 +238,10 @@ export function SellerProductsPanel({
     });
     const data = (await res.json().catch(() => ({}))) as { status?: string; error?: { message?: string } };
     if (!res.ok) {
-      setNotice({ ok: false, text: data.error?.message ?? "Could not update the product. Please try again." });
+      setNotice({ ok: false, text: data.error?.message ?? t("sellerProducts.err.update") });
       return;
     }
-    setNotice(data.status === "PENDING" ? { ok: true, text: "Restored. It will go live again once our team approves it." } : null);
+    setNotice(data.status === "PENDING" ? { ok: true, text: t("sellerProducts.notice.restored") } : null);
     router.refresh();
   }
 
@@ -258,9 +259,9 @@ export function SellerProductsPanel({
       {/* Header & Action Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 id="seller-products-h" className="text-xl font-bold tracking-tight text-text">Products &amp; Store Links</h2>
+          <h2 id="seller-products-h" className="text-xl font-bold tracking-tight text-text">{t("sellerProducts.h")}</h2>
           <p className="mt-0.5 text-xs text-text-muted">
-            List products with direct buy links to Amazon, Walmart, Shopify, or your store — buyers click straight through and you track every click.
+            {t("sellerProducts.lead")}
           </p>
         </div>
         {canManage && (
@@ -270,7 +271,7 @@ export function SellerProductsPanel({
             className="inline-flex h-10 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-on-primary shadow-xs transition-colors hover:bg-primary-hover"
           >
             {openAdd ? <X aria-hidden="true" className="h-4 w-4" /> : <Plus aria-hidden="true" className="h-4 w-4" />}
-            <span>{openAdd ? "Close form" : "Add Product"}</span>
+            <span>{openAdd ? t("sellerProducts.closeForm") : t("sellerProducts.add")}</span>
           </button>
         )}
       </div>
@@ -279,8 +280,8 @@ export function SellerProductsPanel({
       {openAdd && canManage && (
         <form onSubmit={onAddProduct} noValidate className="space-y-4 rounded-lg bg-surface p-5 shadow-sm sm:p-6">
           <div className="flex items-center justify-between border-b border-border pb-3">
-            <h3 className="text-sm font-bold text-text">Add new product listing</h3>
-            <span className="text-[11px] font-medium text-text-muted">Published immediately to catalog</span>
+            <h3 className="text-sm font-bold text-text">{t("sellerProducts.form.h")}</h3>
+            <span className="text-[11px] font-medium text-text-muted">{t("sellerProducts.form.immediate")}</span>
           </div>
 
           {error && (
@@ -296,24 +297,24 @@ export function SellerProductsPanel({
             <div className="space-y-3 rounded-lg border border-border bg-bg-subtle/50 p-4">
               <div className="flex flex-wrap items-center gap-2">
                 <CheckCircle2 aria-hidden="true" className="h-4 w-4 text-success" />
-                <p className="text-xs font-bold text-text">Imported from Amazon {importDraft.marketplace}</p>
+                <p className="text-xs font-bold text-text">{t("sellerProducts.import.from", { marketplace: importDraft.marketplace })}</p>
                 <span className="rounded-full bg-surface px-2 py-0.5 font-mono text-[10px] font-semibold text-text">{importDraft.asin}</span>
                 <span className="rounded-full bg-primary-subtle px-2 py-0.5 text-[10px] font-semibold text-on-primary-subtle">
-                  {importDraft.source === "CREATORS_API" ? "Official Amazon API" : "Amazon product page"}
+                  {importDraft.source === "CREATORS_API" ? t("sellerProducts.import.sourceApi") : t("sellerProducts.import.sourcePage")}
                 </span>
                 {importDraft.aiProvider !== "NONE" && (
                   <span className="rounded-full bg-primary-subtle px-2 py-0.5 text-[10px] font-semibold text-on-primary-subtle">
-                    AI copy · {importDraft.aiProvider === "GEMINI" ? "Gemini" : "Groq"}
+                    {t("sellerProducts.import.aiCopy", { provider: importDraft.aiProvider === "GEMINI" ? "Gemini" : "Groq" })}
                   </span>
                 )}
                 {importDraft.rating !== null && (
                   <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-text">
                     <Star aria-hidden="true" className="h-3.5 w-3.5 fill-current text-star" />
-                    {importDraft.rating.toFixed(1)}{importDraft.reviewCount !== null ? ` · ${importDraft.reviewCount.toLocaleString("en-US")} Amazon ratings` : ""}
+                    {importDraft.rating.toFixed(1)}{importDraft.reviewCount !== null ? ` · ${t("sellerProducts.import.ratings", { count: importDraft.reviewCount.toLocaleString("en-US") })}` : ""}
                   </span>
                 )}
                 <button type="button" onClick={clearDraft} className="ms-auto text-[11px] font-semibold text-text-muted hover:text-text hover:underline">
-                  Discard import
+                  {t("sellerProducts.import.discard")}
                 </button>
               </div>
 
@@ -321,8 +322,8 @@ export function SellerProductsPanel({
                 <p role="alert" className="flex items-center gap-2 rounded-lg border border-warning/30 bg-warning-bg px-3 py-2 text-[11px] font-medium text-warning">
                   <AlertCircle aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
                   <span>
-                    You already list this ASIN as{" "}
-                    <Link href={`/products/${importDraft.duplicate.slug}`} className="font-semibold underline">{importDraft.duplicate.name}</Link>. Publishing again creates a second listing.
+                    {t("sellerProducts.import.duplicateBefore")}{" "}
+                    <Link href={`/products/${importDraft.duplicate.slug}`} className="font-semibold underline">{importDraft.duplicate.name}</Link>{t("sellerProducts.import.duplicateAfter")}
                   </span>
                 </p>
               )}
@@ -330,7 +331,7 @@ export function SellerProductsPanel({
               {importDraft.images.length > 0 && (
                 <fieldset>
                   <legend className="text-[11px] font-semibold text-text-muted">
-                    Photos to publish ({selectedImages.length}/6 selected · first is the cover){imageFile ? " · your uploaded photo replaces these" : ""}
+                    {t("sellerProducts.import.photos", { count: selectedImages.length })}{imageFile ? t("sellerProducts.import.photosReplaced") : ""}
                   </legend>
                   <ul className="mt-2 flex flex-wrap gap-2">
                     {importDraft.images.map((url) => {
@@ -342,7 +343,7 @@ export function SellerProductsPanel({
                             type="button"
                             onClick={() => toggleImage(url)}
                             aria-pressed={on}
-                            aria-label={on ? (idx === 0 ? "Cover photo, click to remove" : `Photo ${idx + 1}, click to remove`) : "Add this photo"}
+                            aria-label={on ? (idx === 0 ? t("sellerProducts.import.photoCover") : t("sellerProducts.import.photoN", { n: idx + 1 })) : t("sellerProducts.import.photoAdd")}
                             className={`relative block h-16 w-16 overflow-hidden rounded-xl border-2 bg-white transition-all ${on ? "border-primary shadow-glow" : "border-transparent opacity-60 hover:opacity-100"}`}
                           >
                             <img src={amazonThumb(url)} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-full w-full object-contain" />
@@ -362,7 +363,7 @@ export function SellerProductsPanel({
               {Object.keys(importDraft.specs).length > 0 && (
                 <details>
                   <summary className="cursor-pointer text-[11px] font-semibold text-link">
-                    {Object.keys(importDraft.specs).length} specifications will be added to the product page
+                    {t("sellerProducts.import.specs", { count: Object.keys(importDraft.specs).length })}
                   </summary>
                   <dl className="mt-2 grid gap-x-4 gap-y-1 text-[11px] sm:grid-cols-2">
                     {Object.entries(importDraft.specs).map(([k, v]) => (
@@ -379,31 +380,31 @@ export function SellerProductsPanel({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="sp-name" className="block text-xs font-semibold text-text-muted">Product name *</label>
-              <input id="sp-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Sony WH-1000XM5 Wireless Headphones" maxLength={120} className={inputCls} />
+              <label htmlFor="sp-name" className="block text-xs font-semibold text-text-muted">{t("sellerProducts.form.name")}</label>
+              <input id="sp-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={t("sellerProducts.form.name.ph")} maxLength={120} className={inputCls} />
             </div>
             <div>
-              <label htmlFor="sp-cat" className="block text-xs font-semibold text-text-muted">Category</label>
+              <label htmlFor="sp-cat" className="block text-xs font-semibold text-text-muted">{t("sellerProducts.form.category")}</label>
               <select id="sp-cat" value={categoryName} onChange={(e) => setCategoryName(e.target.value)} className={inputCls}>
                 {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
 
             <div>
-              <label htmlFor="sp-platform" className="block text-xs font-semibold text-text-muted">Where is it sold? *</label>
+              <label htmlFor="sp-platform" className="block text-xs font-semibold text-text-muted">{t("sellerProducts.form.platform")}</label>
               <select id="sp-platform" value={storePlatform} onChange={(e) => setStorePlatform(e.target.value)} className={inputCls}>
                 {STORE_PLATFORMS.map((st) => <option key={st} value={st}>{st}</option>)}
               </select>
             </div>
             <div>
-              <label htmlFor="sp-price" className="block text-xs font-semibold text-text-muted">Display price (optional)</label>
-              <input id="sp-price" value={priceLabel} onChange={(e) => setPriceLabel(e.target.value)} placeholder="e.g. $49.99 or Rs 14,500" maxLength={40} className={inputCls} />
+              <label htmlFor="sp-price" className="block text-xs font-semibold text-text-muted">{t("sellerProducts.form.price")}</label>
+              <input id="sp-price" value={priceLabel} onChange={(e) => setPriceLabel(e.target.value)} placeholder={t("sellerProducts.form.price.ph")} maxLength={40} className={inputCls} />
             </div>
 
             <div className="sm:col-span-2">
               <label htmlFor="sp-url" className="flex items-center gap-1.5 text-xs font-semibold text-text-muted">
                 <Link2 aria-hidden="true" className="h-3.5 w-3.5 text-link" />
-                <span>Product buy link (Amazon / Walmart / Shopify / Store URL) *</span>
+                <span>{t("sellerProducts.form.url")}</span>
               </label>
               <input
                 id="sp-url"
@@ -417,14 +418,14 @@ export function SellerProductsPanel({
             </div>
 
             <div className="sm:col-span-2">
-              <label htmlFor="sp-desc" className="block text-xs font-semibold text-text-muted">Product highlights (optional)</label>
-              <textarea id="sp-desc" rows={importDraft ? 8 : 3} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Key specs, warranty info, and what makes this product great…" maxLength={2000} className={textareaCls} />
+              <label htmlFor="sp-desc" className="block text-xs font-semibold text-text-muted">{t("sellerProducts.form.desc")}</label>
+              <textarea id="sp-desc" rows={importDraft ? 8 : 3} value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t("sellerProducts.form.desc.ph")} maxLength={2000} className={textareaCls} />
             </div>
 
             <div className="sm:col-span-2">
               <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-border-strong bg-bg-subtle/60 px-4 py-3.5 text-xs font-medium text-text-muted transition-colors hover:bg-bg-subtle hover:text-text">
                 <ImagePlus aria-hidden="true" className="h-4 w-4 text-link" />
-                <span>{imageFile ? `${imageFile.name} (${(imageFile.size / (1024 * 1024)).toFixed(1)} MB · auto-optimized)` : "Upload product cover photo (JPEG, PNG, WebP · compressed automatically)"}</span>
+                <span>{imageFile ? t("sellerProducts.form.file", { name: imageFile.name, size: (imageFile.size / (1024 * 1024)).toFixed(1) }) : t("sellerProducts.form.upload")}</span>
                 <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setImageFile(e.target.files?.[0] ?? null)} className="sr-only" />
               </label>
             </div>
@@ -436,14 +437,14 @@ export function SellerProductsPanel({
               onClick={() => setOpenAdd(false)}
               className="inline-flex h-10 items-center rounded-lg border border-border bg-surface px-4 text-xs font-semibold text-text hover:bg-bg-subtle"
             >
-              Cancel
+              {t("sellerProducts.cancel")}
             </button>
             <button
               type="submit"
               disabled={busy}
               className="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-5 text-xs font-semibold text-on-primary shadow-xs transition-colors hover:bg-primary-hover disabled:opacity-60"
             >
-              {busy ? (importDraft && !imageFile && selectedImages.length ? "Publishing & uploading photos…" : "Publishing…") : "Publish Product"}
+              {busy ? (importDraft && !imageFile && selectedImages.length ? t("sellerProducts.form.publishingPhotos") : t("sellerProducts.form.publishing")) : t("sellerProducts.form.publish")}
             </button>
           </div>
         </form>
@@ -457,7 +458,7 @@ export function SellerProductsPanel({
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Filter by product name, category, or store…"
+            placeholder={t("sellerProducts.filter.ph")}
             className="h-9 w-full rounded-lg border border-border bg-bg-subtle pe-3 ps-9 text-xs text-text placeholder:text-text-muted focus:border-border-strong focus:bg-surface focus:outline-hidden"
           />
         </div>
@@ -471,7 +472,7 @@ export function SellerProductsPanel({
                 statusFilter === st ? "bg-primary text-on-primary shadow-glow" : "bg-bg text-text-muted hover:bg-primary-subtle hover:text-link"
               }`}
             >
-              {st === "ALL" ? `All (${products.length})` : STATUS_LABEL[st]}
+              {st === "ALL" ? t("sellerProducts.filter.all", { count: products.length }) : STATUS_LABEL[st]}
             </button>
           ))}
         </div>
@@ -488,12 +489,12 @@ export function SellerProductsPanel({
         <div className="rounded-2xl border border-dashed border-border bg-surface px-6 py-12 text-center">
           <Package aria-hidden="true" className="mx-auto h-9 w-9 text-text-muted" strokeWidth={1.5} />
           <p className="mt-3 text-sm font-semibold text-text">
-            {products.length === 0 ? "No products listed yet" : "No matching products"}
+            {products.length === 0 ? t("sellerProducts.empty.none") : t("sellerProducts.empty.noMatch")}
           </p>
           <p className="mt-1 text-xs text-text-muted">
             {products.length === 0
-              ? "Click 'Add Product' above to list your first product with a direct buy link."
-              : "Try clearing your search or status filter."}
+              ? t("sellerProducts.empty.noneHint")
+              : t("sellerProducts.empty.noMatchHint")}
           </p>
         </div>
       ) : (
@@ -542,23 +543,23 @@ export function SellerProductsPanel({
                       <span>{p.categoryName}</span>
                       <span className="inline-flex items-center gap-1 font-semibold tabular-nums text-text">
                         <Star aria-hidden="true" className="h-3.5 w-3.5 fill-current text-star" />
-                        {p.ratingAverage.toFixed(1)} ({p.reviewCount} reviews)
+                        {p.ratingAverage.toFixed(1)} {t("sellerProducts.card.reviews", { count: p.reviewCount })}
                       </span>
                       <span className="inline-flex items-center gap-1 font-semibold tabular-nums text-link">
                         <MousePointerClick aria-hidden="true" className="h-3.5 w-3.5" />
-                        {p.outboundClicks} store clicks
+                        {t("sellerProducts.card.clicks", { count: p.outboundClicks })}
                       </span>
                     </div>
 
                     {p.purchaseUrl ? (
                       <p className="truncate text-[11px] text-text-muted">
-                        Buy link:{" "}
+                        {t("sellerProducts.card.buyLink")}{" "}
                         <a href={p.purchaseUrl} target="_blank" rel="noopener noreferrer" className="text-link hover:underline">
                           {p.purchaseUrl}
                         </a>
                       </p>
                     ) : (
-                      <p className="text-[11px] font-medium text-danger">No buy link set — click Edit to add your store link</p>
+                      <p className="text-[11px] font-medium text-danger">{t("sellerProducts.card.noLink")}</p>
                     )}
                   </div>
 
@@ -569,7 +570,7 @@ export function SellerProductsPanel({
                         href={`/products/${p.slug}`}
                         className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-bg-subtle px-2.5 text-xs font-semibold text-text hover:bg-surface"
                       >
-                        <span>View</span>
+                        <span>{t("sellerProducts.card.view")}</span>
                         <ExternalLink aria-hidden="true" className="h-3 w-3" />
                       </Link>
                     )}
@@ -580,20 +581,20 @@ export function SellerProductsPanel({
                             <button
                               type="button"
                               onClick={() => void copyInviteLink(p)}
-                              title="Copy a link that asks customers to review this product"
+                              title={t("sellerProducts.card.invite.title")}
                               className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-text hover:bg-bg-subtle"
                             >
                               <Send aria-hidden="true" className="h-3 w-3" />
-                              <span>Invite</span>
+                              <span>{t("sellerProducts.card.invite")}</span>
                             </button>
                             <button
                               type="button"
-                              onClick={() => copyText(`<iframe src="${window.location.origin}/embed/products/${p.slug}" title="Customer reviews" width="100%" height="420" style="border:0;max-width:560px" loading="lazy"></iframe>`, "Embed code copied. Paste it into your website to show this product's live reviews.")}
-                              title="Copy code to show this product's reviews on your own website"
+                              onClick={() => copyText(`<iframe src="${window.location.origin}/embed/products/${p.slug}" title="Customer reviews" width="100%" height="420" style="border:0;max-width:560px" loading="lazy"></iframe>`, t("sellerProducts.card.embed.copied"))}
+                              title={t("sellerProducts.card.embed.title")}
                               className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-text hover:bg-bg-subtle"
                             >
                               <Code2 aria-hidden="true" className="h-3 w-3" />
-                              <span>Embed</span>
+                              <span>{t("sellerProducts.card.embed")}</span>
                             </button>
                           </>
                         )}
@@ -603,16 +604,16 @@ export function SellerProductsPanel({
                           className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-text hover:bg-bg-subtle"
                         >
                           <Pencil aria-hidden="true" className="h-3 w-3" />
-                          <span>Edit</span>
+                          <span>{t("sellerProducts.card.edit")}</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => toggleStatus(p)}
-                          title={p.status === "ARCHIVED" ? "Restore product" : p.status === "PENDING" ? "Withdraw listing" : "Archive product"}
+                          title={p.status === "ARCHIVED" ? t("sellerProducts.card.restore.title") : p.status === "PENDING" ? t("sellerProducts.card.withdraw.title") : t("sellerProducts.card.archive.title")}
                           className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-text-muted hover:bg-bg-subtle hover:text-text"
                         >
                           {p.status === "ARCHIVED" ? <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" /> : <Archive aria-hidden="true" className="h-3.5 w-3.5" />}
-                          <span className="hidden sm:inline">{p.status === "ARCHIVED" ? "Restore" : p.status === "PENDING" ? "Withdraw" : "Archive"}</span>
+                          <span className="hidden sm:inline">{p.status === "ARCHIVED" ? t("sellerProducts.card.restore") : p.status === "PENDING" ? t("sellerProducts.card.withdraw") : t("sellerProducts.card.archive")}</span>
                         </button>
                       </>
                     )}
@@ -623,27 +624,27 @@ export function SellerProductsPanel({
                 {isEditing && (
                   <div className="mt-4 grid gap-3 border-t border-border pt-4 sm:grid-cols-2">
                     <div>
-                      <label className="block text-[11px] font-semibold text-text-muted">Product name</label>
+                      <label className="block text-[11px] font-semibold text-text-muted">{t("sellerProducts.edit.name")}</label>
                       <input value={editName} onChange={(e) => setEditName(e.target.value)} className={inputCls} />
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className="block text-[11px] font-semibold text-text-muted">Store platform</label>
+                        <label className="block text-[11px] font-semibold text-text-muted">{t("sellerProducts.edit.platform")}</label>
                         <select value={editPlatform} onChange={(e) => setEditPlatform(e.target.value)} className={inputCls}>
                           {STORE_PLATFORMS.map((st) => <option key={st} value={st}>{st}</option>)}
                         </select>
                       </div>
                       <div>
-                        <label className="block text-[11px] font-semibold text-text-muted">Price</label>
+                        <label className="block text-[11px] font-semibold text-text-muted">{t("sellerProducts.edit.price")}</label>
                         <input value={editPrice} onChange={(e) => setEditPrice(e.target.value)} placeholder="$49.99" className={inputCls} />
                       </div>
                     </div>
                     <div className="sm:col-span-2">
-                      <label className="block text-[11px] font-semibold text-text-muted">Product buy link URL</label>
+                      <label className="block text-[11px] font-semibold text-text-muted">{t("sellerProducts.edit.url")}</label>
                       <input value={editUrl} onChange={(e) => setEditUrl(e.target.value)} placeholder="https://amazon.com/dp/..." className={inputCls} />
                     </div>
                     <div className="flex justify-end gap-2 sm:col-span-2">
-                      <button type="button" onClick={() => setEditingId(null)} className="h-9 rounded-lg border border-border px-3 text-xs font-semibold text-text">Cancel</button>
+                      <button type="button" onClick={() => setEditingId(null)} className="h-9 rounded-lg border border-border px-3 text-xs font-semibold text-text">{t("sellerProducts.cancel")}</button>
                       <button
                         type="button"
                         disabled={editBusy}
@@ -651,7 +652,7 @@ export function SellerProductsPanel({
                         className="inline-flex h-9 items-center gap-1 rounded-lg bg-primary px-4 text-xs font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-60"
                       >
                         <Check aria-hidden="true" className="h-3.5 w-3.5" />
-                        <span>{editBusy ? "Saving…" : "Save changes"}</span>
+                        <span>{editBusy ? t("sellerProducts.edit.saving") : t("sellerProducts.edit.save")}</span>
                       </button>
                     </div>
                   </div>

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AlertCircle, DownloadCloud, Loader2, Sparkles } from "lucide-react";
+import { useT } from "@/i18n/client";
 import type { ImportDraft } from "@/server/product-import/types";
 
 export type { ImportDraft };
@@ -27,7 +28,7 @@ function marketplaceFromInput(raw: string): string | null {
 /** Small Amazon CDN rendition for preview thumbnails (the full-size original is what gets published). */
 export const amazonThumb = (url: string) => url.replace(/\.(jpe?g|png|webp)$/i, "._AC_SX160_.$1");
 
-const STEPS = ["Finding the product on Amazon…", "Reading title, price, photos and specs…", "Writing a clean listing…"];
+const STEP_KEYS = ["amazonImport.step.1", "amazonImport.step.2", "amazonImport.step.3"] as const;
 
 const inputCls = "block h-11 w-full rounded-md border border-transparent bg-bg px-3.5 text-sm text-text placeholder:text-text-muted/80 focus:outline-hidden focus:ring-2 focus:ring-primary";
 
@@ -36,6 +37,7 @@ const inputCls = "block h-11 w-full rounded-md border border-transparent bg-bg p
  * Creators API or ScraperAPI) and AI-written copy, and the draft pre-fills the product form for review before publishing.
  */
 export function AmazonImportCard({ sellerId, onDraft }: { sellerId: string; onDraft: (d: ImportDraft) => void }) {
+  const t = useT();
   const [input, setInput] = useState("");
   const [marketplace, setMarketplace] = useState("US");
   const [busy, setBusy] = useState(false);
@@ -54,13 +56,13 @@ export function AmazonImportCard({ sellerId, onDraft }: { sellerId: string; onDr
   async function fetchDraft() {
     if (busy) return;
     if (!input.trim()) {
-      setError("Paste an Amazon product link or a 10-character ASIN.");
+      setError(t("amazonImport.err.empty"));
       return;
     }
     setBusy(true);
     setError(null);
     setStep(0);
-    timer.current = setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), 4000);
+    timer.current = setInterval(() => setStep((s) => Math.min(s + 1, STEP_KEYS.length - 1)), 4000);
     try {
       const res = await fetch(`/api/sellers/${sellerId}/products/import`, {
         method: "POST",
@@ -69,13 +71,13 @@ export function AmazonImportCard({ sellerId, onDraft }: { sellerId: string; onDr
       });
       const data = (await res.json().catch(() => null)) as (ImportDraft & { error?: { message?: string } }) | null;
       if (!res.ok || !data || data.error) {
-        setError(data?.error?.message ?? "Could not import this product. Please try again.");
+        setError(data?.error?.message ?? t("amazonImport.err.generic"));
         return;
       }
       onDraft(data);
       setInput("");
     } catch {
-      setError("Network error while contacting Amazon. Please try again.");
+      setError(t("amazonImport.err.network"));
     } finally {
       if (timer.current) clearInterval(timer.current);
       timer.current = null;
@@ -88,29 +90,29 @@ export function AmazonImportCard({ sellerId, onDraft }: { sellerId: string; onDr
       <div className="flex items-start gap-3">
         <span className="apx-tile apx-tile-purple h-10 w-10 shrink-0 rounded-xl"><DownloadCloud aria-hidden="true" className="h-5 w-5" /></span>
         <div className="min-w-0">
-          <h4 className="text-sm font-bold text-text">Import from Amazon</h4>
+          <h4 className="text-sm font-bold text-text">{t("amazonImport.h")}</h4>
           <p className="mt-0.5 text-xs text-text-muted">
-            Paste a product link, an amzn.to short link or an ASIN. We fill in the name, description, price, photos and specs; you review everything before publishing.
+            {t("amazonImport.lead")}
           </p>
         </div>
       </div>
 
       <div className="mt-4 grid gap-2.5 sm:grid-cols-[minmax(0,1fr)_11rem_auto]">
-        <label htmlFor="ai-input" className="sr-only">Amazon product link or ASIN</label>
+        <label htmlFor="ai-input" className="sr-only">{t("amazonImport.input.label")}</label>
         <input
           id="ai-input"
           value={input}
           onChange={(e) => onInput(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void fetchDraft(); } }}
-          placeholder="Amazon link or ASIN, e.g. B09XS7JWHH"
+          placeholder={t("amazonImport.input.ph")}
           maxLength={2000}
           autoComplete="off"
           spellCheck={false}
           disabled={busy}
           className={inputCls}
         />
-        <label htmlFor="ai-market" className="sr-only">Amazon marketplace</label>
-        <select id="ai-market" value={marketplace} onChange={(e) => setMarketplace(e.target.value)} disabled={busy} className={inputCls} title="Marketplace for a bare ASIN (links set it automatically)">
+        <label htmlFor="ai-market" className="sr-only">{t("amazonImport.market.label")}</label>
+        <select id="ai-market" value={marketplace} onChange={(e) => setMarketplace(e.target.value)} disabled={busy} className={inputCls} title={t("amazonImport.market.title")}>
           {AMAZON_MARKETPLACES.map(([code, domain]) => <option key={code} value={code}>{code} · {domain}</option>)}
         </select>
         <button
@@ -120,11 +122,11 @@ export function AmazonImportCard({ sellerId, onDraft }: { sellerId: string; onDr
           className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full bg-primary px-5 text-xs font-semibold text-on-primary shadow-xs transition-colors hover:bg-primary-hover disabled:opacity-70"
         >
           {busy ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" /> : <Sparkles aria-hidden="true" className="h-4 w-4" />}
-          <span>{busy ? "Importing…" : "Fetch details"}</span>
+          <span>{busy ? t("amazonImport.busy") : t("amazonImport.fetch")}</span>
         </button>
       </div>
 
-      <p role="status" aria-live="polite" className="mt-2 min-h-[1rem] text-[11px] font-medium text-link">{busy ? STEPS[step] : ""}</p>
+      <p role="status" aria-live="polite" className="mt-2 min-h-[1rem] text-[11px] font-medium text-link">{busy ? t(STEP_KEYS[step]!) : ""}</p>
       {error && (
         <p role="alert" className="mt-1 flex items-center gap-2 rounded-lg border border-danger/30 bg-danger-bg px-3.5 py-2.5 text-xs font-medium text-danger">
           <AlertCircle aria-hidden="true" className="h-4 w-4 shrink-0" />

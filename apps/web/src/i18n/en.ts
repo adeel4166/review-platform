@@ -1,6 +1,30 @@
+import { extra_a } from "./extra/a";
+import { extra_b } from "./extra/b";
+import { extra_c } from "./extra/c";
+import { extra_d } from "./extra/d";
+
 /** English message catalogue (ADR-0009). All user-facing UI strings live here; `{name}` placeholders via t(). */
 export const en = {
+  ...extra_a,
+  ...extra_b,
+  ...extra_c,
+  ...extra_d,
   "app.name": "Review Platform",
+  "locale.label": "Language",
+  "translate.action": "Translate to {lang}",
+  "translate.busy": "Translating…",
+  "translate.label": "Translated to {lang} by AI",
+  "translate.original": "Show original",
+  "translate.err.limit": "Too many translations right now. Please try again later.",
+  "translate.err.generic": "Translation is not available right now.",
+  "review.pros": "Pros",
+  "review.cons": "Cons",
+  "footer.about": "About",
+  "footer.contact": "Contact",
+  "footer.terms": "Terms",
+  "footer.privacy": "Privacy",
+  "footer.transparency": "Transparency",
+  "footer.reportIllegal": "Report illegal content",
   "theme.label": "Colour theme",
   "theme.system": "System",
   "theme.light": "Light",
@@ -1045,6 +1069,8 @@ export const en = {
   "notif.type.CLAIM_VERIFIED": "Your seller claim was verified",
   "notif.type.CLAIM_REJECTED": "Your seller claim was rejected",
   "notif.type.SYSTEM_ANNOUNCEMENT": "Announcement",
+  "notif.type.QUESTION_ASKED": "New question about your product",
+  "notif.type.QUESTION_ANSWERED": "Your question was answered",
   "notif.err": "The setting could not be saved.",
   "compare.h1": "Compare products",
   "compare.caption": "Product comparison",

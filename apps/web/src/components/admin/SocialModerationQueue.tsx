@@ -13,8 +13,12 @@ interface PostRow {
 }
 interface CommentRow { id: string; postId: string; body: string; createdAt: string; status: string; author: { handle: string }; reports: ReportRow[] }
 interface NoticeRow { id: string; targetUrl: string | null; reason: string; details: string | null; createdAt: string; canReply: boolean }
-interface Queue { pending: PostRow[]; reportedPosts: PostRow[]; reportedComments: CommentRow[]; notices: NoticeRow[] }
-type Kind = "POST" | "COMMENT" | "NOTICE";
+interface QaRow {
+  kind: "QUESTION" | "ANSWER"; id: string; body: string; createdAt: string; status: string; asSeller: boolean; context: string | null;
+  author: { handle: string; trustBand: string }; product: { slug: string; name: string }; reports: ReportRow[];
+}
+interface Queue { pending: PostRow[]; reportedPosts: PostRow[]; reportedComments: CommentRow[]; notices: NoticeRow[]; qa: QaRow[] }
+type Kind = "POST" | "COMMENT" | "NOTICE" | "QUESTION" | "ANSWER";
 
 const ERROR_TEXT: Record<string, string> = {
   CONFLICT_OF_INTEREST: "This is your own content, so another moderator has to decide it.",
@@ -99,6 +103,7 @@ export function SocialModerationQueue() {
         reportedPosts: cur.reportedPosts.filter((x) => x.id !== id),
         reportedComments: cur.reportedComments.filter((x) => x.id !== id),
         notices: cur.notices.filter((x) => x.id !== id),
+        qa: cur.qa.filter((x) => x.id !== id),
       });
       setRemoving(null);
       setReason("");
@@ -142,7 +147,7 @@ export function SocialModerationQueue() {
 
   if (failed) return <section className="px-4 py-6 md:px-6"><QueueError>Could not load the queue. <button type="button" onClick={load} className="ms-2 font-semibold text-link underline">Retry</button></QueueError></section>;
   if (!q) return <section className="px-4 py-6 md:px-6"><QueueLoading label="Loading posts and reports…" /></section>;
-  const empty = !q.pending.length && !q.reportedPosts.length && !q.reportedComments.length && !q.notices.length;
+  const empty = !q.pending.length && !q.reportedPosts.length && !q.reportedComments.length && !q.notices.length && !q.qa.length;
 
   return (
     <section aria-labelledby="sm-h" className="space-y-6 px-4 py-6 md:px-6">
@@ -150,7 +155,7 @@ export function SocialModerationQueue() {
         <div>
           <h1 id="sm-h" className="text-2xl font-bold tracking-tight text-text">Posts &amp; reports</h1>
           <p className="mt-1 max-w-reading text-sm text-text-muted">
-            Photo posts and reels from new accounts wait here before they go live. Reported posts and comments, and illegal-content notices from the public form, also land here.
+            Photo posts, reels and product questions/answers from new accounts wait here before they go live. Reported content and illegal-content notices from the public form also land here.
           </p>
         </div>
         <button type="button" onClick={load} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-surface px-3.5 text-xs font-semibold text-text shadow-sm hover:bg-bg-subtle">
@@ -193,6 +198,27 @@ export function SocialModerationQueue() {
                     <p className="mt-1 whitespace-pre-wrap text-sm text-text">{c.body}</p>
                     <Reports rows={c.reports} />
                     <Actions {...actionProps("COMMENT", c.id)} keepLabel="Keep" removeLabel="Remove" />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {q.qa.length > 0 && (
+            <div className="space-y-3">
+              <h2 className="text-sm font-bold text-text">Product questions &amp; answers ({q.qa.length})</h2>
+              <ul className="space-y-4">
+                {q.qa.map((x) => (
+                  <li key={x.id} className="rounded-lg bg-surface p-4 shadow-sm sm:p-5">
+                    <p className="text-xs text-text-muted">
+                      {x.kind === "QUESTION" ? "Question" : "Answer"}{x.asSeller ? " (from the business)" : ""} · @{x.author.handle} · trust {x.author.trustBand.toLowerCase()} · {day(x.createdAt)} ·{" "}
+                      <a href={`/products/${x.product.slug}#questions`} target="_blank" rel="noopener noreferrer" className="font-semibold text-link hover:underline">{x.product.name}</a>
+                      {x.status === "PENDING" ? <span className="ms-2 rounded-full bg-bg-subtle px-2 py-0.5 font-semibold text-text">Waiting for approval</span> : null}
+                      {x.status === "HIDDEN" ? <span className="ms-2 rounded-full bg-danger-bg px-2 py-0.5 font-semibold text-danger">Hidden after reports</span> : null}
+                    </p>
+                    {x.context && <p className="mt-1 text-xs italic text-text-muted">Q: {x.context}</p>}
+                    <p className="mt-1 whitespace-pre-wrap text-sm text-text">{x.body}</p>
+                    <Reports rows={x.reports} />
+                    <Actions {...actionProps(x.kind, x.id)} keepLabel={x.status === "PUBLISHED" ? "Keep live" : "Approve"} removeLabel="Remove" />
                   </li>
                 ))}
               </ul>

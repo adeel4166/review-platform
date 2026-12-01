@@ -6,6 +6,8 @@ import { getImageResolver } from "@/server/storage";
 import { auth } from "@/server/auth";
 import { getProduct } from "@/server/products";
 import { listPublishedReviews } from "@/server/reviews";
+import { listQuestions } from "@/server/product-qa";
+import { ProductQA } from "@/components/ProductQA";
 import { getStorage } from "@/server/storage";
 import { HttpError } from "@/server/http";
 import { SellerReplyBox, type OwnReply } from "@/components/seller/SellerReplyBox";
@@ -13,9 +15,10 @@ import { Pagination } from "@/components/Pagination";
 import { ReviewCard } from "@/components/ReviewCard";
 import { OwnReviewActions, type OwnReviewInfo } from "@/components/OwnReviewActions";
 import { VerifiedFilter } from "@/components/VerifiedFilter";
+import { ReviewListControls, parseReviewListState, reviewListHref } from "@/components/ReviewListControls";
 import { PROOF_CONSENT_VERSION } from "@rp/core";
 import { Stars } from "@/components/Stars";
-import { RatingHistogram } from "@/components/ui/RatingHistogram";
+import { RatingHistogram, parseHistogram } from "@/components/ui/RatingHistogram";
 import { AiSummaryCard } from "@/components/AiSummaryCard";
 import { ProductChartsLazy } from "@/components/ProductChartsLazy";
 import { ProductGallery } from "@/components/ProductGallery";
@@ -24,12 +27,12 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { hasAffiliateTag, isAmazonLink, publicPrice } from "@/server/pricing";
 import { absoluteUrl, excerpt, jsonLd } from "@/server/seo";
 import { headers } from "next/headers";
-import { t } from "@/i18n/en";
+import { getT } from "@/i18n/server";
 
 export const dynamic = "force-dynamic";
 const PAGE_SIZE = 10;
 
-type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ page?: string; verified?: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ page?: string; verified?: string; sort?: string; stars?: string; media?: string }> };
 
 async function load(slug: string) {
   try { return await getProduct(db, slug, getImageResolver()); } catch (e) { if (e instanceof HttpError && e.status === 404) return null; throw e; }
@@ -62,10 +65,11 @@ async function loadOwn(userId: string, ids: string[]): Promise<Map<string, OwnRe
 }
 
 export async function generateMetadata({ params }: Props) {
+  const t = await getT();
   const p = await load((await params).slug);
   if (!p) return { title: t("app.name") };
-  const rating = p.ratingCount > 0 ? ` Rated ${Number(p.ratingAverage).toFixed(1)}/5 from ${p.ratingCount} moderated reviews.` : "";
-  const description = excerpt(`${p.name}${p.brandName ? ` by ${p.brandName}` : ""}: honest reviews from real buyers.${rating} ${p.description ?? ""}`);
+  const rating = p.ratingCount > 0 ? ` ${t("pages.product.meta.rated", { rating: Number(p.ratingAverage).toFixed(1), count: p.ratingCount })}` : "";
+  const description = excerpt(`${p.name}${p.brandName ? ` ${t("pages.product.meta.by", { brand: p.brandName })}` : ""}: ${t("pages.product.meta.honest")}${rating} ${p.description ?? ""}`);
   const image = p.primaryImage?.url;
   return {
     title: `${p.name} · ${t("app.name")}`,
@@ -76,15 +80,17 @@ export async function generateMetadata({ params }: Props) {
 }
 
 export default async function ProductPage({ params, searchParams }: Props) {
+  const t = await getT();
   const product = await load((await params).slug);
   if (!product) notFound();
-  const page = Math.max(1, Math.min(10_000, parseInt((await searchParams).page ?? "1", 10) || 1));
-  const verifiedOnly = (await searchParams).verified === "1";
+  const listState = parseReviewListState(await searchParams);
+  const { page, verified: verifiedOnly } = listState;
   const session = await auth();
   const viewerId = session?.user?.id ?? null;
-  const [reviews, storeMeta] = await Promise.all([
-    listPublishedReviews(db, product.id, page, PAGE_SIZE, getStorage(), { verifiedOnly, viewerId }),
+  const [reviews, storeMeta, questions] = await Promise.all([
+    listPublishedReviews(db, product.id, page, PAGE_SIZE, getStorage(), { verifiedOnly, viewerId, sort: listState.sort, stars: listState.stars, withMedia: listState.media }),
     db.product.findUnique({ where: { id: product.id }, select: { purchaseUrl: true, storePlatform: true, priceLabel: true, priceUpdatedAt: true, sellerId: true, createdById: true, seller: { select: { name: true, slug: true } } } }),
+    listQuestions(db, product.id),
   ]);
   // Only offer "Write a review" to people who can actually submit one: one review per person, and never from the business that
   // sells the product or whoever listed it (the API enforces both; this just avoids a form that can only fail).
@@ -109,7 +115,9 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const pages = Math.max(1, Math.ceil(reviews.total / PAGE_SIZE));
   const here = `/products/${product.slug}`;
   const viewer = { signedIn: !!viewerId, loginHref: `/login?callbackUrl=${encodeURIComponent(here)}` };
-  const qs = (p: number, v: boolean) => { const q = new URLSearchParams(); if (v) q.set("verified", "1"); if (p > 1) q.set("page", String(p)); const s = q.toString(); return `${here}${s ? `?${s}` : ""}`; };
+  // Keeps the chosen sort and filters when paging or toggling "verified only".
+  const qs = (p: number, v: boolean) => reviewListHref(here, { ...listState, page: p, verified: v });
+  const filtered = verifiedOnly || listState.stars !== null || listState.media;
   const specs = product.specs && typeof product.specs === "object" && !Array.isArray(product.specs) ? Object.entries(product.specs as Record<string, unknown>) : [];
   const base = `/products/${product.slug}`;
   const verifiedCount = product.verifiedRatingCount ?? 0;
@@ -142,10 +150,11 @@ export default async function ProductPage({ params, searchParams }: Props) {
   };
   return (
     <main className="mx-auto max-w-[1180px] px-3 pb-12 pt-4 sm:px-4 md:px-6 md:pt-6 lg:px-8">
-      <script type="application/ld+json" nonce={(await headers()).get("x-nonce") ?? undefined} dangerouslySetInnerHTML={{ __html: jsonLd(structured) }} />
+      {/* Browsers hide nonce values from the DOM, so React sees nonce="" on hydration: expected, not a real mismatch. */}
+      <script type="application/ld+json" nonce={(await headers()).get("x-nonce") ?? undefined} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: jsonLd(structured) }} />
       <nav aria-label={t("product.breadcrumb")} className="mb-4 hidden text-sm text-text-muted md:block">
         <ol className="flex flex-wrap items-center gap-1.5">
-          <li><Link href="/products" className="hover:text-link">Shop</Link></li>
+          <li><Link href="/products" className="hover:text-link">{t("pages.product.shop")}</Link></li>
           <li aria-hidden="true">/</li>
           <li><Link href={`/products?category=${encodeURIComponent(product.category.slug)}`} className="hover:text-link">{product.category.name}</Link></li>
           <li aria-hidden="true">/</li>
@@ -177,18 +186,18 @@ export default async function ProductPage({ params, searchParams }: Props) {
             <div className="mt-5">
               <p className="text-[1.75rem] font-bold tabular-nums tracking-tight text-text">{shownPrice}</p>
               {storeMeta?.priceUpdatedAt && (
-                <p className="mt-0.5 text-xs text-text-muted">{t("product.priceAsOf", { date: storeMeta.priceUpdatedAt.toISOString().slice(0, 10), store: storeMeta.storePlatform || "the store" })}</p>
+                <p className="mt-0.5 text-xs text-text-muted">{t("product.priceAsOf", { date: storeMeta.priceUpdatedAt.toISOString().slice(0, 10), store: storeMeta.storePlatform || t("pages.product.theStore") })}</p>
               )}
             </div>
           ) : (
-            <p className="mt-5 text-base font-semibold text-text-muted">{amazonLink ? t("product.priceOnAmazon") : "Price shown at the store"}</p>
+            <p className="mt-5 text-base font-semibold text-text-muted">{amazonLink ? t("product.priceOnAmazon") : t("pages.product.priceAtStore")}</p>
           )}
 
           <div className="mt-5 grid gap-2.5">
             {buyUrl && (
               <a href={buyUrl} target="_blank" rel="noopener noreferrer sponsored" className="apx-btn apx-btn-pill h-12 w-full text-[0.95rem]">
                 <ShoppingBag aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={2} />
-                <span>Buy on {storeMeta?.storePlatform || "Store"}</span>
+                <span>{t("pages.product.buyOn", { store: storeMeta?.storePlatform || t("pages.product.store") })}</span>
                 <ExternalLink aria-hidden="true" className="h-4 w-4 opacity-80" strokeWidth={2} />
               </a>
             )}
@@ -205,19 +214,19 @@ export default async function ProductPage({ params, searchParams }: Props) {
           <ul className="mt-6 grid gap-3 rounded-lg bg-surface p-4 text-sm shadow-sm">
             <li className="flex items-center gap-3">
               <span className="apx-tile apx-tile-green h-10 w-10 rounded-[10px]"><BadgeCheck aria-hidden="true" className="h-5 w-5" strokeWidth={1.8} /></span>
-              <span><span className="font-semibold text-text">{verifiedCount > 0 ? `${verifiedCount} verified purchase ${verifiedCount === 1 ? "rating" : "ratings"}` : "Verified-buyer badges"}</span><span className="block text-text-muted">Receipts are checked before a review is marked verified.</span></span>
+              <span><span className="font-semibold text-text">{verifiedCount > 0 ? t(verifiedCount === 1 ? "pages.product.verifiedRatingsOne" : "pages.product.verifiedRatingsMany", { count: verifiedCount }) : t("pages.product.verifiedBadges")}</span><span className="block text-text-muted">{t("pages.product.receiptsChecked")}</span></span>
             </li>
             <li className="flex items-center gap-3">
               <span className="apx-tile apx-tile-purple h-10 w-10 rounded-[10px]"><ShieldCheck aria-hidden="true" className="h-5 w-5" strokeWidth={1.8} /></span>
-              <span><span className="font-semibold text-text">Moderated reviews</span><span className="block text-text-muted">AI and human checks keep fake reviews out.</span></span>
+              <span><span className="font-semibold text-text">{t("pages.product.moderated")}</span><span className="block text-text-muted">{t("pages.product.moderated.body")}</span></span>
             </li>
             <li className="flex items-center gap-3">
               <span className="apx-tile apx-tile-blue h-10 w-10 rounded-[10px]"><Store aria-hidden="true" className="h-5 w-5" strokeWidth={1.8} /></span>
               <span>
                 {storeMeta?.seller ? (
-                  <><span className="font-semibold text-text">Listed by <Link href={`/sellers/${storeMeta.seller.slug}`} className="text-link hover:underline">{storeMeta.seller.name}</Link></span><span className="block text-text-muted">Official seller profile and replies.</span></>
+                  <><span className="font-semibold text-text">{t("pages.product.listedBy")} <Link href={`/sellers/${storeMeta.seller.slug}`} className="text-link hover:underline">{storeMeta.seller.name}</Link></span><span className="block text-text-muted">{t("pages.product.officialSeller")}</span></>
                 ) : (
-                  <><span className="font-semibold text-text">{product.category.name}</span><span className="block text-text-muted">Community-listed product.</span></>
+                  <><span className="font-semibold text-text">{product.category.name}</span><span className="block text-text-muted">{t("pages.product.communityListed")}</span></>
                 )}
               </span>
             </li>
@@ -226,7 +235,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
           <div className="mt-4 grid gap-3">
             {product.description && (
               <details open className={accordion}>
-                <summary className={summaryCls}>Description<ChevronDown aria-hidden="true" className="h-5 w-5 text-text-muted transition-transform group-open:rotate-180" strokeWidth={1.8} /></summary>
+                <summary className={summaryCls}>{t("pages.product.description")}<ChevronDown aria-hidden="true" className="h-5 w-5 text-text-muted transition-transform group-open:rotate-180" strokeWidth={1.8} /></summary>
                 <p className="whitespace-pre-line px-5 pb-5 text-[0.925rem] leading-relaxed text-text-muted">{product.description}</p>
               </details>
             )}
@@ -246,7 +255,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
       <section aria-labelledby="reviews" className="mt-12 scroll-mt-24 md:mt-16">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.12em] text-link">Community</p>
+            <p className="text-xs font-bold uppercase tracking-[0.12em] text-link">{t("pages.product.community")}</p>
             <h2 id="reviews" className="mt-1 text-2xl font-bold text-text md:text-[1.75rem]">{t("product.reviewsHeading")}</h2>
           </div>
           {reviews.items.length > 0 && canReview && <Link href={`${base}/review`} className="apx-btn hidden md:inline-flex"><PenLine aria-hidden="true" className="h-4 w-4" strokeWidth={1.9} />{t("product.writeReview")}</Link>}
@@ -254,7 +263,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
 
         <div className="mt-5 grid gap-6 lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-8">
           <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
-            <RatingHistogram stacked average={product.ratingCount > 0 ? avg : null} count={product.ratingCount} histogram={product.ratingHistogram} />
+            <RatingHistogram stacked average={product.ratingCount > 0 ? avg : null} count={product.ratingCount} histogram={product.ratingHistogram} t={t} />
             <p className="text-xs text-text-muted">{t("product.howChecked")} <Link href="/trust/how-reviews-work" className="font-semibold text-link hover:underline">{t("product.howCheckedLink")}</Link></p>
             {reviews.verified.of > 0 && (
               <div className="rounded-lg bg-surface p-4 shadow-sm" role="group" aria-label={t("product.filters")}>
@@ -274,9 +283,12 @@ export default async function ProductPage({ params, searchParams }: Props) {
                   verifiedAvg={product.verifiedRatingAverage == null ? null : Number(product.verifiedRatingAverage)} verifiedCount={verifiedCount} />
               </div>
             )}
+            {product.ratingCount > 0 && (
+              <div className="mt-6 first:mt-0"><ReviewListControls base={here} state={listState} histogram={Object.fromEntries(Object.entries(parseHistogram(product.ratingHistogram)).map(([k, v]) => [k, v]))} /></div>
+            )}
             <p role="status" className="sr-only">{verifiedOnly ? t("product.showingVerified", { count: reviews.total }) : t("product.showing", { count: reviews.total })}</p>
-            {reviews.items.length === 0 && verifiedOnly ? (
-              <p className="mt-4 rounded-lg bg-surface p-5 text-sm shadow-sm">{t("product.noVerified")} <Link className="font-semibold text-link underline" href={qs(1, false)}>{t("product.clearFilter")}</Link></p>
+            {reviews.items.length === 0 && filtered ? (
+              <p className="mt-4 rounded-lg bg-surface p-5 text-sm shadow-sm">{verifiedOnly && listState.stars === null && !listState.media ? t("product.noVerified") : t("pages.product.noMatch")} <Link className="font-semibold text-link underline" href={`${reviewListHref(here, { page: 1, verified: false, sort: listState.sort, stars: null, media: false })}#reviews`}>{t("product.clearFilter")}</Link></p>
             ) : reviews.items.length === 0 ? (
               <div className="mt-4 first:mt-0"><EmptyState level={3} title={t("product.noReviews")} action={canReview ? <Link className="apx-btn apx-btn-pill" href={`${base}/review`}>{t("product.beFirst")}</Link> : undefined} /></div>
             ) : (
@@ -291,6 +303,15 @@ export default async function ProductPage({ params, searchParams }: Props) {
             )}
             <Pagination page={page} pages={pages} href={(p) => `${qs(p, verifiedOnly)}#reviews`} />
           </div>
+        </div>
+      </section>
+
+      {/* Questions & answers */}
+      <section aria-labelledby="questions" className="mt-12 scroll-mt-24 md:mt-16">
+        <p className="text-xs font-bold uppercase tracking-[0.12em] text-link">{t("pages.product.ask")}</p>
+        <h2 id="questions" className="mt-1 text-2xl font-bold text-text md:text-[1.75rem]">{t("pages.product.qa")}{questions.total > 0 ? ` (${questions.total})` : ""}</h2>
+        <div className="mt-5 max-w-3xl">
+          <ProductQA productId={product.id} initial={questions.items} total={questions.total} signedIn={!!viewerId} viewerHandle={session?.user?.handle ?? null} loginHref={`/login?callbackUrl=${encodeURIComponent(`${here}#questions`)}`} />
         </div>
       </section>
     </main>

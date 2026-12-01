@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { t } from "@/i18n/en";
+import { useT } from "@/i18n/client";
 import { api } from "@/lib/upload";
 import { secondaryBtn } from "../seller/ui";
 
 /** Follow/unfollow a user. `followId` is the Follow row id when already following (DELETE /api/follows/:id). */
 export function FollowButton({ userId, handle, followId: initial }: { userId: string; handle: string; followId: string | null }) {
+  const t = useT();
   const [followId, setFollowId] = useState(initial);
   const [msg, setMsg] = useState("");
   async function toggle() {

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { t, type MessageKey } from "@/i18n/en";
+import { type MessageKey } from "@/i18n/en";
+import { useT } from "@/i18n/client";
 import { ApiError, api } from "@/lib/upload";
 import { CopyButton, field, formatDate, primaryBtn, secondaryBtn } from "./ui";
 
@@ -21,6 +22,7 @@ const OPEN = ["PENDING", "CONTESTED"];
  * persists "verified" anywhere (the public badge is rendered by the server from the Seller row).
  */
 export function ClaimWizard({ sellerId, initialClaims }: { sellerId: string; initialClaims: ClaimView[] }) {
+  const t = useT();
   const [claims, setClaims] = useState<ClaimView[]>(initialClaims);
   const [instr, setInstr] = useState<Submitted["instructions"]>(null);
   const [method, setMethod] = useState<ClaimMethod>("DNS_TXT");
@@ -163,6 +165,7 @@ export function ClaimWizard({ sellerId, initialClaims }: { sellerId: string; ini
 }
 
 function Instructions({ instr, domain, expires }: { instr: NonNullable<Submitted["instructions"]>; domain: string | null; expires: string | null }) {
+  const t = useT();
   const rows: { label: string; value: string }[] =
     instr.type === "TXT" ? [{ label: t("claim.instr.type"), value: "TXT" }, { label: t("claim.instr.host"), value: instr.host }, { label: t("claim.instr.value"), value: instr.value }]
     : instr.type === "META" ? [{ label: t("claim.instr.tag"), value: instr.tag }]

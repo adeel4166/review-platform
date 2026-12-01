@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { t } from "@/i18n/en";
+import { useT } from "@/i18n/client";
 
 const input = "mt-1 block min-h-target w-full rounded-md border border-transparent bg-bg px-3.5 py-2 text-text focus:outline-hidden focus:ring-2 focus:ring-primary";
 const button = "inline-flex min-h-target w-full items-center justify-center rounded-md bg-primary px-4 py-2 font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-60";
 
 /** Step 1: ask for the email. The answer is identical whether or not an account exists. */
 export function ForgotPasswordForm() {
+  const t = useT();
   const [email, setEmail] = useState("");
   const [state, setState] = useState<"idle" | "busy" | "sent" | "error">("idle");
   async function submit() {
@@ -36,6 +37,7 @@ export function ForgotPasswordForm() {
 
 /** Step 2: choose the new password from the mailed link. GET never consumes the token; only this POST does. */
 export function ResetPasswordForm({ token }: { token: string }) {
+  const t = useT();
   const [password, setPassword] = useState("");
   const [state, setState] = useState<"idle" | "busy" | "ok" | "bad">("idle");
   async function submit() {

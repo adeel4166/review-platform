@@ -19,7 +19,7 @@ expect.extend(toHaveNoViolations);
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => undefined, refresh: () => undefined }), usePathname: () => "/" }));
 
 async function check(el: ReactElement, h1 = true) {
-  document.body.innerHTML = `${renderToStaticMarkup(createElement(SiteHeader))}<main>${h1 ? "<h1>Page</h1>" : ""}${renderToStaticMarkup(el)}</main>${renderToStaticMarkup(createElement(SiteFooter))}`;
+  document.body.innerHTML = `${renderToStaticMarkup(createElement(SiteHeader))}<main>${h1 ? "<h1>Page</h1>" : ""}${renderToStaticMarkup(el)}</main>${renderToStaticMarkup(await SiteFooter())}`;
   return axe(document.body, { rules: { region: { enabled: false }, "landmark-no-duplicate-banner": { enabled: false }, "landmark-banner-is-top-level": { enabled: false } } });
 }
 const product = { id: "p1", slug: "phone", name: "Phone X", brandName: "Acme", category: { name: "Phones" }, ratingAverage: "4.30", ratingCount: 10, reviewCount: 10 };
@@ -27,13 +27,13 @@ const review: PublicReview = { id: "r1", rating: 4, title: "Solid", body: "Good.
 
 describe("UI v2 a11y (axe)", () => {
   it("home page (hero, trust steps, CTA) has no violations", async () => {
-    document.body.innerHTML = renderToStaticMarkup(createElement(SiteHeader)) + renderToStaticMarkup(createElement(Home)) + renderToStaticMarkup(createElement(SiteFooter));
+    document.body.innerHTML = renderToStaticMarkup(createElement(SiteHeader)) + renderToStaticMarkup(createElement(Home)) + renderToStaticMarkup(await SiteFooter());
     const r = await axe(document.body, { rules: { region: { enabled: false } } });
     expect(r).toHaveNoViolations();
   });
   it("product page building blocks: card, histogram, review card", async () => {
     expect(await check(createElement("div", null, createElement("h2", null, "Results"), createElement(ProductCard, { product }), createElement(RatingHistogram, { average: 4.3, count: 10, histogram: { 5: 6, 4: 2, 3: 1, 2: 1, 1: 0 } }),
-      createElement("h2", null, "Reviews"), createElement(ReviewCard, { review })))).toHaveNoViolations();
+      createElement("h2", null, "Reviews"), await ReviewCard({ review })))).toHaveNoViolations();
   });
   it("review form has no violations", async () => {
     expect(await check(createElement(ReviewForm, { productId: "p1", productName: "Phone", productHref: "/products/phone" }))).toHaveNoViolations();
@@ -58,8 +58,9 @@ describe("UI v2 components", () => {
     expect(parseHistogram({ 5: 3, 4: "x", 1: -2 })).toEqual({ 1: 0, 2: 0, 3: 0, 4: 0, 5: 3 });
   });
   it("initials", () => { expect(initials("Alice Smith")).toBe("AS"); expect(initials("bob")).toBe("BO"); });
-  it("shell keeps skip target, search role and footer landmark", () => {
+  it("shell keeps skip target, search role and footer landmark", async () => {
     expect(renderToStaticMarkup(createElement(SiteHeader))).toContain('role="search"');
-    expect(renderToStaticMarkup(createElement(SiteFooter))).toMatch(/<footer/);
+    // SiteFooter is an async server component (it reads the request language), so it is awaited like the server does.
+    expect(renderToStaticMarkup(await SiteFooter())).toMatch(/<footer/);
   });
 });

@@ -15,7 +15,12 @@ export const productListQuery = pageQuery.extend({
   sort: z.enum(["new", "top", "reviews"]).optional(),
 });
 
-export const reviewListQuery = pageQuery;
+export const reviewListQuery = pageQuery.extend({
+  sort: z.enum(["recent", "helpful", "high", "low"]).optional(),
+  stars: z.coerce.number().int().min(1).max(5).optional(),
+  media: z.enum(["1", "true"]).optional(),
+  verified: z.enum(["1", "true"]).optional(),
+});
 
 export const INCENTIVE_VALUES = ["NONE", "FREE_PRODUCT", "DISCOUNT", "PAYMENT", "OTHER"] as const;
 

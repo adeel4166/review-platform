@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Users, X } from "lucide-react";
+import { useT } from "@/i18n/client";
 import { Avatar } from "../ui/Avatar";
 
 interface FollowPerson {
@@ -35,6 +36,7 @@ export function ProfileStatsBar({
   followingCount: number;
   isOwn?: boolean;
 }) {
+  const t = useT();
   const router = useRouter();
   const [modal, setModal] = useState<"followers" | "following" | null>(null);
   const [items, setItems] = useState<FollowPerson[] | null>(null);
@@ -111,19 +113,19 @@ export function ProfileStatsBar({
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 sm:gap-x-7">
         <Link href={`/u/${handle}`} className={cellCls}>
           <span className="text-[15px] font-bold tabular-nums text-text">{postsCount}</span>
-          <span className="text-xs text-text-muted sm:text-sm">posts</span>
+          <span className="text-xs text-text-muted sm:text-sm">{t("profile.stats.posts")}</span>
         </Link>
         <Link href={`/u/${handle}?tab=reviews`} className={cellCls}>
           <span className="text-[15px] font-bold tabular-nums text-text">{reviewsCount}</span>
-          <span className="text-xs text-text-muted sm:text-sm">reviews</span>
+          <span className="text-xs text-text-muted sm:text-sm">{t("profile.stats.reviews")}</span>
         </Link>
         <button type="button" onClick={() => setModal("followers")} className={cellCls}>
           <span className="text-[15px] font-bold tabular-nums text-text">{followersCount}</span>
-          <span className="text-xs text-text-muted sm:text-sm">followers</span>
+          <span className="text-xs text-text-muted sm:text-sm">{t("profile.stats.followers")}</span>
         </button>
         <button type="button" onClick={() => setModal("following")} className={cellCls}>
           <span className="text-[15px] font-bold tabular-nums text-text">{liveFollowingCount}</span>
-          <span className="text-xs text-text-muted sm:text-sm">following</span>
+          <span className="text-xs text-text-muted sm:text-sm">{t("profile.stats.following")}</span>
         </button>
       </div>
 
@@ -138,12 +140,12 @@ export function ProfileStatsBar({
           <div className="w-full max-w-sm overflow-hidden rounded-xl bg-surface shadow-xl">
             <div className="flex items-center justify-between border-b border-border px-4 py-3">
               <h2 id="follow-modal-title" className="text-sm font-bold capitalize text-text">
-                {modal}
+                {modal === "followers" ? t("profile.count.followers") : t("profile.count.following")}
               </h2>
               <button
                 type="button"
                 onClick={() => setModal(null)}
-                aria-label="Close"
+                aria-label={t("profile.stats.close")}
                 className="inline-flex h-8 w-8 items-center justify-center rounded-full text-text-muted hover:bg-bg-subtle hover:text-text"
               >
                 <X aria-hidden="true" className="h-4 w-4" />
@@ -152,12 +154,12 @@ export function ProfileStatsBar({
 
             <div className="max-h-80 overflow-y-auto p-2">
               {!items ? (
-                <p className="py-8 text-center text-xs text-text-muted">Loading…</p>
+                <p className="py-8 text-center text-xs text-text-muted">{t("profile.stats.loading")}</p>
               ) : items.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-8 text-center">
                   <Users aria-hidden="true" className="h-7 w-7 text-text-muted" strokeWidth={1.5} />
                   <p className="mt-2 text-sm font-semibold text-text">
-                    {modal === "followers" ? "No followers yet" : "Not following anyone yet"}
+                    {modal === "followers" ? t("profile.stats.noFollowers") : t("profile.stats.noFollowing")}
                   </p>
                 </div>
               ) : (
@@ -187,7 +189,7 @@ export function ProfileStatsBar({
                               : "bg-primary text-on-primary hover:bg-primary-hover"
                           }`}
                         >
-                          {busyId === person.id ? "…" : person.followId ? "Unfollow" : "Follow"}
+                          {busyId === person.id ? "…" : person.followId ? t("profile.stats.unfollow") : t("follow.follow")}
                         </button>
                       )}
                     </li>

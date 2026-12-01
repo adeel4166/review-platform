@@ -1,20 +1,22 @@
 "use client";
 
 import { ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
-import { t } from "@/i18n/en";
+import { useT } from "@/i18n/client";
+import type { T } from "@/i18n/format";
 import { DialogRoot, DialogTitle, DialogDescription } from "./ui/primitives/dialog";
 import { Dialog as D } from "radix-ui";
 import { SafeImage } from "./ui/SafeImage";
 import type { ProductImageData } from "./ui/ProductCard";
 
 const nav = "inline-flex h-11 w-11 items-center justify-center rounded-full border border-border bg-surface hover:border-primary hover:text-link text-text shadow-sm hover:bg-bg-subtle";
-const alt = (img: ProductImageData, name: string, n: number) => img.alt || t("product.imageAlt", { name, n });
+const alt = (t: T, img: ProductImageData, name: string, n: number) => img.alt || t("product.imageAlt", { name, n });
 
 /** Full-screen lightbox; code-split from the gallery (ADR-0034 D10) and only fetched when the user opens it. */
 export default function GalleryLightbox({ name, img, i, total, zoom, setZoom, go, onClose }: {
   name: string; img: ProductImageData; i: number; total: number; zoom: number;
   setZoom: (f: (z: number) => number) => void; go: (d: number) => void; onClose: () => void;
 }) {
+  const t = useT();
   const cur = img;
   return (
     <DialogRoot open onOpenChange={(o) => { if (!o) onClose(); }}>
@@ -22,7 +24,7 @@ export default function GalleryLightbox({ name, img, i, total, zoom, setZoom, go
       <D.Overlay className="fixed inset-0 z-50 bg-black/80" />
       <D.Content onKeyDown={(e) => { if (e.key === "ArrowLeft") go(document.dir === "rtl" ? 1 : -1); if (e.key === "ArrowRight") go(document.dir === "rtl" ? -1 : 1); }} className="fixed inset-0 z-50 flex flex-col p-4 outline-hidden">
         <DialogTitle className="sr-only">{t("product.gallery.lightbox", { name })}</DialogTitle>
-        <DialogDescription className="sr-only">{alt(cur, name, i + 1)}</DialogDescription>
+        <DialogDescription className="sr-only">{alt(t, cur, name, i + 1)}</DialogDescription>
         <div className="flex items-center justify-between gap-2 text-white">
           <span className="tabular-nums">{t("product.gallery.counter", { n: i + 1, total })}</span>
           <div className="flex gap-2">
@@ -33,7 +35,7 @@ export default function GalleryLightbox({ name, img, i, total, zoom, setZoom, go
         </div>
         <div className="relative mt-3 flex-1 overflow-auto">
           <div className="relative h-full min-h-[50vh] transition-transform motion-reduce:transition-none" style={{ transform: `scale(${zoom})` }}>
-            <SafeImage fallback={<div aria-hidden="true" className="absolute inset-0 flex items-center justify-center bg-bg-subtle text-3xl font-semibold text-text-muted">{name.trim().slice(0, 1).toUpperCase() || "?"}</div>} src={cur.url} alt={alt(cur, name, i + 1)} fill sizes="100vw" unoptimized={cur.url.endsWith(".svg")} className="object-contain" />
+            <SafeImage fallback={<div aria-hidden="true" className="absolute inset-0 flex items-center justify-center bg-bg-subtle text-3xl font-semibold text-text-muted">{name.trim().slice(0, 1).toUpperCase() || "?"}</div>} src={cur.url} alt={alt(t, cur, name, i + 1)} fill sizes="100vw" unoptimized={cur.url.endsWith(".svg")} className="object-contain" />
           </div>
         </div>
         {total > 1 && (

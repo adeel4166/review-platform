@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { t } from "@/i18n/en";
+import { getT } from "@/i18n/server";
 
 const link = "inline-flex min-h-target min-w-target items-center justify-center rounded-full bg-surface px-4 text-sm font-semibold text-text shadow-xs transition-colors hover:bg-primary-subtle hover:text-link";
 
-export function Pagination({ page, pages, href }: { page: number; pages: number; href: (p: number) => string }) {
+export async function Pagination({ page, pages, href }: { page: number; pages: number; href: (p: number) => string }) {
   if (pages <= 1) return null;
+  const t = await getT();
   const nums = Array.from({ length: pages }, (_, i) => i + 1).filter((n) => n === 1 || n === pages || Math.abs(n - page) <= 1);
   return (
     <nav aria-label={t("pagination.label")} className="mt-8 flex flex-wrap items-center justify-center gap-2">

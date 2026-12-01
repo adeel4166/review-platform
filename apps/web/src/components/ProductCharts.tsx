@@ -1,10 +1,11 @@
 "use client";
 
-import { t } from "@/i18n/en";
+import { useT } from "@/i18n/client";
 import { parseHistogram } from "./ui/RatingHistogram";
 
 /** Dependency-free SVG/CSS charts (no chart library in the bundle). Every value is also available as text. */
 export function RatingDistributionChart({ histogram, count }: { histogram: unknown; count: number }) {
+  const t = useT();
   const h = parseHistogram(histogram);
   const total = Object.values(h).reduce((a, b) => a + b, 0) || count;
   const max = Math.max(1, ...Object.values(h));
@@ -31,6 +32,7 @@ export function RatingDistributionChart({ histogram, count }: { histogram: unkno
 }
 
 export function VerifiedVsAllChart({ avg, count, verifiedAvg, verifiedCount }: { avg: number | null; count: number; verifiedAvg: number | null; verifiedCount: number }) {
+  const t = useT();
   const rows = [
     { key: "all", label: t("charts.all"), avg, count, cls: "bg-primary" },
     { key: "verified", label: t("charts.verified"), avg: verifiedAvg, count: verifiedCount, cls: "bg-verified" },

@@ -3,12 +3,12 @@
 import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
 import { Monitor, Moon, Sun } from "lucide-react";
-import { t } from "@/i18n/en";
+import { useT } from "@/i18n/client";
 
 const OPTIONS = [
-  { value: "light", label: () => t("theme.light"), icon: Sun },
-  { value: "dark", label: () => t("theme.dark"), icon: Moon },
-  { value: "system", label: () => t("theme.system"), icon: Monitor },
+  { value: "light", label: "theme.light", icon: Sun },
+  { value: "dark", label: "theme.dark", icon: Moon },
+  { value: "system", label: "theme.system", icon: Monitor },
 ] as const;
 
 /**
@@ -17,6 +17,7 @@ const OPTIONS = [
  * - "icon": single round button that flips light <-> dark (md icon rail).
  */
 export function ThemeSwitch({ variant = "segmented", className = "" }: { variant?: "segmented" | "icon"; className?: string }) {
+  const t = useT();
   const { theme = "system", resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -55,7 +56,7 @@ export function ThemeSwitch({ variant = "segmented", className = "" }: { variant
             }`}
           >
             <Icon aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.9} />
-            <span>{label()}</span>
+            <span>{t(label)}</span>
           </button>
         );
       })}

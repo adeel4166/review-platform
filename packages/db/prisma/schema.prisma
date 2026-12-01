@@ -172,6 +172,8 @@ model User {
   votes                ReviewVote[]                @relation("ReviewVoter")
   reports              Report[]                    @relation("ReportReporter")
   socialReports        SocialReport[]              @relation("SocialReportReporter")
+  productQuestions     ProductQuestion[]           @relation("QuestionAuthor")
+  productAnswers       ProductAnswer[]             @relation("AnswerAuthor")
   resolvedSocialReports SocialReport[]             @relation("SocialReportResolvedBy")
   resolvedReports      Report[]                    @relation("ReportResolvedBy")
   proofsSubmitted      PurchaseProof[]             @relation("ProofSubmittedBy")
@@ -221,6 +223,7 @@ model Category {
 }
 
 model Product {
+  questions          ProductQuestion[]
   id            String        @id @default(cuid())
   slug          String        @unique @db.VarChar(160)
   name          String        @db.VarChar(200)
@@ -316,6 +319,7 @@ model Review {
   revisions     ReviewRevision[]
   cases         ModerationCase[]
   media         MediaAsset[]
+  translations  ReviewTranslation[]
   sellerReplies SellerReply[]
   votes         ReviewVote[]
   reports       Report[]
@@ -1214,6 +1218,8 @@ enum NotificationType {
   CLAIM_VERIFIED
   CLAIM_REJECTED
   SYSTEM_ANNOUNCEMENT
+  QUESTION_ASKED
+  QUESTION_ANSWERED
 }
 
 model ReviewVote {
@@ -2006,6 +2012,8 @@ model SocialReport {
   reporterId     String?
   postId         String?
   commentId      String?
+  questionId     String?
+  answerId       String?
   targetUrl      String?      @db.VarChar(500)
   reason         ReportReason
   details        String?      @db.VarChar(2000)
@@ -2023,11 +2031,78 @@ model SocialReport {
   resolvedBy User?              @relation("SocialReportResolvedBy", fields: [resolvedById], references: [id], onDelete: SetNull)
   post       SocialPost?        @relation(fields: [postId], references: [id], onDelete: SetNull)
   comment    SocialPostComment? @relation(fields: [commentId], references: [id], onDelete: SetNull)
+  question   ProductQuestion?   @relation(fields: [questionId], references: [id], onDelete: SetNull)
+  answer     ProductAnswer?     @relation(fields: [answerId], references: [id], onDelete: SetNull)
 
   @@unique([reporterId, postId])
   @@unique([reporterId, commentId])
+  @@unique([reporterId, questionId])
+  @@unique([reporterId, answerId])
   @@index([status, createdAt])
   @@index([postId, status])
   @@index([commentId, status])
+  @@index([questionId, status])
+  @@index([answerId, status])
   @@map("social_reports")
+}
+
+/// Product Q&A (Sprint 2): shoppers ask, other shoppers and the business answer. Same moderation rules as photo posts:
+/// new/low-trust authors wait for approval (PENDING), reports can hide an item (HIDDEN), moderators can remove it (REMOVED).
+model ProductQuestion {
+  id           String        @id @default(cuid())
+  productId    String
+  authorId     String
+  body         String        @db.VarChar(500)
+  status       ContentStatus @default(PUBLISHED)
+  answersCount Int           @default(0)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  product Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  author  User            @relation("QuestionAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  answers ProductAnswer[]
+  reports SocialReport[]
+
+  @@index([productId, status, createdAt(sort: Desc)])
+  @@index([authorId])
+  @@index([status, createdAt])
+  @@map("product_questions")
+}
+
+model ProductAnswer {
+  id         String        @id @default(cuid())
+  questionId String
+  authorId   String
+  body       String        @db.VarChar(1000)
+  /// Written by a member of the business that sells the product: always labelled "From the business".
+  asSeller   Boolean       @default(false)
+  status     ContentStatus @default(PUBLISHED)
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  question ProductQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  author   User            @relation("AnswerAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  reports  SocialReport[]
+
+  @@index([questionId, status, createdAt])
+  @@index([authorId])
+  @@index([status, createdAt])
+  @@map("product_answers")
+}
+
+/// Machine translations of a published review (Sprint 2B), made on demand and cached per review version and language.
+/// Always shown labelled as an AI translation next to a "Show original" link (EU AI Act Art. 50).
+model ReviewTranslation {
+  reviewId      String
+  sourceVersion Int
+  locale        String   @db.VarChar(8)
+  title         String   @db.VarChar(300)
+  body          String   @db.Text
+  provider      String   @db.VarChar(16)
+  createdAt     DateTime @default(now())
+
+  review Review @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+
+  @@id([reviewId, sourceVersion, locale])
+  @@map("review_translations")
 }

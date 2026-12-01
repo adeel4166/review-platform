@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { t } from "@/i18n/en";
+import { useT } from "@/i18n/client";
 import { ApiError, api } from "@/lib/upload";
 import { StepUpFields, stepUp } from "../account/StepUpFields";
 import { primaryBtn, secondaryBtn } from "./ui";
 
 /** The target of an ownership change accepts (password + authenticator code step-up) or declines it. */
 export function TransferResponse({ id }: { id: string }) {
+  const t = useT();
   const [state, setState] = useState<"idle" | "busy" | "accepted" | "completed" | "declined" | "bad" | "no2fa">("idle");
 
   async function accept(e: React.FormEvent<HTMLFormElement>) {

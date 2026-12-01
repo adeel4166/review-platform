@@ -27,8 +27,8 @@ const review: PublicReview = {
 };
 
 describe("M4 review UI", () => {
-  it("shows method label, edited indicator and vote counts", () => {
-    const html = renderToStaticMarkup(createElement(ReviewCard, { review, viewer }));
+  it("shows method label, edited indicator and vote counts", async () => {
+    const html = renderToStaticMarkup(await ReviewCard({ review, viewer }));
     expect(html).toContain("Verified purchase · receipt");
     expect(html).toContain("Edited");
     expect(html).toContain('aria-pressed="true"');
@@ -41,20 +41,20 @@ describe("M4 review UI", () => {
     expect(verifiedLabel("MARKETPLACE_ORDER_LINK")).toBe("Verified purchase · marketplace order");
     expect(verifiedLabel(null)).toBe("Verified purchase");
   });
-  it("hides the edited indicator and badge when not applicable; signed-out users get sign-in links", () => {
-    const html = renderToStaticMarkup(createElement(ReviewCard, { review: { ...review, editedAt: null, verifiedPurchaseAt: null }, viewer: { signedIn: false, loginHref: "/login?x" } }));
+  it("hides the edited indicator and badge when not applicable; signed-out users get sign-in links", async () => {
+    const html = renderToStaticMarkup(await ReviewCard({ review: { ...review, editedAt: null, verifiedPurchaseAt: null }, viewer: { signedIn: false, loginHref: "/login?x" } }));
     expect(html).not.toContain("Edited");
     expect(html).not.toContain("Verified purchase");
     expect(html).toContain("Sign in to vote");
     expect(html).toContain("Sign in to report");
   });
-  it("hides Report on the author's own review", () => {
-    const html = renderToStaticMarkup(createElement(ReviewCard, { review, viewer, ownBox: createElement("p", null, "own") }));
+  it("hides Report on the author's own review", async () => {
+    const html = renderToStaticMarkup(await ReviewCard({ review, viewer, ownBox: createElement("p", null, "own") }));
     expect(html).not.toContain("Report review");
   });
   it("axe: card with votes, report, badge", async () => {
-    expect(await check(createElement(ReviewCard, { review, viewer }))).toHaveNoViolations();
-    expect(await check(createElement(ReviewCard, { review, viewer: { signedIn: false, loginHref: "/login" } }))).toHaveNoViolations();
+    expect(await check(await ReviewCard({ review, viewer }))).toHaveNoViolations();
+    expect(await check(await ReviewCard({ review, viewer: { signedIn: false, loginHref: "/login" } }))).toHaveNoViolations();
   });
   it("axe: vote, report trigger, badge, filter switch", async () => {
     expect(await check(createElement(ReviewVote, { reviewId: "r", helpful: 1, notHelpful: 0, myVote: null, signedIn: true, loginHref: "/l" }))).toHaveNoViolations();

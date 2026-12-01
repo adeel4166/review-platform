@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { t, type MessageKey } from "@/i18n/en";
+import { type MessageKey } from "@/i18n/en";
+import { useT } from "@/i18n/client";
 import { ApiError, api } from "@/lib/upload";
 import { StepUpFields, stepUp } from "../account/StepUpFields";
 import { field, formatDate, primaryBtn, secondaryBtn } from "./ui";
@@ -19,6 +20,7 @@ export function formatRemaining(ms: number): string {
 }
 
 function Countdown({ until }: { until: string }) {
+  const t = useT();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(id); }, []);
   const left = new Date(until).getTime() - now;
@@ -28,6 +30,7 @@ function Countdown({ until }: { until: string }) {
 
 /** Seller OWNER view of ownership changes (m3b-spec 3). Display gates only: the server enforces role, 2FA and step-up. */
 export function OwnershipPanel({ sellerId, selfId, members }: { sellerId: string; selfId: string; members: TeamMember[] }) {
+  const t = useT();
   const [open, setOpen] = useState<Transfer[] | null>(null);
   const [ended, setEnded] = useState<Ended[]>([]);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -43,7 +46,7 @@ export function OwnershipPanel({ sellerId, selfId, members }: { sellerId: string
       setOpen([]);
       if (e instanceof ApiError && e.code === "TWO_FACTOR_REQUIRED") setMsg({ ok: false, text: t("claim.error.2fa") });
     }
-  }, [sellerId]);
+  }, [sellerId, t]);
   useEffect(() => { void load(); }, [load]);
 
   const targets = members.filter((m) => m.userId !== selfId && (kind === "REMOVE_OWNER" ? m.role === "OWNER" : m.role !== "OWNER"));

@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Bell, Heart, MessageCircle, UserPlus, X } from "lucide-react";
-import { t } from "@/i18n/en";
+import { useT } from "@/i18n/client";
+import type { T } from "@/i18n/format";
 import { useSessionUser } from "@/lib/use-session-user";
 
 type State = { kind: "loading" } | { kind: "out" } | { kind: "in"; name: string; handle: string | null };
@@ -17,32 +18,32 @@ interface LiveNotif {
 }
 
 
-function formatToast(n: LiveNotif): { text: string; href: string } {
-  const actor = n.data?.actorHandle ? `@${n.data.actorHandle}` : "Someone";
+function formatToast(n: LiveNotif, t: T): { text: string; href: string } {
+  const actor = n.data?.actorHandle ? `@${n.data.actorHandle}` : t("notif.toast.someone");
   if (n.type === "POST_LIKED") {
     return {
-      text: `${actor} liked your ${n.data?.kind === "REEL" ? "reel" : "photo"}`,
+      text: n.data?.kind === "REEL" ? t("notif.toast.likedReel", { actor }) : t("notif.toast.likedPhoto", { actor }),
       href: n.entityId ? `/p/${n.entityId}` : "/account/notifications",
     };
   }
   if (n.type === "POST_COMMENTED") {
-    const q = n.data?.preview ? `: "${n.data.preview.slice(0, 48)}"` : "";
     return {
-      text: `${actor} commented${q}`,
+      text: n.data?.preview ? t("notif.toast.commentedQuote", { actor, preview: n.data.preview.slice(0, 48) }) : t("notif.toast.commented", { actor }),
       href: n.entityId ? `/p/${n.entityId}` : "/account/notifications",
     };
   }
   if (n.type === "NEW_FOLLOWER") {
     return {
-      text: `${actor} started following you`,
+      text: t("notif.toast.followed", { actor }),
       href: n.data?.actorHandle ? `/u/${n.data.actorHandle}` : "/account/notifications",
     };
   }
-  return { text: "You have a new notification", href: "/account/notifications" };
+  return { text: t("notif.toast.generic"), href: "/account/notifications" };
 }
 
 /** Session-aware actions with real-time unread bell badge & live toast alerts. */
 export function HeaderAuth() {
+  const t = useT();
   const session = useSessionUser();
   const s: State = session.kind === "in" ? { kind: "in", name: session.user.name, handle: session.user.handle } : session;
   const [unread, setUnread] = useState(0);
@@ -96,13 +97,13 @@ export function HeaderAuth() {
     );
   }
 
-  const toastInfo = toast ? formatToast(toast) : null;
+  const toastInfo = toast ? formatToast(toast, t) : null;
 
   return (
     <>
       <Link
         href="/account/notifications"
-        aria-label={unread > 0 ? `${t("notif.h1")} (${unread} unread)` : t("notif.h1")}
+        aria-label={unread > 0 ? t("notif.bellUnread", { label: t("notif.h1"), count: unread }) : t("notif.h1")}
         className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-text transition-colors hover:bg-surface hover:text-link motion-reduce:transition-none md:h-11 md:w-11 md:bg-surface md:text-text-muted md:shadow-xs md:hover:bg-primary-subtle"
       >
         <Bell aria-hidden="true" className="h-6 w-6 md:h-5 md:w-5" strokeWidth={1.6} />
@@ -136,7 +137,7 @@ export function HeaderAuth() {
           <button
             type="button"
             onClick={() => setToast(null)}
-            aria-label="Dismiss notification"
+            aria-label={t("notif.toast.dismiss")}
             className="shrink-0 rounded-md p-1 text-text-muted hover:bg-bg-subtle hover:text-text"
           >
             <X aria-hidden="true" className="h-3.5 w-3.5" />

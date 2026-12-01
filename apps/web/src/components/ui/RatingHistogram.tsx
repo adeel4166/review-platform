@@ -1,4 +1,5 @@
-import { t } from "@/i18n/en";
+import { t as enT } from "@/i18n/en";
+import type { T } from "@/i18n/format";
 import { Stars } from "../Stars";
 import { HistogramBar } from "./HistogramBar";
 
@@ -14,8 +15,12 @@ export function parseHistogram(raw: unknown): Record<1 | 2 | 3 | 4 | 5, number> 
   return out;
 }
 
-/** Summary + 5→1 distribution. Every bar has a text count, so it is not colour-only. */
-export function RatingHistogram({ average, count, histogram, stacked = false }: { average: number | null; count: number; histogram: unknown; stacked?: boolean }) {
+/**
+ * Summary + 5→1 distribution. Every bar has a text count, so it is not colour-only.
+ * Shared by server pages and client charts (and this module exports `parseHistogram` to both), so it takes an optional `t`
+ * (server parents pass `await getT()`, client parents `useT()`); without it the text is English.
+ */
+export function RatingHistogram({ average, count, histogram, stacked = false, t = enT }: { average: number | null; count: number; histogram: unknown; stacked?: boolean; t?: T }) {
   const h = parseHistogram(histogram);
   const total = Object.values(h).reduce((a, b) => a + b, 0) || count;
   return (

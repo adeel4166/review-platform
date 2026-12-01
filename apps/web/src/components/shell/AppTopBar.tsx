@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronLeft, Search } from "lucide-react";
-import { t } from "@/i18n/en";
+import { useT } from "@/i18n/client";
 import { BrandWordmark } from "@/components/BrandMark";
 import { HeaderAuth } from "@/components/HeaderAuth";
 import { CommandPaletteTrigger } from "@/components/CommandPaletteTrigger";
@@ -20,8 +20,10 @@ const ROOTS = new Set(["/", "/products", "/search", "/create"]);
  * - md+: page icon + title on the left; search box (lg), Ctrl K palette and notifications on the right.
  */
 export function AppTopBar() {
+  const t = useT();
   const pathname = usePathname() || "/";
-  const { label, icon: Icon } = pageTitleFor(pathname);
+  const { label: labelKey, icon: Icon } = pageTitleFor(pathname);
+  const label = t(labelKey);
   const isHome = pathname === "/";
   const showBack = !ROOTS.has(pathname);
 
@@ -37,13 +39,13 @@ export function AppTopBar() {
         {/* Phone left side */}
         <div className="flex min-w-0 flex-1 items-center gap-1 md:hidden">
           {isHome ? (
-            <Link href="/" aria-label={`${t("app.name")} home`} className="inline-flex shrink-0 items-center ps-1">
+            <Link href="/" aria-label={t("shell.homeLink", { app: t("app.name") })} className="inline-flex shrink-0 items-center ps-1">
               <BrandWordmark className="!text-[1.2rem]" />
             </Link>
           ) : (
             <>
               {showBack && (
-                <button type="button" onClick={goBack} aria-label="Go back" className="-ms-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-text transition-colors hover:bg-surface">
+                <button type="button" onClick={goBack} aria-label={t("shell.goBack")} className="-ms-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-text transition-colors hover:bg-surface">
                   <ChevronLeft aria-hidden="true" className="h-6 w-6" strokeWidth={1.8} />
                 </button>
               )}
@@ -55,7 +57,7 @@ export function AppTopBar() {
         {/* md+ left side */}
         <div className="hidden min-w-0 items-center gap-2 md:flex">
           {showBack ? (
-            <button type="button" onClick={goBack} aria-label="Go back" title="Back" className="-ms-2 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface hover:text-link">
+            <button type="button" onClick={goBack} aria-label={t("shell.goBack")} title={t("shell.back")} className="-ms-2 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface hover:text-link">
               <ChevronLeft aria-hidden="true" className="h-[22px] w-[22px]" strokeWidth={1.9} />
             </button>
           ) : (
@@ -66,14 +68,14 @@ export function AppTopBar() {
 
         <div className="flex shrink-0 items-center gap-0.5 md:gap-2.5">
           <form role="search" action="/search" className="hidden w-64 lg:block xl:w-80">
-            <label htmlFor="hdr-q" className="sr-only">Search people, posts, products</label>
+            <label htmlFor="hdr-q" className="sr-only">{t("shell.search.label")}</label>
             <div className="relative">
               <input
                 id="hdr-q"
                 name="q"
                 type="search"
                 maxLength={100}
-                placeholder="Search people, posts, products…"
+                placeholder={t("shell.search.placeholder")}
                 className="h-11 w-full rounded-[10px] border-0 bg-surface pe-11 ps-4 text-sm text-text shadow-xs outline-hidden transition-shadow placeholder:text-text-muted focus:ring-2 focus:ring-primary motion-reduce:transition-none"
               />
               <button type="submit" aria-label={t("nav.search")} className="absolute end-1.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-primary-subtle hover:text-link">

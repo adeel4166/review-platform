@@ -1,12 +1,16 @@
 import { db } from "@/server/db";
-import { t } from "@/i18n/en";
+import { getT } from "@/i18n/server";
 import { getOwnProfile } from "@/server/social";
 import { pageUser } from "@/server/page-auth";
 import { AccountErasure } from "@/components/account/AccountErasure";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: `${t("erase.h2")} · ${t("app.name")}` };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: `${t("erase.h2")} · ${t("app.name")}` };
+}
 export default async function DeleteAccountPage() {
+  const t = await getT();
   const u = await pageUser("/account/delete");
   const p = await getOwnProfile(db, u.id);
   return (

@@ -1,4 +1,5 @@
-import { t, type MessageKey } from "@/i18n/en";
+import { t as enT, type MessageKey } from "@/i18n/en";
+import type { T } from "@/i18n/format";
 
 /**
  * Client-side validation for the write-review form. Limits mirror the server schemas
@@ -25,7 +26,8 @@ export const isVideoType = (type: string) => LIMITS.videoMime.includes(type);
 export interface ReviewDraft { rating: number; title: string; body: string }
 export type ReviewErrors = Partial<Record<"rating" | "title" | "body", string>>;
 
-export function validateReview(d: ReviewDraft): ReviewErrors {
+/** `t` defaults to English; components pass their language-bound `t`. */
+export function validateReview(d: ReviewDraft, t: T = enT): ReviewErrors {
   const e: ReviewErrors = {};
   if (!Number.isInteger(d.rating) || d.rating < 1 || d.rating > 5) e.rating = t("err.rating.required");
   const title = d.title.trim();
@@ -38,7 +40,7 @@ export function validateReview(d: ReviewDraft): ReviewErrors {
 }
 
 /** Returns an error message or null. `existing` = images already attached. */
-export function validateImage(f: { name: string; type: string; size: number }, existing: number): string | null {
+export function validateImage(f: { name: string; type: string; size: number }, existing: number, t: T = enT): string | null {
   if (existing >= LIMITS.mediaMax) return t("err.file.limit", { max: LIMITS.mediaMax });
   if (!LIMITS.mime.includes(f.type)) return t("err.file.type", { name: f.name });
   if (f.size < 1) return t("err.file.empty", { name: f.name });
@@ -54,6 +56,7 @@ export function validateMedia(
   f: { name: string; type: string; size: number },
   existing: { photos: number; videos: number },
   durationSec?: number | null,
+  t: T = enT,
 ): string | null {
   if (isVideoType(f.type)) {
     if (existing.videos >= LIMITS.videoMax) return t("err.file.videoLimit", { max: LIMITS.videoMax });
@@ -63,7 +66,7 @@ export function validateMedia(
     return null;
   }
   if (!LIMITS.mime.includes(f.type)) return t("err.file.mediaType", { name: f.name });
-  return validateImage(f, existing.photos);
+  return validateImage(f, existing.photos, t);
 }
 
 /** Maps an upload/API failure code to a message with the file name and what to do next (a11y checklist: 3.3.1). */

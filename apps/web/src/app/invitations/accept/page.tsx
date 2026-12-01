@@ -1,11 +1,15 @@
 import { auth } from "@/server/auth";
 import { AcceptInvitation } from "@/components/seller/AcceptInvitation";
-import { t } from "@/i18n/en";
+import { getT } from "@/i18n/server";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: `${t("invite.title")} · ${t("app.name")}`, referrer: "no-referrer" };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: `${t("invite.title")} · ${t("app.name")}`, referrer: "no-referrer" as const };
+}
 
 export default async function AcceptInvitationPage({ searchParams }: { searchParams: Promise<{ token?: string | string[] }> }) {
+  const t = await getT();
   const raw = (await searchParams).token;
   const token = typeof raw === "string" ? raw : "";
   const signedIn = !!(await auth())?.user?.id;

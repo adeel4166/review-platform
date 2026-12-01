@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { t, type MessageKey } from "@/i18n/en";
+import { type MessageKey } from "@/i18n/en";
+import { useT } from "@/i18n/client";
 import { ApiError, api } from "@/lib/upload";
 import { field, primaryBtn, secondaryBtn } from "../seller/ui";
 
@@ -19,6 +20,7 @@ export function appealErrorKey(e: unknown): MessageKey {
 
 /** 11.2 Appeal form. The decision summary is passed in (no re-entry, WCAG 3.3.7); the draft is kept in sessionStorage. */
 export function AppealForm({ caseId, summary }: { caseId: string; summary: string }) {
+  const t = useT();
   const router = useRouter();
   const key = `appeal-draft:${caseId}`;
   const [statement, setStatement] = useState(() => (typeof window === "undefined" ? "" : window.sessionStorage.getItem(key) ?? ""));
