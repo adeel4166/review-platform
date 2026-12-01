@@ -3,7 +3,7 @@
 #
 #   scripts/vps-deploy.sh setup          # first time: create .env.vps (secrets generated), then edit it: nano .env.vps
 #   scripts/vps-deploy.sh deploy         # git pull (main) -> checks -> build -> start/restart -> wait until healthy
-#   scripts/vps-deploy.sh create-admin   # create / reset the first admin account (asks for email + password)
+#   scripts/vps-deploy.sh create-admin   # create / reset the first admin (asks, or uses ADMIN_EMAIL + ADMIN_PASSWORD from env)
 #   scripts/vps-deploy.sh backup         # database + uploaded media + .env.vps into BACKUP_DIR (keeps BACKUP_KEEP_DAYS days)
 #   scripts/vps-deploy.sh status | logs [service] | restart | stop
 #
@@ -44,6 +44,7 @@ gen_secrets() {
   add IP_HASH_KEY "$(rnd 48 48)"; add AUTH_SECRET "$(b64key)"
   add TOTP_ENC_ACTIVE_KEY_ID p1; add TOTP_ENC_KEYS "{\"p1\":\"$(b64key)\"}"
   add RECOVERY_CODE_ACTIVE_KEY_ID p1; add RECOVERY_CODE_PEPPERS "{\"p1\":\"$(b64key)\"}"
+  add ORDER_REF_HMAC_KEYS "1:$(b64key)" # purchase-proof order numbers are stored only as this keyed hash
   add LEDGER_RETENTION_DAYS 365
   # The base compose file requires DEMO_PASSWORD even though the demo seed is disabled here (compose interpolates every file before merging).
   add DEMO_PASSWORD "$(rnd 48 24)"
@@ -149,8 +150,10 @@ case "$cmd" in
 
   create-admin)
     need_docker
-    read -rp "Admin email: " admin_email
-    read -rsp "Admin password (min 12 characters, not shown): " admin_pw; echo
+    # Non-interactive when ADMIN_EMAIL / ADMIN_PASSWORD are set in the environment (automation); otherwise asks.
+    admin_email="${ADMIN_EMAIL:-}"; admin_pw="${ADMIN_PASSWORD:-}"
+    [ -n "$admin_email" ] || read -rp "Admin email: " admin_email
+    [ -n "$admin_pw" ] || { read -rsp "Admin password (min 12 characters, not shown): " admin_pw; echo; }
     [ "${#admin_pw}" -ge 12 ] || die "password must be at least 12 characters"
     ADMIN_EMAIL="$admin_email" ADMIN_PASSWORD="$admin_pw" "${DC[@]}" run --rm --no-deps -e ADMIN_EMAIL -e ADMIN_PASSWORD \
       --entrypoint /bin/sh migrate -c "pnpm --filter @rp/db exec tsx prisma/create-admin.ts" | grep -E "ADMIN_READY|required" || die "admin creation failed"

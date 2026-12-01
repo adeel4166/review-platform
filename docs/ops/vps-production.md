@@ -54,6 +54,9 @@ cd /opt/review-platform
 ```
 
 ## 5. Settings (ek dafa)
+Agar aap ke PC par tayyar `.env.vps` hai (repo folder mein, gitignored), to pehle use server par copy karein (apne PC ki PowerShell se):
+`scp .env.vps root@<VPS IP>:/opt/review-platform/.env.vps`
+Phir server par:
 ```bash
 scripts/vps-deploy.sh setup        # .env.vps banata hai aur saare andar ke secrets khud generate karta hai
 nano .env.vps                      # apni values bharein
