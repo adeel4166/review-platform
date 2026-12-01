@@ -8,6 +8,9 @@ import { requireUser } from "@/server/session";
 import { assertNotProductInsider } from "@/server/review-integrity";
 import { detectUploadMime } from "@/server/upload-checks";
 import { assertAllowedText } from "@/server/content-rules";
+import { decideNewPostStatus } from "@/server/social-moderation";
+import { verifyTurnstile } from "@/server/turnstile";
+import { ipOf } from "@/server/ratelimit";
 
 export const runtime = "nodejs";
 
@@ -70,6 +73,7 @@ export async function POST(req: Request) {
         rating: getStr("rating"),
         title: getStr("title"),
         body: getStr("body"),
+        captchaToken: getStr("captchaToken"),
       };
       const maybeFile = fd.get("media");
       if (maybeFile && typeof maybeFile !== "string" && maybeFile.size > 0) mediaFile = maybeFile;
@@ -78,6 +82,8 @@ export async function POST(req: Request) {
     }
 
     const rawMode = typeof rawFields.mode === "string" ? rawFields.mode.toUpperCase() : "REVIEW";
+    await verifyTurnstile(rawFields.captchaToken, ipOf(req));
+    delete rawFields.captchaToken; // the per-mode schemas below are strict about their own fields
 
     // Branch 1: Standalone Instagram-style Photo Post or Video Reel
     if (rawMode === "PHOTO" || rawMode === "REEL") {
@@ -99,7 +105,7 @@ export async function POST(req: Request) {
         throw new HttpError(413, "too_large", isVideo ? "Video exceeds 50 MB limit" : "Image exceeds 10 MB limit");
       }
       const cld = cloudinaryConfigFromEnv();
-      if (!cld) throw new HttpError(503, "media_unavailable", "Cloudinary media storage is not configured");
+      if (!cld) throw new HttpError(503, "media_unavailable", "Media uploads are not available right now. Please try again later.");
 
       const rawBuf = Buffer.from(await mediaFile.arrayBuffer());
       detectUploadMime(rawBuf, isVideo ? "VIDEO" : "IMAGE");
@@ -109,10 +115,11 @@ export async function POST(req: Request) {
       try {
         res = await uploadOptimizedToCloudinary(cld, systemClock, { key: targetKey, body: rawBuf, contentType: mediaFile.type });
       } catch (err) {
-        const msg = err instanceof Error ? err.message : "Media upload failed";
-        throw new HttpError(502, "media_upload_failed", msg.includes("401") ? "Cloudinary credentials mismatch — check CLOUDINARY_API_SECRET in .env.local" : "Could not upload media to Cloudinary. Please try again.");
+        console.error(JSON.stringify({ level: "error", msg: "media upload failed", reason: err instanceof Error ? err.message.slice(0, 200) : "unknown" }));
+        throw new HttpError(502, "media_upload_failed", "Could not upload your media. Please try again.");
       }
 
+      const status = await decideNewPostStatus(db, actor.id, input.caption ?? "");
       const post = await db.socialPost.create({
         data: {
           authorId: actor.id,
@@ -123,7 +130,7 @@ export async function POST(req: Request) {
           sizeBytes: res.bytes,
           width: res.width,
           height: res.height,
-          status: "PUBLISHED",
+          status,
         },
         select: { id: true, kind: true, status: true },
       });
@@ -157,12 +164,18 @@ export async function POST(req: Request) {
         const maxBytes = isVideo ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
         if (mediaFile.size > maxBytes) throw new HttpError(413, "too_large", isVideo ? "Video exceeds 50 MB limit" : "Image exceeds 10 MB limit");
         const cld = cloudinaryConfigFromEnv();
-        if (!cld) throw new HttpError(503, "media_unavailable", "Cloudinary media storage is not configured");
+        if (!cld) throw new HttpError(503, "media_unavailable", "Media uploads are not available right now. Please try again later.");
         const rawBuf = Buffer.from(await mediaFile.arrayBuffer());
         detectUploadMime(rawBuf, isVideo ? "VIDEO" : "IMAGE");
         const assetSlug = randomBytes(10).toString("hex");
         const targetKey = isVideo ? `p/${assetSlug}/reel.mp4` : `p/${assetSlug}/photo.webp`;
-        const res = await uploadOptimizedToCloudinary(cld, systemClock, { key: targetKey, body: rawBuf, contentType: mediaFile.type });
+        let res;
+        try {
+          res = await uploadOptimizedToCloudinary(cld, systemClock, { key: targetKey, body: rawBuf, contentType: mediaFile.type });
+        } catch (err) {
+          console.error(JSON.stringify({ level: "error", msg: "media upload failed", reason: err instanceof Error ? err.message.slice(0, 200) : "unknown" }));
+          throw new HttpError(502, "media_upload_failed", "Could not upload your media. Please try again.");
+        }
         mediaKey = res.key;
         mediaMime = isVideo ? "video/mp4" : `image/${res.format}`;
         sizeBytes = res.bytes;
@@ -173,6 +186,7 @@ export async function POST(req: Request) {
       }
 
       const formattedCaption = `[${input.rating}/5 · ${input.storeName}] ${input.itemName} — ${input.title}\n\n${input.body}`;
+      const status = await decideNewPostStatus(db, actor.id, formattedCaption);
       const post = await db.socialPost.create({
         data: {
           authorId: actor.id,
@@ -183,7 +197,7 @@ export async function POST(req: Request) {
           sizeBytes,
           width,
           height,
-          status: "PUBLISHED",
+          status,
         },
         select: { id: true, kind: true, status: true },
       });
@@ -221,7 +235,7 @@ export async function POST(req: Request) {
       const maxBytes = isVideo ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
       if (mediaFile.size > maxBytes) throw new HttpError(413, "too_large", isVideo ? "Video exceeds 50 MB limit" : "Image exceeds 10 MB limit");
       const cld = cloudinaryConfigFromEnv();
-      if (!cld) throw new HttpError(503, "media_unavailable", "Cloudinary media storage is not configured");
+      if (!cld) throw new HttpError(503, "media_unavailable", "Media uploads are not available right now. Please try again later.");
       const rawBuf = Buffer.from(await mediaFile.arrayBuffer());
       const sniffedMime = detectUploadMime(rawBuf, isVideo ? "VIDEO" : "IMAGE");
       const assetSlug = randomBytes(10).toString("hex");
@@ -230,8 +244,8 @@ export async function POST(req: Request) {
       try {
         res = await uploadOptimizedToCloudinary(cld, systemClock, { key: targetKey, body: rawBuf, contentType: mediaFile.type });
       } catch (err) {
-        const msg = err instanceof Error ? err.message : "Media upload failed";
-        throw new HttpError(502, "media_upload_failed", msg.includes("401") ? "Cloudinary credentials mismatch — check CLOUDINARY_API_SECRET in .env.local" : "Could not upload media to Cloudinary. Please try again.");
+        console.error(JSON.stringify({ level: "error", msg: "media upload failed", reason: err instanceof Error ? err.message.slice(0, 200) : "unknown" }));
+        throw new HttpError(502, "media_upload_failed", "Could not upload your media. Please try again.");
       }
       uploadedMedia = {
         kind: isVideo ? "VIDEO" : "IMAGE",

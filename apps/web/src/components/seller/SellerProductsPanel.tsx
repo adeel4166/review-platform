@@ -216,6 +216,17 @@ export function SellerProductsPanel({
     }
   }
 
+  /** Each click makes a fresh one-time link (one link labels one review); send one to every customer, not only happy ones. */
+  async function copyInviteLink(p: SellerProductItem) {
+    const res = await fetch(`/api/sellers/${sellerId}/products/${p.id}/invite-link`, { method: "POST" });
+    const data = (await res.json().catch(() => ({}))) as { url?: string; error?: { message?: string } };
+    if (!res.ok || !data.url) {
+      setNotice({ ok: false, text: data.error?.message ?? "Could not create an invitation link. Please try again." });
+      return;
+    }
+    await copyText(data.url, "One-time invitation link copied (valid 60 days). Make a new link for each customer and invite every customer, not only happy ones; the review is labelled “Invited by the business”.");
+  }
+
   async function toggleStatus(p: SellerProductItem) {
     // ACTIVE/PENDING -> archive (a pending listing is withdrawn); ARCHIVED -> restore (re-approval unless verified).
     const next = p.status === "ARCHIVED" ? "ACTIVE" : "ARCHIVED";
@@ -568,7 +579,7 @@ export function SellerProductsPanel({
                           <>
                             <button
                               type="button"
-                              onClick={() => copyText(`${window.location.origin}/products/${p.slug}/review?invite=1`, "Review invite link copied. Send it to customers after their purchase; reviews from it are labelled “Invited by the business”.")}
+                              onClick={() => void copyInviteLink(p)}
                               title="Copy a link that asks customers to review this product"
                               className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-text hover:bg-bg-subtle"
                             >

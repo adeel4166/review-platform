@@ -48,6 +48,8 @@ export const routes: Record<string, QueueName> = {
   "user.email_verification_requested": QUEUES.notifications,
   "user.registration_conflict": QUEUES.notifications,
   "user.password_reset_requested": QUEUES.notifications,
+  "notice.received": QUEUES.notifications, // Sprint 1: DSA notice confirmation mail
+  "notice.decided": QUEUES.notifications, // Sprint 1: DSA notice decision mail
   "seller.invitation_created": QUEUES.notifications,
   "claim.business_email_token_requested": QUEUES.notifications,
   "seller.ownership_transfer_requested": QUEUES.notifications,

@@ -65,6 +65,8 @@ const ADMIN_ROUTES: AdminRoute[] = [
   // Phase 4: business plans and sponsored placement
   { file: "business-plans/route.ts", method: "GET", withId: false },
   { file: "business-plans/route.ts", method: "POST", withId: false },
+  { file: "social-moderation/route.ts", method: "GET", withId: false },
+  { file: "social-moderation/decide/route.ts", method: "POST", withId: false },
   // Staff role management: SUPER_ADMIN only (ADR-0003, SEC-09e). Both handlers are covered.
   { file: "staff/[id]/roles/route.ts", method: "POST", withId: true, superOnly: true },
   { file: "staff/[id]/roles/route.ts", method: "DELETE", withId: true, superOnly: true },

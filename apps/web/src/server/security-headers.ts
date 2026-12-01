@@ -31,6 +31,8 @@ export function buildCsp(nonce: string, opts: { dev?: boolean; storage?: string;
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
+    // Cloudflare Turnstile's bot-check iframe, only when the check is switched on (server/turnstile.ts).
+    ...(process.env.TURNSTILE_SITE_KEY?.trim() ? ["frame-src https://challenges.cloudflare.com"] : []),
     opts.embeddable ? "frame-ancestors *" : "frame-ancestors 'none'",
   ].join("; ");
 }

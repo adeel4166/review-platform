@@ -39,10 +39,10 @@ export async function registerAccount(db: RegisterDb, input: RegisterInput, hash
     if (existing) {
       // Purge-by-takeover: the abandoned (possibly attacker-created) account is reset in place, so the email can be re-registered.
       await tx.emailVerificationToken.updateMany!({ where: { userId: existing.id, consumedAt: null, invalidatedAt: null }, data: { invalidatedAt: now } });
-      await tx.user.update!({ where: { id: existing.id }, data: { handle: input.handle, displayName: input.displayName, passwordHash, createdAt: now } });
+      await tx.user.update!({ where: { id: existing.id }, data: { handle: input.handle, displayName: input.displayName, passwordHash, createdAt: now, termsAcceptedAt: now } });
       user = { id: existing.id };
     } else {
-      user = await tx.user.create({ data: { email: input.email, handle: input.handle, displayName: input.displayName, passwordHash }, select: { id: true } });
+      user = await tx.user.create({ data: { email: input.email, handle: input.handle, displayName: input.displayName, passwordHash, termsAcceptedAt: now }, select: { id: true } });
     }
     const token = await tx.emailVerificationToken.create({
       data: { userId: user.id, purpose: "ACCOUNT_EMAIL", email: input.email, expiresAt: new Date(now.getTime() + EMAIL_TOKEN_TTL_MS) },

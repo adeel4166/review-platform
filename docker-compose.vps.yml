@@ -45,6 +45,14 @@ services:
       SAFEPAY_WEBHOOK_SECRET: ${SAFEPAY_WEBHOOK_SECRET:-}
       SAFEPAY_PRO_PLAN_ID: ${SAFEPAY_PRO_PLAN_ID:-}
       SAFEPAY_PRO_PERIOD_DAYS: ${SAFEPAY_PRO_PERIOD_DAYS:-}
+      # Optional: "Continue with Google" (both set = the button appears; redirect URI https://DOMAIN/api/auth/callback/google)
+      AUTH_GOOGLE_ID: ${AUTH_GOOGLE_ID:-}
+      AUTH_GOOGLE_SECRET: ${AUTH_GOOGLE_SECRET:-}
+      # Optional: Cloudflare Turnstile bot check on sign-up, posts, reviews and notices (both set = on)
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      # Optional: error monitoring (Sentry or GlitchTip DSN)
+      SENTRY_DSN: ${SENTRY_DSN:-}
 
   minio:
     ports: !override ["127.0.0.1:${MINIO_PORT:-9000}:9000"]
@@ -63,6 +71,7 @@ services:
       MAIL_FROM: ${MAIL_FROM:?}
       MODERATION_BLOCKLIST: ${MODERATION_BLOCKLIST:-}
       MODERATION_BAD_URL_HOSTS: ${MODERATION_BAD_URL_HOSTS:-}
+      SENTRY_DSN: ${SENTRY_DSN:-}
 
   worker-media:
     environment:

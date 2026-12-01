@@ -19,7 +19,10 @@ export interface EmailDbInvitations {
     updateMany(args: unknown): Promise<{ count: number }>;
   };
 }
-export interface EmailDeps { db: EmailDb & Partial<EmailDbInvitations>; mail: MailProvider; baseUrl?: string; now?: () => Date }
+export interface EmailDbNotices {
+  socialReport: { findUnique(args: unknown): Promise<{ id: string; noticeEmail: string | null; status: string } | null> };
+}
+export interface EmailDeps { db: EmailDb & Partial<EmailDbInvitations> & Partial<EmailDbNotices>; mail: MailProvider; baseUrl?: string; now?: () => Date }
 
 export type EmailOutcome = "SENT" | "SKIPPED";
 
@@ -39,6 +42,21 @@ export async function sendVerificationEmail(d: EmailDeps, tokenId: string, jobKe
   if (claimed.count !== 1) return "SKIPPED";
   await d.mail.send(renderMail("verify_account", row.email, { url: `${d.baseUrl ?? appUrl()}/verify-email?token=${raw}` }), { idempotencyKey: jobKey });
   await d.db.emailVerificationToken.updateMany({ where: { id: row.id }, data: { sentAt: now } });
+  return "SENT";
+}
+
+/**
+ * notifications `notice.received` / `notice.decided` {noticeId}: DSA notice confirmation and decision mails. The address is read here
+ * from the notice row (never queued or logged); notices without an email are skipped. The decision mail is only sent once decided.
+ */
+export async function sendNoticeEmail(d: EmailDeps, noticeId: string, kind: "received" | "decided", jobKey: string): Promise<EmailOutcome> {
+  const row = await d.db.socialReport?.findUnique({ where: { id: noticeId }, select: { id: true, noticeEmail: true, status: true } });
+  if (!row?.noticeEmail) return "SKIPPED";
+  if (kind === "decided" && row.status === "OPEN") return "SKIPPED";
+  const mail = kind === "received"
+    ? renderMail("notice_received", row.noticeEmail, { reference: row.id })
+    : renderMail("notice_decided", row.noticeEmail, { reference: row.id, outcome: row.status });
+  await d.mail.send(mail, { idempotencyKey: jobKey });
   return "SENT";
 }
 

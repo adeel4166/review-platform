@@ -114,6 +114,8 @@ model User {
   repliesDeleted        SellerReply[]          @relation("ReplyDeletedBy")
   email                 String                 @unique
   emailVerifiedAt       DateTime?
+  /// When the user accepted the Terms and confirmed the minimum age at sign-up (Sprint 1, DSA/GDPR). NULL for older accounts.
+  termsAcceptedAt       DateTime?
   passwordHash          String?                @db.VarChar(255)
   handle                String                 @unique @db.VarChar(32)
   displayName           String                 @db.VarChar(64)
@@ -169,6 +171,8 @@ model User {
   enforcementsRevoked  EnforcementAction[]         @relation("EnforcementRevokedBy")
   votes                ReviewVote[]                @relation("ReviewVoter")
   reports              Report[]                    @relation("ReportReporter")
+  socialReports        SocialReport[]              @relation("SocialReportReporter")
+  resolvedSocialReports SocialReport[]             @relation("SocialReportResolvedBy")
   resolvedReports      Report[]                    @relation("ReportResolvedBy")
   proofsSubmitted      PurchaseProof[]             @relation("ProofSubmittedBy")
   proofsReviewed       PurchaseProof[]             @relation("ProofReviewedBy")
@@ -279,6 +283,8 @@ model Review {
   body               String               @db.Text
   /// Written through the business's own "invite customers" link (shown as "Invited by the business"; moderated like any review).
   invited            Boolean             @default(false)
+  /// Nonce of the signed seller invitation that produced this review; unique per product so one invite link labels one review.
+  inviteNonce        String?             @db.VarChar(32)
   incentive          IncentiveDisclosure  @default(NONE)
   language           String?              @db.VarChar(16)
   status             ContentStatus        @default(PENDING)
@@ -318,6 +324,7 @@ model Review {
   revocations   EnforcementAction[] @relation("EnforcementSubjectReview")
 
   @@unique([productId, authorId])
+  @@unique([productId, inviteNonce])
   @@index([productId, status, verifiedPurchaseAt])
   @@index([productId, status, publishedAt])
   @@index([productId, createdAt])
@@ -1825,6 +1832,7 @@ model SocialPost {
   likes     SocialPostLike[]
   comments  SocialPostComment[]
   bookmarks SocialPostBookmark[]
+  reports   SocialReport[]
 
   @@index([authorId, status, createdAt(sort: Desc)])
   @@index([status, createdAt(sort: Desc)])
@@ -1849,10 +1857,13 @@ model SocialPostComment {
   postId    String
   authorId  String
   body      String   @db.VarChar(1000)
+  /// PUBLISHED, HIDDEN (held after reports, waiting for a moderator) or REMOVED (moderator decision).
+  status    ContentStatus @default(PUBLISHED)
   createdAt DateTime @default(now())
 
-  post   SocialPost @relation(fields: [postId], references: [id], onDelete: Cascade)
-  author User       @relation("SocialPostCommentAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  post    SocialPost     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author  User           @relation("SocialPostCommentAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  reports SocialReport[]
 
   @@index([postId, createdAt])
   @@index([authorId])
@@ -1986,4 +1997,37 @@ model BillingEvent {
   @@unique([provider, providerEventId])
   @@index([outcome, createdAt])
   @@map("billing_events")
+}
+
+/// Reports on social posts/comments, and DSA Art. 16 notices from anyone (signed in or not) about any page.
+/// Exactly one of postId / commentId / targetUrl identifies what is reported. Notice name/email are kept only to answer the notifier.
+model SocialReport {
+  id             String       @id @default(cuid())
+  reporterId     String?
+  postId         String?
+  commentId      String?
+  targetUrl      String?      @db.VarChar(500)
+  reason         ReportReason
+  details        String?      @db.VarChar(2000)
+  noticeName     String?      @db.VarChar(120)
+  noticeEmail    String?      @db.VarChar(254)
+  weight         Int          @default(1) @db.TinyInt
+  status         ReportStatus @default(OPEN)
+  ipHash         String?      @db.Char(64)
+  resolutionNote String?      @db.VarChar(500)
+  createdAt      DateTime     @default(now()) @db.DateTime(3)
+  resolvedAt     DateTime?    @db.DateTime(3)
+  resolvedById   String?
+
+  reporter   User?              @relation("SocialReportReporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  resolvedBy User?              @relation("SocialReportResolvedBy", fields: [resolvedById], references: [id], onDelete: SetNull)
+  post       SocialPost?        @relation(fields: [postId], references: [id], onDelete: SetNull)
+  comment    SocialPostComment? @relation(fields: [commentId], references: [id], onDelete: SetNull)
+
+  @@unique([reporterId, postId])
+  @@unique([reporterId, commentId])
+  @@index([status, createdAt])
+  @@index([postId, status])
+  @@index([commentId, status])
+  @@map("social_reports")
 }

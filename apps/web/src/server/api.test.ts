@@ -40,7 +40,7 @@ describe("validation", () => {
     expect(() => productListQuery.parse({ page: "0" })).toThrow();
   });
   it("normalises registration and enforces password length", () => {
-    const r = registerInput.parse({ email: " A@B.com ", password: "x".repeat(10), handle: "abc", displayName: "A" });
+    const r = registerInput.parse({ email: " A@B.com ", password: "x".repeat(10), handle: "abc", displayName: "A", acceptTerms: true });
     expect(r.email).toBe("a@b.com");
     expect(() => registerInput.parse({ email: "a@b.com", password: "short", handle: "abc", displayName: "A" })).toThrow();
     expect(() => registerInput.parse({ email: "a@b.com", password: "x".repeat(10), handle: "Bad Handle", displayName: "A" })).toThrow();

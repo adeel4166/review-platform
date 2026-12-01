@@ -5,6 +5,9 @@ import { t } from "@/i18n/en";
 import { safeCallbackUrl } from "@/lib/callback-url";
 import { AuthSplitLayout } from "@/components/AuthSplitLayout";
 import { RegisterForm } from "@/components/AuthForm";
+import { GoogleSignInButton } from "@/components/GoogleSignInButton";
+import { googleSignInEnabled } from "@/server/google-auth";
+import { turnstileSiteKey } from "@/server/turnstile";
 
 export const metadata = { title: `${t("register.title")} · ${t("app.name")}` };
 
@@ -30,7 +33,8 @@ export default async function RegisterPage({ searchParams }: { searchParams: Pro
               {t("register.signIn")}
             </Link>
           </p>
-          <RegisterForm callbackUrl={callbackUrl} hideFooterLink />
+          {googleSignInEnabled() && <GoogleSignInButton callbackUrl={callbackUrl} />}
+          <RegisterForm callbackUrl={callbackUrl} hideFooterLink captchaSiteKey={turnstileSiteKey()} />
         </div>
       </AuthSplitLayout>
     </main>

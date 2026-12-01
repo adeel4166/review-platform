@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/Badge";
 export const STAFF_LINKS: readonly (readonly [string, MessageKey])[] = [
   ["/admin/moderation", "staff.nav.moderation"], ["/admin/media", "staff.nav.media"], ["/admin/proofs", "staff.nav.proofs"],
   ["/admin/approvals", "staff.nav.approvals"], ["/admin/appeals", "staff.nav.appeals"], ["/admin/seller-claims", "staff.nav.claims"],
-  ["/admin/enforcement", "staff.nav.enforcement"], ["/admin/product-approvals", "staff.nav.productApprovals"],
+  ["/admin/social", "staff.nav.social"], ["/admin/enforcement", "staff.nav.enforcement"], ["/admin/product-approvals", "staff.nav.productApprovals"],
   ["/admin/product-import", "staff.nav.productImport"], ["/admin/business-plans", "staff.nav.businessPlans"],
 ];
 

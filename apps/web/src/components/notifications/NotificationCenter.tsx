@@ -13,6 +13,9 @@ interface NotifData {
   actorName?: string;
   kind?: string;
   preview?: string;
+  /** Social moderation decisions: "post" | "reel" | "comment", and the reason the moderator wrote (statement of reasons). */
+  subject?: string;
+  reason?: string;
 }
 interface Notif {
   id: string;
@@ -72,6 +75,12 @@ function notifMessage(n: Notif): { actor: string | null; action: string; preview
   }
   if (n.type === "NEW_FOLLOWER") {
     return { actor, action: "started following you", preview: null };
+  }
+  if (n.type === "CONTENT_REMOVED" && n.data?.subject) {
+    return { actor: null, action: `Your ${n.data.subject} was removed by our moderators. Reason: ${n.data.reason || "it broke our rules"}`, preview: n.data.preview ? `"${n.data.preview}"` : null };
+  }
+  if (n.type === "CONTENT_RESTORED" && n.data?.subject) {
+    return { actor: null, action: `Your ${n.data.subject} was approved and is now live`, preview: n.data.preview ? `"${n.data.preview}"` : null };
   }
   return { actor: null, action: typeLabel(n.type), preview: null };
 }

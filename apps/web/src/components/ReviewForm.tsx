@@ -6,13 +6,16 @@ import { t } from "@/i18n/en";
 import { LIMITS, errorKeyFor, isVideoType, uploadErrorKey, validateMedia, validateReview, type ReviewErrors } from "@/lib/review-form";
 import { ApiError, api, putWithProgress, readVideoDuration } from "@/lib/upload";
 import { MediaStatusList } from "./MediaStatusList";
+import { TurnstileWidget } from "./TurnstileWidget";
 
 type Item = { key: number; file: File; status: "uploading" | "processing" | "failed"; pct: number; reason?: string; durationMs?: number };
 interface Slot { assetId: string; uploadUrl: string; headers: Record<string, string> }
 
 const field = "mt-1 block w-full min-h-target rounded-md border border-transparent bg-bg px-3 py-2 focus:outline-hidden focus:ring-2 focus:ring-primary";
 
-export function ReviewForm({ productId, productName, productHref, invited = false }: { productId: string; productName: string; productHref: string; invited?: boolean }) {
+export function ReviewForm({ productId, productName, productHref, inviteToken, captchaSiteKey = null }: { productId: string; productName: string; productHref: string; inviteToken?: string; captchaSiteKey?: string | null }) {
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaReset, setCaptchaReset] = useState(0);
   const [rating, setRating] = useState(0);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -71,7 +74,7 @@ export function ReviewForm({ productId, productName, productHref, invited = fals
     try {
       if (!reviewId.current) {
         const r = await api<{ id: string }>(`/api/products/${productId}/reviews`, {
-          method: "POST", body: JSON.stringify({ rating, title: title.trim(), body: body.trim(), incentive, ...(invited ? { invited: true } : {}) }),
+          method: "POST", body: JSON.stringify({ rating, title: title.trim(), body: body.trim(), incentive, ...(inviteToken ? { inviteToken } : {}), ...(captchaToken ? { captchaToken } : {}) }),
         });
         reviewId.current = r.id;
       }
@@ -81,8 +84,9 @@ export function ReviewForm({ productId, productName, productHref, invited = fals
       setDone(true);
     } catch (e) {
       const code = e instanceof ApiError ? e.code : undefined;
-      setFormError({ message: t(errorKeyFor(code)), signIn: code === "unauthenticated" });
+      setFormError({ message: code === "captcha_failed" ? "Please complete the security check and try again." : t(errorKeyFor(code)), signIn: code === "unauthenticated" });
       queueMicrotask(() => summaryRef.current?.focus());
+      setCaptchaReset((n) => n + 1); // Turnstile tokens are single-use
     } finally {
       setSubmitting(false);
     }
@@ -122,6 +126,7 @@ export function ReviewForm({ productId, productName, productHref, invited = fals
             </ul>
           </div>
         )}
+        <TurnstileWidget siteKey={captchaSiteKey} onToken={setCaptchaToken} resetKey={captchaReset} />
         {formError && (
           <p className="rounded-md border border-danger bg-danger-bg p-3 text-danger">
             {formError.message} {formError.signIn && <a className="underline" href={`/login?callbackUrl=${encodeURIComponent(productHref + "/review")}`}>{t("form.signin.link")}</a>}

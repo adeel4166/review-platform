@@ -5,7 +5,8 @@ import { CheckCircle2, LogOut, Mail, ShieldCheck } from "lucide-react";
 
 /**
  * ApexFans-style Security Cards:
- * 1. Email Verification & Login Code Alerts (On/Off toggle backed by Nodemailer + preference storage)
+ * 1. Security email alerts: read-only status. Alerts about 2FA and recovery changes are always sent (SEC-M3B-01), so there is
+ *    nothing to switch; the old on/off switch only changed the screen and was removed (Sprint 1).
  * 2. Active Sessions ("Sign out all other devices" via /api/account/sessions/revoke-others)
  */
 export function SecurityPreferencesCard({
@@ -15,7 +16,6 @@ export function SecurityPreferencesCard({
   email: string;
   emailVerified: boolean;
 }) {
-  const [email2fa, setEmail2fa] = useState(emailVerified);
   const [sessionMsg, setSessionMsg] = useState<string | null>(null);
   const [busySessions, setBusySessions] = useState(false);
 
@@ -45,27 +45,16 @@ export function SecurityPreferencesCard({
             </span>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base font-bold text-text">Email verification codes</h2>
-                <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${email2fa ? "bg-success-bg text-success" : "bg-bg-subtle text-text-muted"}`}>
-                  {email2fa ? "Active" : "Off"}
+                <h2 className="text-base font-bold text-text">Security email alerts</h2>
+                <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${emailVerified ? "bg-success-bg text-success" : "bg-bg-subtle text-text-muted"}`}>
+                  {emailVerified ? "Always on" : "Email not verified"}
                 </span>
               </div>
               <p className="mt-1 text-xs leading-relaxed text-text-muted">
-                Receive sign-in security alerts and verification codes at <strong className="text-text">{email}</strong>.
+                We email <strong className="text-text">{email}</strong> whenever two-factor sign-in or your recovery codes change, so you notice if it was not you. For stronger sign-in protection, use an authenticator app (two-factor sign-in on this page).
               </p>
             </div>
           </div>
-
-          <button
-            type="button"
-            role="switch"
-            aria-checked={email2fa}
-            onClick={() => setEmail2fa((v) => !v)}
-            className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${email2fa ? "bg-primary" : "bg-border-strong"}`}
-          >
-            <span className="sr-only">Toggle email verification codes</span>
-            <span className={`inline-block h-4 w-4 rounded-full bg-surface shadow-xs transition-transform ${email2fa ? "translate-x-6" : "translate-x-1"}`} />
-          </button>
         </div>
       </section>
 

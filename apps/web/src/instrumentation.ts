@@ -6,3 +6,12 @@ export async function register() {
     assertIpHashKey();
   }
 }
+
+/** Errors Next.js catches outside our route handlers (page renders, server actions): sent to Sentry when SENTRY_DSN is set. */
+export async function onRequestError(err: unknown, request: { path: string; method: string }, context: { routePath: string; routeType: string }) {
+  // Same shape as register(): the import must sit inside the `=== "nodejs"` branch so the edge compile drops it.
+  if (process.env.NEXT_RUNTIME === "nodejs") {
+    const { reportError } = await import("./instrumentation-node");
+    await reportError(err, { source: `web.${context.routeType}`, route: context.routePath, method: request.method });
+  }
+}

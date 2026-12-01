@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bookmark, Check, Heart, MessageCircle, Send, Trash2 } from "lucide-react";
+import { ReportDialog } from "@/components/ReportDialog";
 
 interface CommentItem {
   id: string;
@@ -12,6 +13,7 @@ interface CommentItem {
   authorHandle: string;
   authorName: string;
   canDelete: boolean;
+  canReport?: boolean;
 }
 
 /** Caption shape written by the composer for "bought elsewhere" reviews: "[4/5 · Store] Item — Title". */
@@ -31,6 +33,7 @@ export function SocialPostActions({
   initialSaved = false,
   signedIn,
   defaultOpenComments = false,
+  isOwn = false,
 }: {
   postId: string;
   caption: string;
@@ -41,6 +44,8 @@ export function SocialPostActions({
   initialSaved?: boolean;
   signedIn: boolean;
   defaultOpenComments?: boolean;
+  /** The viewer wrote this post: no report button. */
+  isOwn?: boolean;
 }) {
   const router = useRouter();
   const [liked, setLiked] = useState(initialLiked);
@@ -260,6 +265,10 @@ export function SocialPostActions({
           </button>
         </div>
 
+        <div className="flex items-center gap-1">
+        {!isOwn && (
+          <ReportDialog compact target="post" endpoint={`/api/posts/${encodeURIComponent(postId)}/reports`} reviewId={postId} reviewTitle={`@${authorHandle}'s post`} signedIn={signedIn} loginHref="/login" />
+        )}
         <button
           type="button"
           onClick={onToggleSave}
@@ -270,6 +279,7 @@ export function SocialPostActions({
         >
           <Bookmark aria-hidden="true" className={`h-5 w-5 ${saved ? "fill-current text-link" : ""}`} strokeWidth={1.8} />
         </button>
+        </div>
       </div>
 
       {/* Experience posts ("bought elsewhere" reviews from the composer) are clearly told apart from checked product reviews. */}
@@ -317,6 +327,10 @@ export function SocialPostActions({
                     </Link>
                     <span>{c.body}</span>
                   </p>
+                  <span className="flex shrink-0 items-center">
+                  {c.canReport && (
+                    <ReportDialog compact target="comment" endpoint={`/api/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(c.id)}/reports`} reviewId={c.id} reviewTitle={`@${c.authorHandle}'s comment`} signedIn={signedIn} loginHref="/login" />
+                  )}
                   {c.canDelete && (
                     <button
                       type="button"
@@ -327,6 +341,7 @@ export function SocialPostActions({
                       <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
                     </button>
                   )}
+                  </span>
                 </li>
               ))}
             </ul>

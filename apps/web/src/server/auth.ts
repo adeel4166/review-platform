@@ -6,6 +6,7 @@ import { hashPassword, verifyPassword } from "@rp/db";
 import { db } from "./db";
 import { loginInput } from "./validation";
 import { claimSuccessor, createSession, sessionVerdict, TOUCH_INTERVAL_MS } from "./user-sessions";
+import { resolveGoogleUser, type GoogleProfile } from "./google-auth";
 
 export type AppRole = "user" | "moderator" | "senior_moderator" | "admin" | "super_admin";
 
@@ -107,9 +108,22 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
       : []),
   ],
   callbacks: {
+    // Google: only a Google-verified email of an ACTIVE (or new) account may sign in (server/google-auth.ts).
+    async signIn({ account, profile }) {
+      if (account?.provider !== "google") return true;
+      return !!(await resolveGoogleUser(db as never, profile as GoogleProfile));
+    },
     // Runs on every session read: re-check the account so bans/role changes apply immediately (ADR-0002 req. 1).
     // Only `token` and the sign-in `user` are read: the `session` argument of an "update" trigger is client-controlled.
-    jwt: ({ token, user }) => refreshJwt(token, user as { id?: string; sessionVersion?: number } | undefined),
+    async jwt({ token, user, account, profile }) {
+      // A Google sign-in carries Google's user id; swap it for our own user (created or linked by verified email).
+      if (account?.provider === "google") {
+        const mapped = await resolveGoogleUser(db as never, profile as GoogleProfile);
+        if (!mapped) return null;
+        return refreshJwt(token, mapped);
+      }
+      return refreshJwt(token, user as { id?: string; sessionVersion?: number } | undefined);
+    },
     session({ session, token }) {
       if (token.pnd) return { expires: session.expires, pending: true } as unknown as typeof session;
       session.user.id = token.sub as string;

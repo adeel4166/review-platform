@@ -32,7 +32,13 @@ export default function PrivacyPage() {
       </section>
       <section>
         <h2>Cookies</h2>
-        <p>We use only the cookies needed to keep you signed in and protect forms. We do not use advertising cookies.</p>
+        <p>We use only what the site needs to work, so we do not show a consent banner:</p>
+        <ul>
+          <li>Sign-in cookies that keep you logged in and protect forms against cross-site attacks (deleted when you sign out or they expire).</li>
+          <li>Storage in your own browser for things you asked for: your recent searches and the reviews you saved on this device. You can clear it in your browser settings.</li>
+          <li>When it is switched on, a bot check from Cloudflare Turnstile on sign-up and posting forms, used only to stop automated abuse.</li>
+        </ul>
+        <p>We do not use advertising, analytics or social-media tracking cookies. If we ever add any, we will ask for your consent first and let you refuse as easily as you accept.</p>
       </section>
       <section>
         <h2>Your choices and rights</h2>

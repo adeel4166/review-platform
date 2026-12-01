@@ -1,4 +1,5 @@
-import { limitReviewWrite } from "@/server/ratelimit";
+import { ipOf, limitReviewWrite } from "@/server/ratelimit";
+import { verifyTurnstile } from "@/server/turnstile";
 import { db } from "@/server/db";
 import { getStorage } from "@/server/storage";
 import { handle, json, readJson } from "@/server/http";
@@ -21,6 +22,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     await limitReviewWrite(req, actor.id);
     const id = idParam.parse((await ctx.params).id);
     const input = reviewInput.parse(await readJson(req));
+    await verifyTurnstile(input.captchaToken, ipOf(req));
     return json(await createReview(db, actor.id, id, input), 201);
   });
 }

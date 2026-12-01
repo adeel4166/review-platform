@@ -1,4 +1,5 @@
-import { limitRegister } from "@/server/ratelimit";
+import { ipOf, limitRegister } from "@/server/ratelimit";
+import { verifyTurnstile } from "@/server/turnstile";
 import { hashPassword } from "@rp/db";
 import { db } from "@/server/db";
 import { handle, json, readJson } from "@/server/http";
@@ -12,6 +13,7 @@ export async function POST(req: Request) {
   return handle(async () => {
     await limitRegister(req); // before the argon2 hash (SEC-03)
     const input = registerInput.parse(await readJson(req));
+    await verifyTurnstile(input.captchaToken, ipOf(req));
     return json(await registerAccount(db as never, input, hashPassword), 202);
   });
 }

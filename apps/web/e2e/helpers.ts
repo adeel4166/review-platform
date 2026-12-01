@@ -43,7 +43,7 @@ export function newUser(tag = uniqueTag()): TestUser {
 /** Creates an account through the public registration API (there is no registration page yet). */
 export async function registerUser(request: APIRequestContext, user: TestUser = newUser()): Promise<TestUser> {
   const res = await request.post("/api/auth/register", {
-    data: { email: user.email, password: user.password, handle: user.handle, displayName: user.displayName },
+    data: { email: user.email, password: user.password, handle: user.handle, displayName: user.displayName, acceptTerms: true },
   });
   expect(res.status(), await res.text()).toBe(202); // generic register response (SEC-05)
   return user;

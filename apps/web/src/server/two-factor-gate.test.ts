@@ -35,6 +35,8 @@ const PUBLIC = new Set([
   "auth/password-reset/request/route.ts:POST", "auth/password-reset/confirm/route.ts:POST",
   // Payment-provider webhook: authenticated by the provider's HMAC signature over the raw body, never by a session.
   "billing/safepay/webhook/route.ts:POST",
+  // DSA Art. 16 notice form: anyone, also without an account, can report illegal content (rate-limited per IP).
+  "notices/route.ts:POST",
 ]);
 /** Handled by Auth.js itself (sign out / session marker / credentials sign-in). */
 const AUTHJS = new Set(["auth/[...nextauth]/route.ts:GET", "auth/[...nextauth]/route.ts:POST"]);
