@@ -1,0 +1,68 @@
+# Mobile API (naye read-only GET endpoints)
+
+Flutter models inhi shapes se banenge. Sab additive hain; web ka behaviour nahi badla. Helpers `apps/web/src/server/` mein hain.
+
+## Common
+
+- **Auth:** NextAuth JWT cookie (`/api/auth/csrf` phir `/api/auth/callback/credentials`). "Optional" ka matlab: login ke baghair bhi chalta hai, login ho to `viewer` fields bhar jaate hain.
+- **Error body:** `{ "error": { "code", "message" } }`. Codes: `unauthenticated` (401), `validation_error` (400), `not_found` (404), `second_factor_pending`, rate limit (429).
+- **Dates:** ISO string (`createdAt`), ya epoch ms jahan `before`/`nextBefore` cursor ho.
+- **Media URLs:** server resolve karke poora URL deta hai (`mediaUrl`, `thumbUrl`); app ko kuch banana nahi.
+- **Private endpoints** `Cache-Control: private, no-store` dete hain.
+
+## Endpoints
+
+| Endpoint | Auth | Source |
+|---|---|---|
+| `GET /api/feed?filter=all\|following\|media\|reviews&before=<ms>` | optional (`following` ke liye zaroori, warna 401) | `server/feed.ts` |
+| `GET /api/posts/[id]` | optional | `server/post-detail.ts` |
+| `GET /api/me/bookmarks` | zaroori | `server/my-library.ts` |
+| `GET /api/me/submissions` | zaroori | `server/my-library.ts` |
+| `GET /api/users/[handle]/posts?type=posts\|reels` | optional | `server/profile-posts.ts` |
+| `GET /api/home` | optional | `server/home.ts` |
+| `GET /api/products/[id]/context` | optional | `server/product-context.ts` |
+| `GET /api/sellers/[sellerId]` | zaroori, seller member/staff | `server/seller-hub.ts` |
+| `GET /api/sellers/[sellerId]/analytics` | zaroori, seller member/staff | `server/seller-hub.ts` |
+| `GET /api/categories` | public | `server/home-stats.ts` |
+| `GET /api/reviews/[id]` | zaroori, sirf author | `server/reviews.ts` |
+| `GET /api/decisions/[id]` | zaroori, sirf content ka author (warna 404) | `server/m6-ui.ts` (`getDecisionNotice`) |
+| `GET /api/me/sellers` | zaroori | `server/seller-views.ts` (`listMySellers`) |
+| `POST /api/me/devices` | zaroori | `server/devices.ts` (T40, FCM token register; body `{token, platform:"android", locale?}`) |
+| `DELETE /api/me/devices` | zaroori | `server/devices.ts` (sign-out par `{token}`) |
+| `POST /api/auth/callback/google-mobile` | public (Auth.js) | `server/google-mobile.ts` (T41; form `csrfToken`, `idToken`, `json=true`) |
+
+## Response shapes
+
+**Feed** (page size 15): `{ items: [{type:"POST", post} | {type:"REVIEW", review}], nextBefore }`. `nextBefore` null ho to aakhri page. `following` filter signed-out ko 401. Galat filter 400.
+
+**Post detail:** `{ post: { id, kind, caption, mediaUrl, likesCount, commentsCount, createdAt, author, viewer:{liked, saved, followId, isOwn} } }`. Na milne par 404 `not_found`.
+
+**Bookmarks:** `{ items: [{ id, kind, caption, mediaUrl, thumbUrl, likesCount, commentsCount, author }] }`.
+
+**Submissions:** `{ reviews: [{ id, rating, title, status, verified, createdAt, product }], decisions: [{ id, title, kind, holdExpiresAt }] }`.
+
+**Profile posts:** `{ items: [{ id, kind, caption, mediaUrl, thumbUrl, width, height, likesCount, commentsCount, createdAt }] }`. `type` galat ho to 400 `validation_error`. Profile header `/api/users/[handle]` (mobile ke liye additive fields: `id`, `avatarUrl`, `coverUrl`, `viewer:{signedIn,isSelf,followId,blocked}`; `server/profile-header.ts`), reviews tab `/api/users/[handle]/reviews`, saved tab `/api/me/bookmarks`.
+
+**Home:** `{ categories: [{ id, slug, name, count }], trending: [product...], stats, suggestedCreators: [{ id, handle, displayName, postsCount, reviewsCount }] }`. `suggestedCreators` sirf login par bharta hai (5 tak, jinhe follow nahi kiya).
+
+**Product context:** `{ seller: {name, slug} | null, storePlatform, price: {label, updatedAt}, buy: {path, isAmazon, affiliate} | null, viewer: {signedIn, canReview, existingReviewId, pendingReview} }`. Product ACTIVE na ho to 404. `buy.path` = `/api/products/<id>/go` (redirect). `GET /api/products/[id]` mein aiSummary, ratingHistogram, gallery pehle se hain.
+
+**Seller hub:** `{ seller: {id, slug, name, status, verifiedDomain, verified}, role, canManage, canRemove, openClaim, members: [{userId, role, handle, displayName}], invitations: [{id, email, role, expiresAt}], products: [{id, slug, name, description, categoryName, status, ratingAverage, reviewCount, purchaseUrl, storePlatform, priceLabel, outboundClicks, thumbUrl, createdAt}] (100 tak), reviews: [{id, rating, title, body, publishedAt, verifiedPurchaseAt, author:{handle, displayName}, product:{slug, name}}] (30 tak), kpis: {products, clicks, reviews, averageRating|null}, starCounts: [{star, count}] (5..1), amazonImport }`. Member/staff ke ilawa sab ko 404 (seller ka wajood nahi batata).
+
+**Seller analytics:** `{ seller: {id, name}, plan: "FREE"|"PRO", planUntil|null, planRequested, isOwner, totals: {products, reviews, averageRating|null, verifiedShare|null, clicks}, daily: [{day, clicks, reviews}] | null, perProduct: [{id, name, slug, status, rating, reviews, reviews30, clicks, clicks30}] | null }`. `daily` / `perProduct` sirf Pro par, warna null. App mein payment UI nahi: upgrade web par hoga.
+
+**Categories:** `{ categories: [{ id, slug, name, count }] }` (200 tak, count = ACTIVE products, bade pehle). `GET /api/products?category=<slug>` ke saath filter.
+
+**Decision notice:** `{ id, title|null, product:{name,slug}|null, kind, source, notReviewedInTime, publicReason|null, decidedAt, holdExpiresAt, appealableUntil, canAppeal, appealClosed, strike, appealId|null, appealStatus|null }`. Wahi data jo web `/decisions/[id]` dikhata hai.
+
+**My sellers:** `{ sellers: [{ id, name, slug, status, closedAt, role }] }` (band sellers nahi).
+
+**Push (T40):** `POST /api/me/devices` -> `{ ok: true }` (10 devices tak; token dusre user ka ho to is user par move). Worker `push.ts` har 15s naye notifications (15 min se purane nahi) FCM HTTP v1 se bhejta hai: `notification {title, body}` (en/ur, token ke locale se) + `data {notificationId, type, entityType?, entityId?}`. IN_APP preference band ho to push nahi. Env `FCM_PROJECT_ID/FCM_CLIENT_EMAIL/FCM_PRIVATE_KEY`; khali = push band. Migration `20270517000000_device_push_tokens` (`device_push_tokens` table + `notifications.pushedAt`, purani rows pushed mark).
+
+**Google login (T41):** app `google_sign_in` se ID token leti hai (serverClientId = `AUTH_GOOGLE_ID`), phir credentials jaisa flow: `/api/auth/csrf` -> `POST /api/auth/callback/google-mobile` -> `/api/auth/session`. Token RS256 (Google JWKS), iss, aud (`AUTH_GOOGLE_ID` + `AUTH_GOOGLE_MOBILE_AUDIENCES`), exp check; phir web wala `resolveGoogleUser`. 2FA wala user `second_factor_pending` paata hai.
+
+**Own review:** `{ review: { id, productId, rating, title, body, status, currentVersion, publishedVersion, incentive, createdAt, updatedAt, product:{slug,name}, editable } }`. Edit: `PATCH /api/reviews/[id]` with `expectedVersion: currentVersion` (409 `version_conflict` par dobara load karein). `editable` false ho to REJECTED/REMOVED.
+
+## Testing note
+
+Vitest (T16): 69 files mein se 67 pass. `m4-gate` (2) aur `m6-gate` (8) ke 10 failures Windows path bug lagte hain (m6 mein `C:\C:\...` doubled path; m4 mein route files ka khali read); git na hone ki wajah se purani baseline se verify nahi kiya. `two-factor-gate` ke 5 failures mere naye public routes ki wajah se the, `PUBLIC` list mein add karke theek kiye. `pnpm typecheck` script Windows par `/dev/null` se fail hota hai; direct `tsc -p .` chalayein (web aur worker 0 errors).

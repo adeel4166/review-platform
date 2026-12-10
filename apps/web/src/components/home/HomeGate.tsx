@@ -6,12 +6,14 @@ import type { T } from "@/i18n/format";
 import { getT } from "@/i18n/server";
 import { db } from "@/server/db";
 import { listCategoryCounts } from "@/server/home-stats";
+import { listSuggestedCreators } from "@/server/home";
 import { listProducts } from "@/server/products";
 import { getImageResolver } from "@/server/storage";
 import { Stars } from "../Stars";
 import { Avatar } from "../ui/Avatar";
 import { PostFollowButton } from "./PostFollowButton";
 import { SocialFeed, type FeedFilter } from "./SocialFeed";
+import { cached } from "@/server/ttl-cache";
 
 /** Signed-out hero: says what the platform is and offers sign-up, above the public feed (no login wall). */
 async function GuestHero() {
@@ -78,8 +80,8 @@ export async function HomeGate({ searchParams }: { searchParams?: Promise<{ feed
   if (!session?.user?.id) {
     const guestFeed: FeedFilter = sp.feed === "media" || sp.feed === "reviews" ? sp.feed : "all";
     const [categories, trendingRes] = await Promise.all([
-      listCategoryCounts(db, 8),
-      listProducts(db, { page: 1, pageSize: 4, sort: "top" }, getImageResolver()).catch(() => ({ items: [] })),
+      cached("home:categories", 60_000, () => listCategoryCounts(db, 8)),
+      cached("home:trending", 60_000, () => listProducts(db, { page: 1, pageSize: 4, sort: "top" }, getImageResolver())).catch(() => ({ items: [] })),
     ]);
     return (
       <div className="mx-auto max-w-[1180px] px-3 py-4 sm:px-4 md:px-6 md:py-8 lg:px-8">
@@ -105,26 +107,14 @@ export async function HomeGate({ searchParams }: { searchParams?: Promise<{ feed
     db.user.findUnique({ where: { id: viewerId }, select: { handle: true, displayName: true } }).catch(() => null),
     db.follow.findMany({ where: { followerId: viewerId, targetType: "USER" }, select: { followedUserId: true } }).catch(() => []),
     db.socialPostBookmark.count({ where: { userId: viewerId } }).catch(() => 0),
-    listCategoryCounts(db, 8),
+    cached("home:categories", 60_000, () => listCategoryCounts(db, 8)),
     db.sellerMember.findFirst({ where: { userId: viewerId }, select: { sellerId: true } }).catch(() => null),
-    listProducts(db, { page: 1, pageSize: 4, sort: "top" }, getImageResolver()).catch(() => ({ items: [] })),
+    cached("home:trending", 60_000, () => listProducts(db, { page: 1, pageSize: 4, sort: "top" }, getImageResolver())).catch(() => ({ items: [] })),
   ]);
   const trending = trendingRes.items;
 
   const followedIds = myFollows.map((f) => f.followedUserId).filter((id): id is string => !!id);
-  const suggestedCreators = await db.user
-    .findMany({
-      where: { status: "ACTIVE", id: { notIn: [viewerId, ...followedIds] } },
-      orderBy: { createdAt: "desc" },
-      take: 5,
-      select: {
-        id: true,
-        handle: true,
-        displayName: true,
-        _count: { select: { socialPosts: true, reviews: true } },
-      },
-    })
-    .catch(() => []);
+  const suggestedCreators = await listSuggestedCreators(db, viewerId, followedIds);
 
   const viewerName = viewerRow?.displayName ?? session.user.name ?? "Me";
 

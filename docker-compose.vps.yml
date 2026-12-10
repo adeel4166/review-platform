@@ -48,6 +48,8 @@ services:
       # Optional: "Continue with Google" (both set = the button appears; redirect URI https://DOMAIN/api/auth/callback/google)
       AUTH_GOOGLE_ID: ${AUTH_GOOGLE_ID:-}
       AUTH_GOOGLE_SECRET: ${AUTH_GOOGLE_SECRET:-}
+      # T41 Android app Google login: extra accepted ID-token audiences (AUTH_GOOGLE_ID is always accepted)
+      AUTH_GOOGLE_MOBILE_AUDIENCES: ${AUTH_GOOGLE_MOBILE_AUDIENCES:-}
       # Optional: Cloudflare Turnstile bot check on sign-up, posts, reviews and notices (both set = on)
       TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
@@ -72,6 +74,10 @@ services:
       MODERATION_BLOCKLIST: ${MODERATION_BLOCKLIST:-}
       MODERATION_BAD_URL_HOSTS: ${MODERATION_BAD_URL_HOSTS:-}
       SENTRY_DSN: ${SENTRY_DSN:-}
+      # T40 mobile push (Firebase service account; all three set = push on)
+      FCM_PROJECT_ID: ${FCM_PROJECT_ID:-}
+      FCM_CLIENT_EMAIL: ${FCM_CLIENT_EMAIL:-}
+      FCM_PRIVATE_KEY: ${FCM_PRIVATE_KEY:-}
 
   worker-media:
     environment:

@@ -7,6 +7,7 @@ import { db } from "./db";
 import { loginInput } from "./validation";
 import { claimSuccessor, createSession, sessionVerdict, TOUCH_INTERVAL_MS } from "./user-sessions";
 import { resolveGoogleUser, type GoogleProfile } from "./google-auth";
+import { googleMobileAudiences, verifyGoogleIdToken } from "./google-mobile";
 
 export type AppRole = "user" | "moderator" | "senior_moderator" | "admin" | "super_admin";
 
@@ -48,6 +49,16 @@ export async function authorizeCredentials(raw: unknown) {
   if (user.status !== "ACTIVE") return null;
   await db.user.update({ where: { id: user.id }, data: { lastLoginAt: systemClock.now() } });
   return { id: user.id, email: user.email, name: user.displayName, sessionVersion: sessionVersion(user.emailVerifiedAt) };
+}
+
+/** T41: a verified Google ID token from the app -> our user (same mapping and refusals as the web Google flow). */
+export async function authorizeGoogleIdToken(raw: unknown) {
+  const profile = await verifyGoogleIdToken((raw as { idToken?: unknown } | null)?.idToken, { audiences: googleMobileAudiences() });
+  if (!profile) return null;
+  const mapped = await resolveGoogleUser(db as never, profile);
+  if (!mapped) return null;
+  await db.user.update({ where: { id: mapped.id }, data: { lastLoginAt: systemClock.now() } });
+  return { id: mapped.id, sessionVersion: mapped.sessionVersion };
 }
 
 /** Claims carried by the JWT. Only `sub`, `sid` and `sv` are identity; the rest is re-derived from the database on every read. */
@@ -105,6 +116,10 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
     Credentials({ credentials: { email: {}, password: {} }, authorize: authorizeCredentials }),
     ...(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET
       ? [Google({ clientId: process.env.AUTH_GOOGLE_ID, clientSecret: process.env.AUTH_GOOGLE_SECRET })]
+      : []),
+    // T41: Android app. POST /api/auth/callback/google-mobile with `idToken` (from google_sign_in) + csrfToken, like credentials.
+    ...(googleMobileAudiences().length
+      ? [Credentials({ id: "google-mobile", name: "Google (app)", credentials: { idToken: {} }, authorize: authorizeGoogleIdToken })]
       : []),
   ],
   callbacks: {

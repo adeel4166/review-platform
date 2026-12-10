@@ -163,6 +163,21 @@ export async function updateOwnReview(db: Db, userId: string, reviewId: string, 
   return editOwnReview(db, userId, reviewId, { expectedVersion: cur.currentVersion, ...patch });
 }
 
+/** The author's own review in full (any status but DELETED), for the edit form. `currentVersion` is the `expectedVersion` of the next edit. Others get the same 404 as a missing review. */
+export async function getOwnReview(db: Db, userId: string, reviewId: string) {
+  const r = await db.review.findFirst({
+    where: { id: reviewId, authorId: userId, status: { not: "DELETED" } },
+    select: { ...ownSelect, product: { select: { slug: true, name: true } } },
+  });
+  if (!r) throw new HttpError(404, "not_found", "Review not found");
+  return {
+    ...r,
+    createdAt: r.createdAt.toISOString(),
+    updatedAt: r.updatedAt.toISOString(),
+    editable: r.status !== "REJECTED" && r.status !== "REMOVED",
+  };
+}
+
 /** Author and staff only (the public route never includes revisions). A non-author gets the same 404 as a missing review. */
 export async function listRevisions(db: Db, actor: Actor, reviewId: string) {
   const staff = actor.role === "admin" || actor.role === "super_admin";

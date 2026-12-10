@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { ArrowUpRight, BadgeCheck, BookOpen, Camera, Compass, Dumbbell, Film, Headphones, Home, ImagePlus, Laptop, Layers, PenLine, Scale, ShieldCheck, Sparkles, Star, Watch } from "lucide-react";
-import { cloudinaryDeliveryUrl, productImageUrl } from "@rp/core";
+import { productImageUrl } from "@rp/core";
 import { getT } from "@/i18n/server";
 import { db } from "@/server/db";
+import { loadFeed, mediaUrlFor, type FeedFilter } from "@/server/feed";
 import { getImageResolver } from "@/server/storage";
 import { listCategoryCounts } from "@/server/home-stats";
 import { Avatar } from "../ui/Avatar";
@@ -24,7 +25,7 @@ function ringIcon(slug: string) {
   return Layers;
 }
 
-export type FeedFilter = "all" | "following" | "media" | "reviews";
+export type { FeedFilter };
 
 export async function SocialFeed({
   viewerId = null,
@@ -42,101 +43,13 @@ export async function SocialFeed({
 }) {
   const t = await getT();
   const resolver = getImageResolver();
-  const followWhere = filter === "following" ? { authorId: { in: followedIds.length ? followedIds : ["__none__"] } } : {};
 
-  const [cats, socialPosts, reviews] = await Promise.all([
+  const [cats, feed] = await Promise.all([
     listCategoryCounts(db, 10),
-    filter === "reviews"
-      ? Promise.resolve([])
-      : db.socialPost
-          .findMany({
-            where: { status: "PUBLISHED", author: { status: "ACTIVE" }, ...followWhere, ...(before ? { createdAt: { lt: new Date(before) } } : {}) },
-            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-            take: FEED_PAGE + 1,
-            select: {
-              id: true,
-              authorId: true,
-              kind: true,
-              caption: true,
-              mediaKey: true,
-              likesCount: true,
-              commentsCount: true,
-              createdAt: true,
-              author: { select: { handle: true, displayName: true, trustBand: true } },
-            },
-          })
-          .catch(() => []),
-    filter === "media"
-      ? Promise.resolve([])
-      : db.review
-          .findMany({
-            where: { status: "PUBLISHED", ...followWhere, ...(before ? { publishedAt: { lt: new Date(before) } } : {}) },
-            orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
-            take: FEED_PAGE + 1,
-            select: {
-              id: true,
-              rating: true,
-              title: true,
-              body: true,
-              publishedAt: true,
-              verifiedPurchaseAt: true,
-              verifiedBuyer: true,
-              helpfulCount: true,
-              author: { select: { handle: true, displayName: true, trustBand: true } },
-              media: {
-                where: { status: "READY", bucket: "PUBLIC" },
-                orderBy: { createdAt: "asc" },
-                take: 1,
-                select: { kind: true, mediumKey: true, thumbKey: true, videoKey: true },
-              },
-              product: {
-                select: {
-                  id: true,
-                  slug: true,
-                  name: true,
-                  brandName: true,
-                  category: { select: { name: true } },
-                  images: { where: { publishedAt: { not: null } }, orderBy: [{ isPrimary: "desc" }, { position: "asc" }], take: 1, select: { publicId: true, format: true, alt: true } },
-                },
-              },
-            },
-          })
-          .catch(() => []),
+    loadFeed(db, { viewerId, filter, before, followedIds }),
   ]);
-
-  const postIds = socialPosts.map((p) => p.id);
-  const authorIds = Array.from(new Set(socialPosts.map((p) => p.authorId).filter((id) => id !== viewerId)));
-  const [viewerLikes, viewerBookmarks, viewerFollows] = viewerId
-    ? await Promise.all([
-        postIds.length
-          ? db.socialPostLike.findMany({ where: { userId: viewerId, postId: { in: postIds } }, select: { postId: true } }).catch(() => [])
-          : Promise.resolve([]),
-        postIds.length
-          ? db.socialPostBookmark.findMany({ where: { userId: viewerId, postId: { in: postIds } }, select: { postId: true } }).catch(() => [])
-          : Promise.resolve([]),
-        authorIds.length
-          ? db.follow.findMany({ where: { followerId: viewerId, targetType: "USER", followedUserId: { in: authorIds } }, select: { id: true, followedUserId: true } }).catch(() => [])
-          : Promise.resolve([]),
-      ])
-    : [[], [], []];
-  const likedSet = new Set(viewerLikes.map((l) => l.postId));
-  const savedSet = new Set(viewerBookmarks.map((b) => b.postId));
-  const followByAuthor = new Map(viewerFollows.filter((f) => f.followedUserId).map((f) => [f.followedUserId!, f.id]));
-
-  const merged = [
-    ...socialPosts.map((p) => ({ type: "POST" as const, sortAt: p.createdAt.getTime(), post: p })),
-    ...reviews.map((r) => ({ type: "REVIEW" as const, sortAt: r.publishedAt ? r.publishedAt.getTime() : 0, review: r })),
-  ].sort((a, b) => b.sortAt - a.sortAt);
-  const feedItems = merged.slice(0, FEED_PAGE);
-  // Cursor for the next page: the oldest item shown. Present only when more items exist beyond this page.
-  const nextBefore = merged.length > FEED_PAGE ? feedItems[feedItems.length - 1]?.sortAt : undefined;
+  const { items: feedItems, nextBefore, likedSet, savedSet, followByAuthor } = feed;
   const olderHref = nextBefore ? `/?${new URLSearchParams({ ...(filter !== "all" ? { feed: filter } : {}), before: String(nextBefore) }).toString()}` : null;
-
-  const cloud = process.env.MEDIA_PUBLIC_STORE === "cloudinary" ? process.env.CLOUDINARY_CLOUD_NAME?.trim() : undefined;
-  const mediaUrlFor = (k: string | null | undefined) => {
-    if (!k) return null;
-    return cloud ? cloudinaryDeliveryUrl(cloud, k) : `${(process.env.MEDIA_PUBLIC_BASE_URL ?? "").replace(/\/+$/, "")}/${k}`;
-  };
 
   const highlights = [
     { href: "/products", label: t("feed.explore"), icon: Compass, accent: true },
@@ -439,9 +352,6 @@ export async function SocialFeed({
     </div>
   );
 }
-
-/** Items per feed page (posts and reviews merged by date). */
-const FEED_PAGE = 15;
 
 export function SocialFeedFallback() {
   return (

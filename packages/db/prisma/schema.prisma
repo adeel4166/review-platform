@@ -137,6 +137,7 @@ model User {
   blocksMade            UserBlock[]            @relation("Blocker")
   blocksReceived        UserBlock[]            @relation("Blocked")
   notifications         Notification[]         @relation("NotificationRecipient")
+  devicePushTokens      DevicePushToken[]
   notificationPrefs     NotificationPreference[]
   erasureRequest        ErasureRequest?
   createdAt             DateTime               @default(now())
@@ -1704,6 +1705,8 @@ model Notification {
   groupKey    String           @db.VarChar(191)
   readAt      DateTime?        @db.DateTime(3)
   emailedAt   DateTime?        @db.DateTime(3)
+  /// T40: set by the worker push sweep once FCM was tried (or skipped) for this row.
+  pushedAt    DateTime?        @db.DateTime(3)
   createdAt   DateTime         @default(now()) @db.DateTime(3)
 
   recipient User @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
@@ -1711,7 +1714,24 @@ model Notification {
   @@unique([recipientId, groupKey])
   @@index([recipientId, createdAt])
   @@index([recipientId, readAt])
+  @@index([pushedAt, createdAt])
   @@map("notifications")
+}
+
+/// T40: FCM registration tokens of the mobile app. One token belongs to one user (re-registering moves it).
+model DevicePushToken {
+  id         String   @id @default(cuid())
+  userId     String
+  token      String   @unique @db.VarChar(512)
+  platform   String   @db.VarChar(16)
+  locale     String?  @db.VarChar(8)
+  createdAt  DateTime @default(now()) @db.DateTime(3)
+  lastSeenAt DateTime @default(now()) @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("device_push_tokens")
 }
 
 model NotificationPreference {
