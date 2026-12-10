@@ -30,6 +30,7 @@ Flutter models inhi shapes se banenge. Sab additive hain; web ka behaviour nahi 
 | `POST /api/me/devices` | zaroori | `server/devices.ts` (T40, FCM token register; body `{token, platform:"android", locale?}`) |
 | `DELETE /api/me/devices` | zaroori | `server/devices.ts` (sign-out par `{token}`) |
 | `POST /api/auth/callback/google-mobile` | public (Auth.js) | `server/google-mobile.ts` (T41; form `csrfToken`, `idToken`, `json=true`) |
+| `GET /api/sellers/by-slug/[slug]` | public | `server/seller-views.ts` (`getPublicSeller`; brand page, 404 `not_found`) |
 
 ## Response shapes
 
@@ -66,3 +67,5 @@ Flutter models inhi shapes se banenge. Sab additive hain; web ka behaviour nahi 
 ## Testing note
 
 Vitest (T16): 69 files mein se 67 pass. `m4-gate` (2) aur `m6-gate` (8) ke 10 failures Windows path bug lagte hain (m6 mein `C:\C:\...` doubled path; m4 mein route files ka khali read); git na hone ki wajah se purani baseline se verify nahi kiya. `two-factor-gate` ke 5 failures mere naye public routes ki wajah se the, `PUBLIC` list mein add karke theek kiye. `pnpm typecheck` script Windows par `/dev/null` se fail hota hai; direct `tsc -p .` chalayein (web aur worker 0 errors).
+
+**Public seller:** `{ seller: { id, slug, name, description, websiteUrl, status, verifiedDomain, products: [{ id, slug, name }] } }`. `verifiedDomain` sirf VERIFIED seller ke liye; `Cache-Control: no-store`.
