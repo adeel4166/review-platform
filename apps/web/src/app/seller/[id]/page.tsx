@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { sellerHasAccess } from "@/server/billing/service";
 import { notFound, redirect } from "next/navigation";
 import {
   BadgeCheck,
@@ -51,6 +52,8 @@ export default async function SellerDashboardPage({
   if (!s?.user?.id) redirect(`/login?callbackUrl=${encodeURIComponent(`/seller/${id}`)}`);
   const d = await getSellerDashboard(db, { id: s.user.id, role: s.user.role }, id);
   if (!d) notFound();
+  // The Seller Hub is for paying businesses: no active subscription -> Billing.
+  if (!(await sellerHasAccess(db, { id: s.user.id, role: s.user.role }, id))) redirect(`/seller/${id}/billing`);
 
   const view: HubView =
     sp.view === "products" || sp.view === "reviews" || sp.view === "team" ? sp.view : "overview";

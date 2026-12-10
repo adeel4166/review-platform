@@ -34,9 +34,10 @@ describe("assertNotProductInsider", () => {
   });
 });
 
-function sellerDb(opts: { status?: string; member?: string | null; suspension?: boolean }) {
+function sellerDb(opts: { status?: string; member?: string | null; suspension?: boolean; plan?: string }) {
   return {
-    seller: { findUnique: vi.fn(async () => (opts.status ? { id: "s1", name: "Shop", status: opts.status } : null)) },
+    // Paying business by default (the Seller Hub needs an active subscription).
+    seller: { findUnique: vi.fn(async () => (opts.status ? { id: "s1", name: "Shop", status: opts.status, plan: opts.plan ?? "PRO", planUntil: null } : null)) },
     sellerMember: { findUnique: vi.fn(async () => (opts.member ? { role: opts.member } : null)) },
     enforcementAction: { findFirst: vi.fn(async () => (opts.suspension ? { id: "e1" } : null)) },
   } as unknown as Db;
@@ -57,6 +58,9 @@ describe("authorizeSellerProducts", () => {
     expect(await code(authorizeSellerProducts(sellerDb({ status: "SUSPENDED", member: "OWNER" }), user, "s1"))).toBe("SELLER_SUSPENDED");
     expect(await code(authorizeSellerProducts(sellerDb({ status: "VERIFIED", member: "OWNER", suspension: true }), user, "s1"))).toBe("SELLER_SUSPENDED");
     expect(await code(authorizeSellerProducts(sellerDb({ status: "CLOSED", member: "OWNER" }), user, "s1"))).toBe("SELLER_CLOSED");
+  });
+  it("a business without an active subscription gets 402", async () => {
+    expect(await code(authorizeSellerProducts(sellerDb({ status: "VERIFIED", member: "OWNER", plan: "FREE" }), user, "s1"))).toBe("subscription_required");
   });
   it("responders and outsiders are forbidden", async () => {
     expect(await code(authorizeSellerProducts(sellerDb({ status: "VERIFIED", member: "RESPONDER" }), user, "s1"))).toBe("forbidden");

@@ -8,7 +8,8 @@ import { notifyAsker, notifySellerOfQuestion } from "./product-qa";
 
 /**
  * Sprint 1 safety for photo posts, reels and their comments (DSA Art. 16/17, PECA):
- * - new or low-trust authors are pre-moderated (posts start PENDING until a moderator approves them);
+ * - photo posts and reels go live at once; only LOW-trust authors and captions the AI moderation provider does not clear wait
+ *   for a moderator (product Q&A keeps the stricter new-account rule below);
  * - anyone signed in can report a post or comment; enough weighted reports hide it until a moderator decides;
  * - anyone (also without an account) can send a notice about illegal content on any page;
  * - every removal tells the author why (statement of reasons) through a notification.
@@ -28,14 +29,18 @@ export function initialPostStatus(author: { trustBand: string }, publishedPosts:
   return "PUBLISHED";
 }
 
+/** Photo posts and reels (owner decision, Dec 2026): no approval queue, except for LOW-trust authors. Reviews stay strict. */
+export function initialSocialPostStatus(author: { trustBand: string }): PostStatusDecision {
+  return author.trustBand === "LOW" ? "PENDING" : "PUBLISHED";
+}
+
 /**
- * Status for a new post: the trust rule above, then (when a real AI moderation provider is configured) the caption is classified
+ * Status for a new post: the social rule above, then (when a real AI moderation provider is configured) the caption is classified
  * and anything that is not a confident "clean" waits for a human. Provider errors never block a trusted author's post.
  */
 export async function decideNewPostStatus(db: Db, authorId: string, caption: string): Promise<PostStatusDecision> {
   const author = await db.user.findUnique({ where: { id: authorId }, select: { trustBand: true } });
-  const published = await db.socialPost.count({ where: { authorId, status: "PUBLISHED" } });
-  const base = initialPostStatus({ trustBand: author?.trustBand ?? "NEW" }, published);
+  const base = initialSocialPostStatus({ trustBand: author?.trustBand ?? "NEW" });
   if (base === "PENDING" || caption.trim().length < 3) return base;
   const name = process.env.MODERATION_PROVIDER;
   if (!name || name === "mock" || !process.env.MODERATION_API_KEY) return base;

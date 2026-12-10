@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@node-rs/argon2": "^2.2.2",
+    "@paddle/paddle-js": "^1.6.6",
     "@rp/core": "workspace:*",
     "@rp/db": "workspace:*",
     "cheerio": "^1.1.2",

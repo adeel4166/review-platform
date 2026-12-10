@@ -48,7 +48,12 @@ export async function ReviewCard({ review: r, replyBox, ownBox, viewer }: { revi
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-text-muted">
         <Avatar name={r.author.displayName} size="sm" />
         <span className="font-medium text-text">{r.author.displayName}</span>
-        {(r.verifiedPurchaseAt || r.verifiedBuyer) && <VerifiedBadge method={r.verificationMethod} />}
+        {(r.verifiedPurchaseAt || r.verifiedBuyer) ? <VerifiedBadge method={r.verificationMethod} /> : (
+          // Omnibus Directive / UK DMCC: say plainly when a review is not a checked purchase, and how reviews are checked.
+          <span data-testid="unverified-label" className="inline-flex items-center gap-1 rounded-full bg-bg-subtle px-2 py-0.5 text-xs font-medium text-text-muted">
+            {t("review.unverified")} · <a href="/trust/how-reviews-work" className="text-link underline">{t("review.howChecked")}</a>
+          </span>
+        )}
         {date && <time dateTime={date}>{date}</time>}
         {r.editedAt && <span data-testid="edited-indicator">· {t("review.edited")}</span>}
       </div>

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { initialPostStatus, resolveNoticeUrl, createSocialReport, AUTO_HIDE_WEIGHT, noticeInput } from "./social-moderation";
+import { initialPostStatus, initialSocialPostStatus, resolveNoticeUrl, createSocialReport, AUTO_HIDE_WEIGHT, noticeInput } from "./social-moderation";
 import { createInviteToken, verifyInviteToken, INVITE_TTL_MS } from "./review-invites";
 import { freeHandle, resolveGoogleUser, verifiedGoogleEmail } from "./google-auth";
 import { verifyTurnstile } from "./turnstile";
@@ -16,6 +16,9 @@ describe("Sprint 1: who is pre-moderated", () => {
     expect(initialPostStatus({ trustBand: "NEW" }, 3)).toBe("PUBLISHED");
     expect(initialPostStatus({ trustBand: "MEDIUM" }, 0)).toBe("PUBLISHED");
     expect(initialPostStatus({ trustBand: "HIGH" }, 0)).toBe("PUBLISHED");
+    // Photo posts and reels: no approval queue for new accounts, LOW trust still waits.
+    expect(initialSocialPostStatus({ trustBand: "NEW" })).toBe("PUBLISHED");
+    expect(initialSocialPostStatus({ trustBand: "LOW" })).toBe("PENDING");
   });
 });
 

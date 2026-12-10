@@ -3,14 +3,13 @@
 # Always used through scripts/vps-deploy.sh (see docs/ops/vps-production.md). Differences from staging:
 #   - HTTPS on YOUR domain via Caddy (always on): https://<DOMAIN> (app) and https://s3.<DOMAIN> (uploads + public media).
 #   - web and MinIO listen on 127.0.0.1 only; the internet reaches them through Caddy on 80/443.
-#   - no demo data, real SMTP for account emails, and every optional feature key (AI import, Cloudinary, Safepay...) is passed through.
+#   - no demo data, real SMTP for account emails, and every optional feature key (AI import, Cloudinary, Paddle...) is passed through.
 # Needs Docker Compose >= 2.24 (`!override` / `!reset`). Every secret is a variable NAME; values live in .env.vps (gitignored, mode 600).
 services:
   web:
     ports: !override ["127.0.0.1:${WEB_PORT:-3000}:3000"]
     environment:
       SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
-      PRO_PLAN_PRICE_LABEL: ${PRO_PLAN_PRICE_LABEL:-}
       MAIL_FROM: ${MAIL_FROM:?}
       # Keyed hash for marketplace order numbers in purchase proofs (the raw number is never stored); without it proofs by order number fail closed.
       ORDER_REF_HMAC_KEYS: ${ORDER_REF_HMAC_KEYS:?}
@@ -39,12 +38,15 @@ services:
       DE_AMAZON_CREDENTIAL_SECRET: ${DE_AMAZON_CREDENTIAL_SECRET:-}
       DE_AMAZON_CREDENTIAL_VERSION: ${DE_AMAZON_CREDENTIAL_VERSION:-}
       DE_AMAZON_PARTNER_TAG: ${DE_AMAZON_PARTNER_TAG:-}
-      # Safepay Pro subscriptions (all four set = "Subscribe with Safepay" appears; otherwise manual "Request Pro" only)
-      SAFEPAY_ENV: ${SAFEPAY_ENV:-}
-      SAFEPAY_SECRET_KEY: ${SAFEPAY_SECRET_KEY:-}
-      SAFEPAY_WEBHOOK_SECRET: ${SAFEPAY_WEBHOOK_SECRET:-}
-      SAFEPAY_PRO_PLAN_ID: ${SAFEPAY_PRO_PLAN_ID:-}
-      SAFEPAY_PRO_PERIOD_DAYS: ${SAFEPAY_PRO_PERIOD_DAYS:-}
+      # Paddle seller subscriptions (all set = checkout on /seller/[id]/billing; otherwise billing shows "not available yet")
+      PADDLE_ENV: ${PADDLE_ENV:-sandbox}
+      PADDLE_API_KEY: ${PADDLE_API_KEY:-}
+      PADDLE_WEBHOOK_SECRET: ${PADDLE_WEBHOOK_SECRET:-}
+      PADDLE_CLIENT_TOKEN: ${PADDLE_CLIENT_TOKEN:-}
+      PADDLE_MONTHLY_PRICE_ID: ${PADDLE_MONTHLY_PRICE_ID:-pri_01m9gv221hc5psh42xv9pdpszg}
+      PADDLE_YEARLY_PRICE_ID: ${PADDLE_YEARLY_PRICE_ID:-pri_01m9gv4naqk9p5s83btxs097ak}
+      AFFILIATE_AMAZON_TAGS: ${AFFILIATE_AMAZON_TAGS:-}
+      GOOGLE_REVIEWS_FEED_TOKEN: ${GOOGLE_REVIEWS_FEED_TOKEN:-}
       # Optional: "Continue with Google" (both set = the button appears; redirect URI https://DOMAIN/api/auth/callback/google)
       AUTH_GOOGLE_ID: ${AUTH_GOOGLE_ID:-}
       AUTH_GOOGLE_SECRET: ${AUTH_GOOGLE_SECRET:-}

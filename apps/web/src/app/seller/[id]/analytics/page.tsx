@@ -3,8 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db";
 import { loadSellerAnalytics } from "@/server/seller-hub";
-import { PlanUpgradeButton } from "@/components/seller/PlanUpgradeButton";
-import { safepayConfig } from "@/server/billing/safepay";
+import { sellerHasAccess } from "@/server/billing/service";
 import { getT } from "@/i18n/server";
 
 export const dynamic = "force-dynamic";
@@ -16,15 +15,15 @@ export async function generateMetadata() {
 const card = "rounded-lg bg-surface p-5 shadow-sm";
 
 /** Business analytics: totals for every plan, 30-day trends and per-product numbers on Pro. Members of the business only. */
-export default async function SellerAnalyticsPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ billing?: string }> }) {
+export default async function SellerAnalyticsPage({ params }: { params: Promise<{ id: string }> }) {
   const t = await getT();
   const { id } = await params;
-  const billing = (await searchParams).billing;
   const s = await auth();
   if (!s?.user?.id) redirect(`/login?callbackUrl=${encodeURIComponent(`/seller/${id}/analytics`)}`);
   const full = await loadSellerAnalytics(db, { id: s.user.id, role: s.user.role }, id);
   if (!full) notFound();
-  const { plan, isOwner, planUntil, planRequested, ...a } = full;
+  if (!(await sellerHasAccess(db, { id: s.user.id, role: s.user.role }, id))) redirect(`/seller/${id}/billing`);
+  const { plan, planUntil, ...a } = full;
   const d = { seller: full.seller };
   const maxClicks = Math.max(1, ...(a.daily ?? []).map((x) => x.clicks));
 
@@ -41,11 +40,6 @@ export default async function SellerAnalyticsPage({ params, searchParams }: { pa
         </span>
       </div>
 
-      {billing === "return" && plan !== "PRO" && (
-        <p role="status" className="rounded-lg bg-info-bg px-4 py-3 text-sm text-info">{t("pages.analytics.billing.waiting")}</p>
-      )}
-      {billing === "return" && plan === "PRO" && <p role="status" className="rounded-lg bg-success-bg px-4 py-3 text-sm text-success">{t("pages.analytics.billing.confirmed")}</p>}
-      {billing === "cancelled" && <p role="status" className="rounded-lg bg-bg-subtle px-4 py-3 text-sm text-text-muted">{t("pages.analytics.billing.cancelled")}</p>}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         {([
@@ -108,7 +102,7 @@ export default async function SellerAnalyticsPage({ params, searchParams }: { pa
             {t("pages.analytics.pro.body")} <Link href="/business/pricing" className="font-semibold text-link hover:underline">{t("pages.analytics.pro.compare")}</Link>
           </p>
           <div className="mt-4">
-            {isOwner ? <PlanUpgradeButton sellerId={id} requested={planRequested} checkoutEnabled={!!safepayConfig()} /> : <p className="text-sm text-text-muted">{t("pages.analytics.askOwner")}</p>}
+            <Link href={`/seller/${id}/billing`} className="apx-btn apx-btn-pill inline-flex min-h-10 px-5 text-sm">{t("billing.link")}</Link>
           </div>
         </section>
       )}
