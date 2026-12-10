@@ -4,18 +4,21 @@ import { createFcmSender, pushText, sweepPush, PUSH_MAX_AGE_MS, type PushMessage
 
 type N = { id: string; recipientId: string; type: string; entityType: string | null; entityId: string | null; createdAt: Date; pushedAt: Date | null };
 
+type Where = { id?: string; pushedAt?: Date | null; createdAt?: { lt: Date }; userId?: string; type?: string; token?: string };
+type Args = { where: Where; data?: { pushedAt: Date } };
+
 function fakeDb(notes: N[], tokens: { userId: string; token: string; locale: string | null }[], off: { userId: string; type: string }[] = []) {
-  const match = (n: N, w: any) =>
+  const match = (n: N, w: Where) =>
     (w.id === undefined || n.id === w.id) && (w.pushedAt !== null || n.pushedAt === null) && (!w.createdAt || n.createdAt < w.createdAt.lt);
   return {
     notification: {
-      updateMany: vi.fn(async (a: any) => { let count = 0; for (const n of notes) if (match(n, a.where)) { n.pushedAt = a.data.pushedAt; count++; } return { count }; }),
+      updateMany: vi.fn(async (a: Args) => { let count = 0; for (const n of notes) if (match(n, a.where)) { n.pushedAt = a.data?.pushedAt ?? null; count++; } return { count }; }),
       findMany: vi.fn(async () => notes.filter((n) => n.pushedAt === null).map((n) => ({ ...n }))),
     },
-    notificationPreference: { findFirst: vi.fn(async (a: any) => off.find((o) => o.userId === a.where.userId && o.type === a.where.type) ?? null) },
+    notificationPreference: { findFirst: vi.fn(async (a: Args) => off.find((o) => o.userId === a.where.userId && o.type === a.where.type) ?? null) },
     devicePushToken: {
-      findMany: vi.fn(async (a: any) => tokens.filter((t) => t.userId === a.where.userId)),
-      deleteMany: vi.fn(async (a: any) => { const i = tokens.findIndex((t) => t.token === a.where.token); if (i >= 0) tokens.splice(i, 1); return { count: i >= 0 ? 1 : 0 }; }),
+      findMany: vi.fn(async (a: Args) => tokens.filter((t) => t.userId === a.where.userId)),
+      deleteMany: vi.fn(async (a: Args) => { const i = tokens.findIndex((t) => t.token === a.where.token); if (i >= 0) tokens.splice(i, 1); return { count: i >= 0 ? 1 : 0 }; }),
     },
   };
 }

@@ -2,6 +2,7 @@ import { db } from "@/server/db";
 import { deviceInput, deviceRemoveInput, registerDevice, unregisterDevice } from "@/server/devices";
 import { handle, json, readJson } from "@/server/http";
 import { limitReaction } from "@/server/ratelimit";
+import { clock } from "@/server/m6-routes";
 import { requireUser } from "@/server/session";
 
 export const runtime = "nodejs";
@@ -12,7 +13,7 @@ export async function POST(req: Request) {
     const actor = await requireUser();
     const input = deviceInput.parse(await readJson(req));
     await limitReaction(actor.id);
-    return json(await registerDevice(db, actor.id, input, new Date()));
+    return json(await registerDevice(db, actor.id, input, clock.now()));
   });
 }
 
