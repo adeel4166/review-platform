@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.reviewplatform.app",
+      "sha256_cert_fingerprints": ["A3:31:68:CC:25:76:6A:C6:74:D0:28:A4:A1:AA:8F:B5:DE:10:6B:AF:8F:7F:F2:06:46:5A:90:00:A1:4F:43:86"]
+    }
+  }
+]

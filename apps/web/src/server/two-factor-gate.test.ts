@@ -42,7 +42,7 @@ const PUBLIC = new Set([
   // AI translation of a published review: public, rate-limited per IP (Sprint 2B).
   "reviews/[id]/translate/route.ts:POST",
   // Mobile-app read APIs (T10-T14): the same public data the web pages show; the viewer id is optional (like/save state only).
-  "feed/route.ts:GET", "home/route.ts:GET", "posts/[id]/route.ts:GET", "products/[id]/context/route.ts:GET", "users/[handle]/posts/route.ts:GET", "categories/route.ts:GET",
+  "feed/route.ts:GET", "home/route.ts:GET", "posts/[id]/route.ts:GET", "products/[id]/context/route.ts:GET", "users/[handle]/posts/route.ts:GET", "categories/route.ts:GET", "sellers/by-slug/[slug]/route.ts:GET",
 ]);
 /** Handled by Auth.js itself (sign out / session marker / credentials sign-in). */
 const AUTHJS = new Set(["auth/[...nextauth]/route.ts:GET", "auth/[...nextauth]/route.ts:POST"]);
