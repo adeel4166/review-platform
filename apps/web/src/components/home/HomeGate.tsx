@@ -6,6 +6,7 @@ import type { T } from "@/i18n/format";
 import { getT } from "@/i18n/server";
 import { db } from "@/server/db";
 import { listCategoryCounts } from "@/server/home-stats";
+import { listSuggestedCreators } from "@/server/home";
 import { listProducts } from "@/server/products";
 import { getImageResolver } from "@/server/storage";
 import { Stars } from "../Stars";
@@ -113,19 +114,7 @@ export async function HomeGate({ searchParams }: { searchParams?: Promise<{ feed
   const trending = trendingRes.items;
 
   const followedIds = myFollows.map((f) => f.followedUserId).filter((id): id is string => !!id);
-  const suggestedCreators = await db.user
-    .findMany({
-      where: { status: "ACTIVE", id: { notIn: [viewerId, ...followedIds] } },
-      orderBy: { createdAt: "desc" },
-      take: 5,
-      select: {
-        id: true,
-        handle: true,
-        displayName: true,
-        _count: { select: { socialPosts: true, reviews: true } },
-      },
-    })
-    .catch(() => []);
+  const suggestedCreators = await listSuggestedCreators(db, viewerId, followedIds);
 
   const viewerName = viewerRow?.displayName ?? session.user.name ?? "Me";
 

@@ -1,9 +1,18 @@
 import { limitReviewEdit, limitReviewWrite } from "@/server/ratelimit";
 import { db } from "@/server/db";
 import { handle, json, readJson } from "@/server/http";
-import { deleteOwnReview, editOwnReview, updateOwnReview } from "@/server/reviews";
+import { deleteOwnReview, editOwnReview, getOwnReview, updateOwnReview } from "@/server/reviews";
 import { requireUser } from "@/server/session";
 import { idParam, reviewEditInput, reviewUpdateInput } from "@/server/validation";
+
+/** The author's own review (any status) with `currentVersion`, for the edit form. 404 for everyone else. */
+export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
+  return handle(async () => {
+    const actor = await requireUser();
+    const review = await getOwnReview(db, actor.id, idParam.parse((await ctx.params).id));
+    return json({ review }, 200, { "Cache-Control": "private, no-store" });
+  });
+}
 
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
   return handle(async () => {

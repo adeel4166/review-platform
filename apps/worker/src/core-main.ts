@@ -15,6 +15,7 @@ import { sweepDueChecks, sweepExpiry, sweepGrace, type SweepStore } from "./veri
 import { nullOldIpHashes, reconcileVoteCounts, sweepProofs } from "./proofs";
 import { getProofDeps } from "./processors";
 import { relayOnce, type OutboxStore } from "./outbox";
+import { createFcmSender, sweepPush } from "./push";
 
 assertIpHashKey(); // SEC-M4-01: no default key; refuse to start without IP_HASH_KEY
 
@@ -164,6 +165,12 @@ const m8Timers = [
   }, 60 * 60_000),
 ];
 
+// T40: mobile push (FCM). Off until FCM_PROJECT_ID / FCM_CLIENT_EMAIL / FCM_PRIVATE_KEY are set.
+const fcm = createFcmSender(process.env);
+const pushTimers = fcm
+  ? [setInterval(() => { sweepPush(prisma, fcm, systemClock.now()).then((r) => { if (r.sent || r.removedTokens) console.log(JSON.stringify({ msg: "push.sweep", ...r })); }).catch(sweepErr("push")); }, 15_000)]
+  : [];
+
 console.log(JSON.stringify({ msg: "worker.started", group: "core", queues: Object.keys(processors) }));
 
 async function shutdown() {
@@ -173,6 +180,7 @@ async function shutdown() {
   m4Timers.forEach(clearInterval);
   trustTimers.forEach(clearInterval);
   m8Timers.forEach(clearInterval);
+  pushTimers.forEach(clearInterval);
   mediaTimers.forEach(clearInterval);
   health?.close();
   await Promise.all(workers.map((w) => w.close()));

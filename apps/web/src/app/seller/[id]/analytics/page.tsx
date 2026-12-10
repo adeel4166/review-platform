@@ -2,8 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db";
-import { getSellerDashboard } from "@/server/seller-views";
-import { effectivePlan, sellerAnalytics } from "@/server/business-plans";
+import { loadSellerAnalytics } from "@/server/seller-hub";
 import { PlanUpgradeButton } from "@/components/seller/PlanUpgradeButton";
 import { safepayConfig } from "@/server/billing/safepay";
 import { getT } from "@/i18n/server";
@@ -23,12 +22,10 @@ export default async function SellerAnalyticsPage({ params, searchParams }: { pa
   const billing = (await searchParams).billing;
   const s = await auth();
   if (!s?.user?.id) redirect(`/login?callbackUrl=${encodeURIComponent(`/seller/${id}/analytics`)}`);
-  const d = await getSellerDashboard(db, { id: s.user.id, role: s.user.role }, id);
-  if (!d) notFound();
-  const row = await db.seller.findUnique({ where: { id }, select: { plan: true, planUntil: true, planRequestedAt: true } });
-  const plan = row ? effectivePlan(row) : "FREE";
-  const a = await sellerAnalytics(db, id, plan);
-  const isOwner = d.members.some((m) => m.userId === s.user.id && m.role === "OWNER");
+  const full = await loadSellerAnalytics(db, { id: s.user.id, role: s.user.role }, id);
+  if (!full) notFound();
+  const { plan, isOwner, planUntil, planRequested, ...a } = full;
+  const d = { seller: full.seller };
   const maxClicks = Math.max(1, ...(a.daily ?? []).map((x) => x.clicks));
 
   return (
@@ -40,7 +37,7 @@ export default async function SellerAnalyticsPage({ params, searchParams }: { pa
           <p className="mt-1 text-sm text-text-muted">{t("pages.analytics.intro")}</p>
         </div>
         <span className={`rounded-full px-3 py-1 text-xs font-bold ${plan === "PRO" ? "bg-primary text-on-primary" : "bg-bg-subtle text-text-muted"}`}>
-          {plan === "PRO" ? `Pro${row?.planUntil ? ` · ${t("pages.analytics.until", { date: row.planUntil.toISOString().slice(0, 10) })}` : ""}` : t("pages.analytics.freePlan")}
+          {plan === "PRO" ? `Pro${planUntil ? ` · ${t("pages.analytics.until", { date: planUntil.slice(0, 10) })}` : ""}` : t("pages.analytics.freePlan")}
         </span>
       </div>
 
@@ -111,7 +108,7 @@ export default async function SellerAnalyticsPage({ params, searchParams }: { pa
             {t("pages.analytics.pro.body")} <Link href="/business/pricing" className="font-semibold text-link hover:underline">{t("pages.analytics.pro.compare")}</Link>
           </p>
           <div className="mt-4">
-            {isOwner ? <PlanUpgradeButton sellerId={id} requested={!!row?.planRequestedAt} checkoutEnabled={!!safepayConfig()} /> : <p className="text-sm text-text-muted">{t("pages.analytics.askOwner")}</p>}
+            {isOwner ? <PlanUpgradeButton sellerId={id} requested={planRequested} checkoutEnabled={!!safepayConfig()} /> : <p className="text-sm text-text-muted">{t("pages.analytics.askOwner")}</p>}
           </div>
         </section>
       )}

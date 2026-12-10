@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Bookmark, Film, Heart, MessageCircle } from "lucide-react";
-import { cloudinaryDeliveryUrl } from "@rp/core";
 import { db } from "@/server/db";
+import { listMyBookmarks, savedThumbUrl } from "@/server/my-library";
 import { pageUser } from "@/server/page-auth";
 import { getT } from "@/i18n/server";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -12,34 +12,11 @@ export async function generateMetadata() {
   return { title: `${t("pages.bookmarks.metaTitle")} · ${t("app.name")}` };
 }
 
-function resolveThumb(cloudName: string, key: string, isVideo: boolean) {
-  if (!cloudName) return null;
-  if (isVideo) return `https://res.cloudinary.com/${cloudName}/video/upload/c_fill,w_540,h_540,q_auto:good,f_jpg,so_1/${key.replace(/\.\w+$/, ".jpg")}`;
-  return cloudinaryDeliveryUrl(cloudName, key);
-}
-
 /** ApexFans / Instagram-style Bookmarks & Saved Posts collection (role-guarded via pageUser). */
 export default async function BookmarksPage() {
   const t = await getT();
   const user = await pageUser("/bookmarks");
-  const saved = await db.socialPostBookmark.findMany({
-    where: { userId: user.id, post: { status: "PUBLISHED", author: { status: "ACTIVE" } } },
-    orderBy: { createdAt: "desc" },
-    take: 60,
-    select: {
-      post: {
-        select: {
-          id: true,
-          kind: true,
-          caption: true,
-          mediaKey: true,
-          likesCount: true,
-          commentsCount: true,
-          author: { select: { handle: true, displayName: true } },
-        },
-      },
-    },
-  });
+  const saved = await listMyBookmarks(db, user.id);
 
   const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim() || "";
 
@@ -73,7 +50,7 @@ export default async function BookmarksPage() {
         <ul className="grid grid-cols-3 gap-1.5 sm:gap-4">
           {saved.map(({ post: p }) => {
             const isVideo = p.kind === "REEL";
-            const thumb = resolveThumb(cloudName, p.mediaKey, isVideo);
+            const thumb = savedThumbUrl(cloudName, p.mediaKey, isVideo);
             return (
               <li key={p.id}>
                 <Link

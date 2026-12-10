@@ -4,7 +4,7 @@ import { db } from "@/server/db";
 import { type MessageKey } from "@/i18n/en";
 import { getT } from "@/i18n/server";
 import { clock } from "@/server/m6-routes";
-import { listMyCases } from "@/server/m6-ui";
+import { listMySubmissions } from "@/server/my-library";
 import { pageUser } from "@/server/page-auth";
 import { dateText } from "@/components/appeals/format";
 import { Stars } from "@/components/Stars";
@@ -28,15 +28,7 @@ export async function generateMetadata() {
 export default async function SubmissionsPage() {
   const t = await getT();
   const user = await pageUser("/account/submissions");
-  const [{ items }, reviews] = await Promise.all([
-    listMyCases(db, user.id, clock.now()),
-    db.review.findMany({
-      where: { authorId: user.id, status: { not: "DELETED" } },
-      orderBy: { createdAt: "desc" },
-      take: 100,
-      select: { id: true, rating: true, title: true, status: true, createdAt: true, verifiedPurchaseAt: true, product: { select: { name: true, slug: true } } },
-    }),
-  ]);
+  const { cases: items, reviews } = await listMySubmissions(db, user.id, clock.now());
   return (
     <main className="mx-auto max-w-[680px] px-4 py-6 md:px-6 md:py-10">
       <section aria-labelledby="my-reviews-h" className="mb-6 rounded-xl border border-border bg-surface p-5 sm:p-6">

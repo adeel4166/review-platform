@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Film } from "lucide-react";
-import { cloudinaryDeliveryUrl } from "@rp/core";
 import { db } from "@/server/db";
+import { mediaUrlFor } from "@/server/feed";
+import { loadPostDetail } from "@/server/post-detail";
 import { optionalUserId } from "@/server/viewer";
 import { getT } from "@/i18n/server";
 import { Avatar } from "@/components/ui/Avatar";
@@ -21,36 +22,14 @@ export default async function SocialPostPage({ params }: { params: Promise<{ id:
   const { id } = await params;
   const viewerId = await optionalUserId();
 
-  const post = await db.socialPost.findFirst({
-    where: { id, status: "PUBLISHED", author: { status: "ACTIVE" } },
-    select: {
-      id: true,
-      authorId: true,
-      kind: true,
-      caption: true,
-      mediaKey: true,
-      likesCount: true,
-      commentsCount: true,
-      createdAt: true,
-      author: { select: { handle: true, displayName: true, trustBand: true } },
-    },
-  });
-  if (!post) notFound();
+  const detail = await loadPostDetail(db, id, viewerId);
+  if (!detail) notFound();
+  const { post, viewer } = detail;
+  const viewerFollow = viewer.followId ? { id: viewer.followId } : null;
+  const viewerLike = viewer.liked;
+  const viewerBookmark = viewer.saved;
 
-  const [viewerLike, viewerBookmark, viewerFollow] = viewerId
-    ? await Promise.all([
-        db.socialPostLike.findUnique({ where: { postId_userId: { postId: post.id, userId: viewerId } }, select: { postId: true } }),
-        db.socialPostBookmark.findUnique({ where: { postId_userId: { postId: post.id, userId: viewerId } }, select: { postId: true } }),
-        viewerId !== post.authorId
-          ? db.follow.findFirst({ where: { followerId: viewerId, targetType: "USER", followedUserId: post.authorId }, select: { id: true } })
-          : Promise.resolve(null),
-      ])
-    : [null, null, null];
-
-  const cloud = process.env.MEDIA_PUBLIC_STORE === "cloudinary" ? process.env.CLOUDINARY_CLOUD_NAME?.trim() : undefined;
-  const mediaUrl = cloud
-    ? cloudinaryDeliveryUrl(cloud, post.mediaKey)
-    : `${(process.env.MEDIA_PUBLIC_BASE_URL ?? "").replace(/\/+$/, "")}/${post.mediaKey}`;
+  const mediaUrl = mediaUrlFor(post.mediaKey) ?? "";
   const isVideo = post.kind === "REEL";
   const date = new Date(post.createdAt).toISOString().slice(0, 10);
 

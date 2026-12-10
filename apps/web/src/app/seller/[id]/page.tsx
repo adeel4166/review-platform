@@ -12,12 +12,11 @@ import {
   Store,
   Users,
 } from "lucide-react";
-import { productImageUrl } from "@rp/core";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db";
 import { getImageResolver } from "@/server/storage";
 import { getSellerDashboard } from "@/server/seller-views";
-import { getImportSettings } from "@/server/product-import/settings";
+import { loadSellerHubData } from "@/server/seller-hub";
 import { SellerVerifiedBadge } from "@/components/seller/SellerVerifiedBadge";
 import { SellerProductsPanel, type SellerProductItem } from "@/components/seller/SellerProductsPanel";
 import { OwnershipPanel } from "@/components/seller/OwnershipPanel";
@@ -61,78 +60,13 @@ export default async function SellerDashboardPage({
   const verified = seller.status === "VERIFIED" && !!seller.verifiedDomain;
   const resolver = getImageResolver();
 
-  const [products, brandReviews, importSettings] = await Promise.all([
-    db.product.findMany({
-      where: { sellerId: seller.id },
-      orderBy: { createdAt: "desc" },
-      take: 100,
-      select: {
-        id: true,
-        slug: true,
-        name: true,
-        description: true,
-        status: true,
-        ratingAverage: true,
-        reviewCount: true,
-        purchaseUrl: true,
-        storePlatform: true,
-        priceLabel: true,
-        outboundClicks: true,
-        createdAt: true,
-        category: { select: { name: true } },
-        images: { where: { publishedAt: { not: null } }, orderBy: [{ isPrimary: "desc" }, { position: "asc" }], take: 1, select: { publicId: true, format: true } },
-      },
-    }),
-    db.review.findMany({
-      where: { product: { sellerId: seller.id }, status: "PUBLISHED" },
-      orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
-      take: 30,
-      select: {
-        id: true,
-        rating: true,
-        title: true,
-        body: true,
-        publishedAt: true,
-        verifiedPurchaseAt: true,
-        author: { select: { handle: true, displayName: true } },
-        product: { select: { slug: true, name: true } },
-      },
-    }),
-    // Not yet migrated / DB hiccup: hide the import box instead of failing the whole dashboard.
-    getImportSettings(db).catch(() => null),
-  ]);
-
-  const totalClicks = products.reduce((sum, p) => sum + p.outboundClicks, 0);
-  const totalReviews = products.reduce((sum, p) => sum + p.reviewCount, 0);
-  const avgRating =
-    totalReviews > 0
-      ? products.reduce((sum, p) => sum + Number(p.ratingAverage) * p.reviewCount, 0) / totalReviews
-      : 0;
-
-  const starCounts = [5, 4, 3, 2, 1].map((star) => ({
-    star,
-    count: brandReviews.filter((r) => r.rating === star).length,
-  }));
-
-  const mappedProducts: SellerProductItem[] = products.map((p) => {
-    const img = p.images[0];
-    return {
-      id: p.id,
-      slug: p.slug,
-      name: p.name,
-      description: p.description,
-      categoryName: p.category.name,
-      status: p.status,
-      ratingAverage: Number(p.ratingAverage ?? 0),
-      reviewCount: p.reviewCount,
-      purchaseUrl: p.purchaseUrl,
-      storePlatform: p.storePlatform,
-      priceLabel: p.priceLabel,
-      outboundClicks: p.outboundClicks,
-      thumbUrl: img?.publicId ? productImageUrl(img.publicId, img.format, resolver) : null,
-      createdAt: p.createdAt.toISOString(),
-    };
-  });
+  const hub = await loadSellerHubData(db, seller.id, resolver);
+  const { reviews: brandReviews, starCounts, amazonImport } = hub;
+  const totalClicks = hub.kpis.clicks;
+  const totalReviews = hub.kpis.reviews;
+  const avgRating = hub.kpis.averageRating ?? 0;
+  const mappedProducts: SellerProductItem[] = hub.products;
+  const products = mappedProducts;
 
   const navItem = (active: boolean) =>
     `flex items-center justify-between gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
@@ -284,7 +218,7 @@ export default async function SellerDashboardPage({
                 sellerName={seller.name}
                 canManage={d.canManage}
                 products={mappedProducts}
-                amazonImport={importSettings?.enabled ?? false}
+                amazonImport={amazonImport}
               />
             </>
           )}
@@ -295,7 +229,7 @@ export default async function SellerDashboardPage({
               sellerName={seller.name}
               canManage={d.canManage}
               products={mappedProducts}
-              amazonImport={importSettings?.enabled ?? false}
+              amazonImport={amazonImport}
             />
           )}
 
