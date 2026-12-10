@@ -11,9 +11,35 @@ export function isAmazonLink(url: string | null | undefined): boolean {
   return !!u && marketplaceForHost(u.hostname) !== null;
 }
 
-/** True when the buy link carries an Associates tag, i.e. a purchase can earn a commission (FTC 16 CFR 255 disclosure needed). */
-export function hasAffiliateTag(url: string | null | undefined): boolean {
+/**
+ * Our own Associates tags per Amazon storefront, from env `AFFILIATE_AMAZON_TAGS="amazon.com=tag-20,amazon.co.uk=tag-21"`.
+ * Keys are the storefront domain (with or without "www."); malformed pairs are skipped.
+ */
+export function affiliateTags(env: Record<string, string | undefined> = process.env): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const pair of (env.AFFILIATE_AMAZON_TAGS ?? "").split(",")) {
+    const [d, t] = pair.split("=", 2).map((s) => s?.trim() ?? "");
+    if (d && t && /^[A-Za-z0-9._-]{1,64}$/.test(t)) out.set(d.toLowerCase().replace(/^www\./, ""), t);
+  }
+  return out;
+}
+
+/**
+ * The outbound buy URL we redirect to: an Amazon link without a tag gets our tag for that storefront; a seller's own tag is never
+ * replaced, and other stores are untouched.
+ */
+export function withAffiliateTag(url: string, env: Record<string, string | undefined> = process.env): string {
   const u = hostOf(url);
+  if (!u || marketplaceForHost(u.hostname) === null || u.searchParams.get("tag")) return url;
+  const tag = affiliateTags(env).get(u.hostname.toLowerCase().replace(/^(www|smile|m)\./, ""));
+  if (!tag) return url;
+  u.searchParams.set("tag", tag);
+  return u.toString();
+}
+
+/** True when the buy link (after our own tag is added) carries an Associates tag, i.e. a purchase can earn a commission (FTC 16 CFR 255 / CMA disclosure needed). */
+export function hasAffiliateTag(url: string | null | undefined, env: Record<string, string | undefined> = process.env): boolean {
+  const u = hostOf(url ? withAffiliateTag(url, env) : url);
   return !!u && marketplaceForHost(u.hostname) !== null && !!u.searchParams.get("tag");
 }
 

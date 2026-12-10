@@ -34,7 +34,9 @@ const PUBLIC = new Set([
   // Account recovery: the caller is signed out by definition; the mailed single-use token (confirm) is the credential.
   "auth/password-reset/request/route.ts:POST", "auth/password-reset/confirm/route.ts:POST",
   // Payment-provider webhook: authenticated by the provider's HMAC signature over the raw body, never by a session.
-  "billing/safepay/webhook/route.ts:POST",
+  "webhooks/paddle/route.ts:POST",
+  // Google Product Ratings feed: public reviews only, guarded by a shared feed token instead of a session.
+  "feeds/google-product-reviews/route.ts:GET",
   // DSA Art. 16 notice form: anyone, also without an account, can report illegal content (rate-limited per IP).
   "notices/route.ts:POST",
   // Product Q&A is public to read (Sprint 2).

@@ -64,6 +64,8 @@ export const extra_b = {
   "notice.sending": "Sending…",
   "notice.submit": "Send notice",
   "review.invited": "Invited by the business",
+  "review.unverified": "Not a verified purchase",
+  "review.howChecked": "How we check reviews",
   "review.invited.title": "The business invited this customer to leave a review. Invited reviews are moderated like every other review and may be positive or negative.",
   "staticPage.updated": "Last updated {date}",
   "product.priceAtStore": "Price at store",

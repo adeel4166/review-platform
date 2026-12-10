@@ -18,7 +18,10 @@ export function buildCsp(nonce: string, opts: { dev?: boolean; storage?: string;
   const storage = [opts.storage ?? storageOrigin(), process.env.MEDIA_PUBLIC_STORE === "cloudinary" ? "https://res.cloudinary.com" : ""].filter(Boolean).join(" ");
   const media = ["'self'", storage, "data:", "blob:"].filter(Boolean).join(" ");
   // Amazon's image CDN: the seller "Import from Amazon" preview shows candidate photos before they are re-hosted.
-  const images = [media, ...AMAZON_IMAGE_ORIGINS].join(" ");
+  // Paddle Billing overlay checkout (seller subscriptions): Paddle.js talks to *.paddle.com and opens its checkout in an iframe.
+  const paddle = process.env.PADDLE_API_KEY?.trim() ? " https://*.paddle.com" : "";
+  const turnstile = process.env.TURNSTILE_SITE_KEY?.trim() ? " https://challenges.cloudflare.com" : "";
+  const images = [media, ...AMAZON_IMAGE_ORIGINS].join(" ") + paddle;
   return [
     "default-src 'self'",
     // 'strict-dynamic' lets nonce'd Next scripts load their chunks; dev needs eval for React refresh.
@@ -26,13 +29,13 @@ export function buildCsp(nonce: string, opts: { dev?: boolean; storage?: string;
     `style-src 'self' 'unsafe-inline'`, // Tailwind/Next inline styles; scripts are the XSS-critical part
     `img-src ${images}`,
     `media-src 'self' ${storage}`.trim(),
-    `connect-src 'self' ${storage}${dev ? " ws: wss:" : ""}`.trim(),
+    `connect-src 'self' ${storage}${paddle}${dev ? " ws: wss:" : ""}`.trim().replace(/  +/g, " "),
     "font-src 'self' data:",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    // Cloudflare Turnstile's bot-check iframe, only when the check is switched on (server/turnstile.ts).
-    ...(process.env.TURNSTILE_SITE_KEY?.trim() ? ["frame-src https://challenges.cloudflare.com"] : []),
+    // Cloudflare Turnstile's bot-check iframe (server/turnstile.ts) and Paddle's checkout iframe, only when switched on.
+    ...(turnstile || paddle ? [`frame-src${turnstile}${paddle}`] : []),
     opts.embeddable ? "frame-ancestors *" : "frame-ancestors 'none'",
   ].join("; ");
 }

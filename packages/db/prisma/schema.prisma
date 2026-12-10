@@ -1985,7 +1985,7 @@ model ProductClickDaily {
   @@map("product_click_daily")
 }
 
-/// Phase 4 billing: one row per checkout a business owner starts with a payment provider (Safepay first).
+/// Billing: one row per checkout a business owner starts with Paddle (Paddle Billing v2, Merchant of Record).
 /// `reference` is ours (sent to the provider, echoed in webhooks); `providerSubscriptionId` is learned from the first webhook.
 model BillingSubscription {
   id                     String    @id @default(cuid())
@@ -1993,9 +1993,18 @@ model BillingSubscription {
   provider               String    @db.VarChar(16)
   reference              String    @unique @db.VarChar(64)
   providerSubscriptionId String?   @unique @db.VarChar(128)
+  /// Provider price id (Paddle `pri_...`).
   planId                 String    @db.VarChar(128)
-  /// CHECKOUT_STARTED | ACTIVE | PAST_DUE | CANCELED | ENDED
+  /// CHECKOUT_STARTED | ACTIVE | TRIALING | PAST_DUE | PAUSED | CANCELED | ENDED
   status                 String    @default("CHECKOUT_STARTED") @db.VarChar(20)
+  /// MONTHLY | YEARLY
+  planType               String?   @db.VarChar(8)
+  /// Paddle customer id (`ctm_...`).
+  providerCustomerId     String?   @db.VarChar(64)
+  /// End of the paid billing period, from the provider.
+  currentPeriodEnd       DateTime? @db.DateTime(3)
+  /// Set when the subscription is scheduled to cancel at the end of the period.
+  cancelAt               DateTime? @db.DateTime(3)
   lastPaidAt             DateTime? @db.DateTime(3)
   createdById            String
   createdAt              DateTime  @default(now()) @db.DateTime(3)
