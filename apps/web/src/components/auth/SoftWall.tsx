@@ -48,18 +48,3 @@ export function SoftWall({ signedIn }: { signedIn: boolean }) {
     </div>
   );
 }
-
-/** Inline card for the signed-out home page: the social feed is for members only. */
-export function LoginPromptCard() {
-  const t = useT();
-  return (
-    <section aria-labelledby="loginprompt-h" className="rounded-xl border border-border bg-surface p-6 text-center">
-      <h2 id="loginprompt-h" className="text-lg font-bold text-text">{t("wall.title")}</h2>
-      <p className="mt-2 text-sm text-text-muted">{t("wall.body")}</p>
-      <div className="mx-auto mt-5 flex max-w-xs flex-col gap-2">
-        <Link href="/register" className="apx-btn apx-btn-pill flex min-h-11 items-center justify-center px-5 text-sm">{t("wall.signup")}</Link>
-        <Link href="/login" className="apx-btn-soft flex min-h-11 items-center justify-center rounded-full px-5 text-sm">{t("wall.login")}</Link>
-      </div>
-    </section>
-  );
-}

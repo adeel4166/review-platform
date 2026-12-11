@@ -13,7 +13,6 @@ import { Stars } from "../Stars";
 import { Avatar } from "../ui/Avatar";
 import { PostFollowButton } from "./PostFollowButton";
 import { SocialFeed, type FeedFilter } from "./SocialFeed";
-import { LoginPromptCard } from "../auth/SoftWall";
 import { cached } from "@/server/ttl-cache";
 
 /** Signed-out hero: says what the platform is and offers sign-up, above the public feed (no login wall). */
@@ -87,9 +86,12 @@ export async function HomeGate({ searchParams }: { searchParams?: Promise<{ feed
       <div className="mx-auto max-w-[1180px] px-3 py-4 sm:px-4 md:px-6 md:py-8 lg:px-8">
         <div className="grid items-start justify-center gap-7 xl:grid-cols-[minmax(0,1fr)_300px]">
           <div className="mx-auto w-full min-w-0 max-w-[680px] space-y-5 xl:max-w-none">
+            {/* The hero is the one place that asks a guest to join; the sidebar keeps a single "Sign in" and the scroll wall
+                covers deeper pages, so no second sign-up card here. Narrow screens get the trending list the right rail shows on xl. */}
             <GuestHero />
-            {/* Posts and reels are for members: signed-out visitors get the sign-up card instead of the feed. */}
-            <LoginPromptCard />
+            <div className="xl:hidden">
+              <TrendingWidget trending={trendingRes.items} />
+            </div>
           </div>
           <aside aria-label={t("home.discover")} className="sticky top-24 hidden space-y-6 xl:block">
             <TopicsWidget categories={categories} />

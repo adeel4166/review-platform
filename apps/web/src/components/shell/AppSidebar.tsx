@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CirclePlus, Ellipsis, LockKeyhole, LogIn, Settings, UserPlus } from "lucide-react";
+import { CirclePlus, Ellipsis, LockKeyhole, LogIn, Settings } from "lucide-react";
 import { useT } from "@/i18n/client";
 import { useSessionUser } from "@/lib/use-session-user";
 import { Avatar } from "@/components/ui/Avatar";
@@ -80,7 +80,10 @@ export function AppSidebar() {
         <Link
           href="/sellers/new"
           title={t("shell.title.becomeSeller")}
-          className="apx-btn apx-btn-pill mx-auto flex h-12 w-12 !p-0 lg:h-auto lg:w-full lg:!px-[1.875rem] lg:!py-3"
+          // Guests: a quiet secondary button, so the hero's "Create an account" stays the one strong call to action.
+          className={signedIn
+            ? "apx-btn apx-btn-pill mx-auto flex h-12 w-12 !p-0 lg:h-auto lg:w-full lg:!px-[1.875rem] lg:!py-3"
+            : "apx-btn-soft mx-auto flex h-12 w-12 rounded-full !p-0 text-sm font-semibold lg:h-auto lg:w-full lg:!px-[1.875rem] lg:!py-3"}
         >
           <CirclePlus aria-hidden="true" className="h-5 w-5 lg:h-4 lg:w-4" strokeWidth={2} />
           <span className="sr-only lg:not-sr-only">{t("shell.title.becomeSeller")}</span>
@@ -97,16 +100,11 @@ export function AppSidebar() {
         {session.kind === "loading" && <div aria-hidden="true" className="mx-auto h-11 w-11 rounded-full bg-bg-subtle lg:mx-0 lg:w-full lg:rounded-md" />}
 
         {session.kind === "out" && (
-          <div className="flex flex-col gap-2">
-            <Link href="/login" title={t("nav.signIn")} className="apx-btn-soft min-h-10 px-3 text-sm">
-              <LogIn aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-              <span className="sr-only lg:not-sr-only">{t("nav.signIn")}</span>
-            </Link>
-            <Link href="/register" title={t("nav.register")} className="apx-btn min-h-10 px-3 text-sm">
-              <UserPlus aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-              <span className="sr-only lg:not-sr-only">{t("nav.register")}</span>
-            </Link>
-          </div>
+          // One entry point only; "Create account" lives in the home hero, the scroll wall and the sign-in page.
+          <Link href="/login" title={t("nav.signIn")} className="apx-btn-soft min-h-10 w-full px-3 text-sm">
+            <LogIn aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
+            <span className="sr-only lg:not-sr-only">{t("nav.signIn")}</span>
+          </Link>
         )}
 
         {signedIn && (

@@ -1,4 +1,5 @@
 import { safeCallbackUrl } from "@/lib/callback-url";
+import { AuthSplitLayout } from "@/components/AuthSplitLayout";
 import { TwoFactorChallenge } from "@/components/account/TwoFactorChallenge";
 import { getT } from "@/i18n/server";
 
@@ -13,9 +14,16 @@ export default async function TwoFactorPage({ searchParams }: { searchParams: Pr
   const t = await getT();
   const callbackUrl = safeCallbackUrl((await searchParams).callbackUrl);
   return (
-    <main className="mx-auto my-8 max-w-md rounded-xl border border-border bg-surface p-6 shadow-lg md:my-16 md:p-8">
-      <h1 className="text-2xl font-bold leading-tight md:text-3xl">{t("tf.challenge.title")}</h1>
-      <TwoFactorChallenge callbackUrl={callbackUrl} />
+    <main className="bg-surface">
+      <AuthSplitLayout
+        imageSrc="/images/auth-login.jpg"
+        imageAlt={t("pages.login.imageAlt")}
+        accentLine="Review Platform,"
+        headlineLines={[t("tf.page.h1"), t("tf.page.h2")]}
+        subline={t("tf.page.sub")}
+      >
+        <TwoFactorChallenge callbackUrl={callbackUrl} />
+      </AuthSplitLayout>
     </main>
   );
 }

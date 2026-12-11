@@ -5,7 +5,7 @@ export const extra_c = {
   "seller.warning.note": "Our moderation team placed this warning after finding behaviour that breaks our review rules. Read reviews of this business with care.",
   "wall.title": "See more on Review Platform",
   "wall.body": "Log in or create an account to see posts, reels, profiles and every review.",
-  "wall.login": "Log in",
+  "wall.login": "Sign in",
   "wall.signup": "Create account",
   "welcome.title": "Set up your profile",
   "welcome.intro": "Add your name, a username and photos so people know who you are.",

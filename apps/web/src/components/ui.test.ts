@@ -10,8 +10,8 @@ describe("ReviewForm (SSR markup)", () => {
   it("labels every field and groups the rating", () => {
     expect(html).toMatch(/<label for="title"/);
     expect(html).toMatch(/<label for="body"/);
-    expect(html).toMatch(/<legend[^>]*>Overall rating/);
-    expect((html.match(/type="radio"/g) ?? []).length).toBe(5);
+    expect(html).toMatch(/<legend[^>]*>(?:<span[^>]*>1<\/span>)?Overall rating/);
+    expect((html.match(/<input[^>]*name="rating"/g) ?? []).length).toBe(5);
   });
   it("accepts only allowed image types and has a submit button", () => {
     expect(html).toContain('accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime"');
