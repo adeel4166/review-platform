@@ -15,12 +15,16 @@ export interface PublicSeller {
   /** Punycode (A-label) form exactly as stored by the claim service. Never converted to Unicode for display (homograph defence). */
   verifiedDomain: string | null;
   products: { id: string; slug: string; name: string }[];
+  /** Public consumer warning set by our moderators (e.g. fake reviews detected), or null. */
+  warning: { text: string; since: Date | null } | null;
+  /** Public contact details the business chose to show (seller profile). */
+  contact: { email: string | null; phone: string | null; whatsapp: string | null };
 }
 
 export async function getPublicSeller(db: Pick<Db, "seller" | "product">, slug: string): Promise<PublicSeller | null> {
   const s = await db.seller.findUnique({
     where: { slug },
-    select: { id: true, slug: true, name: true, description: true, websiteUrl: true, status: true, verifiedDomain: true, verifiedClaimId: true, closedAt: true },
+    select: { id: true, slug: true, name: true, description: true, websiteUrl: true, status: true, verifiedDomain: true, verifiedClaimId: true, closedAt: true, warningText: true, warningAt: true, contactEmail: true, contactPhone: true, whatsapp: true },
   });
   if (!s || s.closedAt || s.status === "CLOSED") return null;
   const products = await db.product.findMany({ where: { sellerId: s.id, status: "ACTIVE" }, select: { id: true, slug: true, name: true }, orderBy: { name: "asc" }, take: 50 });
@@ -29,6 +33,8 @@ export async function getPublicSeller(db: Pick<Db, "seller" | "product">, slug: 
   return {
     id: s.id, slug: s.slug, name: s.name, description: s.description, websiteUrl: s.websiteUrl,
     status: s.status, verifiedDomain: verified ? s.verifiedDomain : null, products,
+    warning: s.warningText ? { text: s.warningText, since: s.warningAt } : null,
+    contact: { email: s.contactEmail ?? null, phone: s.contactPhone ?? null, whatsapp: s.whatsapp ?? null },
   };
 }
 

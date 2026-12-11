@@ -202,6 +202,8 @@ export async function fetchFromCreatorsApi(
     images: images.slice(0, 8),
     rating: typeof rating === "number" && rating >= 0 && rating <= 5 ? rating : null,
     reviewCount: typeof item.customerReviews?.count === "number" ? item.customerReviews.count : null,
+    histogram: null,
+    reviews: [],
     categoryPath: [node?.contextFreeName ?? node?.displayName].filter((s): s is string => !!s),
   };
 }

@@ -34,8 +34,9 @@ export function buildCsp(nonce: string, opts: { dev?: boolean; storage?: string;
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    // Cloudflare Turnstile's bot-check iframe (server/turnstile.ts) and Paddle's checkout iframe, only when switched on.
-    ...(turnstile || paddle ? [`frame-src${turnstile}${paddle}`] : []),
+    // Own pages (Seller Hub widget previews of /embed/*), Cloudflare Turnstile's bot-check iframe (server/turnstile.ts) and
+    // Paddle's checkout iframe, the last two only when switched on.
+    `frame-src 'self'${turnstile}${paddle}`,
     opts.embeddable ? "frame-ancestors *" : "frame-ancestors 'none'",
   ].join("; ");
 }

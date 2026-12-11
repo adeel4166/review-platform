@@ -1,9 +1,11 @@
 import { z } from "zod";
+import { Prisma } from "@rp/db";
 import { systemClock } from "@rp/core";
 import { requireSafeStoreUrl } from "@/server/outbound";
 import { db } from "@/server/db";
 import { HttpError, handle, json, readJson } from "@/server/http";
 import { requireUser } from "@/server/session";
+import { isValidGtin, normalizeGtin } from "@/server/product-listing";
 import { auditProductChange, authorizeSellerProducts, countLiveReviews, initialProductStatus } from "@/server/seller-products";
 
 export const runtime = "nodejs";
@@ -15,6 +17,12 @@ const patchInput = z.object({
   storePlatform: z.string().trim().max(40).nullable().optional(),
   priceLabel: z.string().trim().max(40).nullable().optional(),
   status: z.enum(["ACTIVE", "ARCHIVED"]).optional(),
+  gtin: z.string().trim().max(20).nullable().optional()
+    .transform((v) => (v === undefined ? undefined : v ? normalizeGtin(v) : null))
+    .refine((v) => !v || isValidGtin(v), "Enter a valid barcode (GTIN / EAN / UPC: 8, 12, 13 or 14 digits)."),
+  mpn: z.string().trim().max(64).nullable().optional(),
+  /** Seller-entered spec rows (the Amazon rating and AI verdict are never editable here). */
+  specs: z.record(z.string().trim().min(1).max(80), z.string().trim().min(1).max(300)).refine((o) => Object.keys(o).length <= 30, "Up to 30 specifications").nullable().optional(),
 }).strict();
 
 /** undefined = unchanged, null = cleared; anything else must pass the shared store-link safety rules (server/outbound.ts). */
@@ -40,11 +48,17 @@ export async function PATCH(
     const { sellerId, productId } = await params;
     const access = await authorizeSellerProducts(db, actor, sellerId);
 
-    const existing = await db.product.findFirst({ where: { id: productId, sellerId, status: { in: [...MANAGEABLE] } }, select: { id: true, name: true, status: true } });
+    const existing = await db.product.findFirst({ where: { id: productId, sellerId, status: { in: [...MANAGEABLE] } }, select: { id: true, name: true, status: true, purchaseUrl: true, externalUrl: true } });
     if (!existing) throw new HttpError(404, "not_found", "Product not found");
 
     const input = patchInput.parse(await readJson(req));
     const purchaseUrl = normalizeUrl(input.purchaseUrl);
+    if (input.gtin && (await db.product.findFirst({ where: { gtin: input.gtin, NOT: { id: productId } }, select: { id: true } }))) {
+      throw new HttpError(409, "gtin_taken", "Another product already uses this barcode (GTIN).");
+    }
+    // The imported Amazon rating belongs to one ASIN: pointing the buy link elsewhere drops it (it cannot be re-pointed by hand).
+    const asin = /\/dp\/([A-Z0-9]{10})/i.exec(existing.externalUrl ?? "")?.[1];
+    const dropExternal = purchaseUrl !== undefined && !!existing.externalUrl && !(purchaseUrl && asin && new RegExp(`/(?:dp|gp/product)/${asin}(?:[/?#]|$)`, "i").test(purchaseUrl));
 
     const renaming = input.name !== undefined && input.name !== existing.name;
     const archiving = input.status === "ARCHIVED" && existing.status !== "ARCHIVED";
@@ -67,6 +81,9 @@ export async function PATCH(
       ...(purchaseUrl !== undefined ? ["purchaseUrl"] : []),
       ...(input.storePlatform !== undefined ? ["storePlatform"] : []),
       ...(input.priceLabel !== undefined ? ["priceLabel"] : []),
+      ...(input.gtin !== undefined ? ["gtin"] : []),
+      ...(input.mpn !== undefined ? ["mpn"] : []),
+      ...(input.specs !== undefined ? ["specs"] : []),
     ];
 
     const updated = await db.$transaction(async (t) => {
@@ -80,6 +97,10 @@ export async function PATCH(
           ...(input.storePlatform !== undefined ? { storePlatform: input.storePlatform } : {}),
           ...(input.priceLabel !== undefined ? { priceLabel: input.priceLabel, priceUpdatedAt: input.priceLabel ? systemClock.now() : null } : {}),
           ...(nextStatus !== undefined ? { status: nextStatus } : {}),
+          ...(input.gtin !== undefined ? { gtin: input.gtin } : {}),
+          ...(input.mpn !== undefined ? { mpn: input.mpn || null } : {}),
+          ...(input.specs !== undefined ? { specs: input.specs ?? Prisma.DbNull } : {}),
+          ...(dropExternal ? { externalSource: null, externalUrl: null, externalRating: null, externalRatingCount: null, externalHistogram: Prisma.DbNull, externalInsight: Prisma.DbNull, externalFetchedAt: null } : {}),
         },
         select: { id: true, name: true, status: true, purchaseUrl: true, storePlatform: true, priceLabel: true },
       });

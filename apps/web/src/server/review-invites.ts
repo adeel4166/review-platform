@@ -16,10 +16,15 @@ function key(): string {
 const b64 = (b: Buffer | string) => Buffer.from(b).toString("base64url");
 const sign = (payload: string) => createHmac("sha256", key()).update(payload).digest("base64url");
 
-export function createInviteToken(productId: string, now: Date): string {
+/** Token plus its nonce (review requests store the nonce to see which invitation produced a review). */
+export function createInvite(productId: string, now: Date): { token: string; nonce: string } {
   const nonce = randomBytes(12).toString("hex"); // 24 chars, fits Review.inviteNonce VARCHAR(32)
   const payload = b64(JSON.stringify({ p: productId, n: nonce, e: now.getTime() + INVITE_TTL_MS }));
-  return `${payload}.${sign(payload)}`;
+  return { token: `${payload}.${sign(payload)}`, nonce };
+}
+
+export function createInviteToken(productId: string, now: Date): string {
+  return createInvite(productId, now).token;
 }
 
 /** The nonce when the token is genuine, for this product and not expired; otherwise null (the review is then simply not labelled). */

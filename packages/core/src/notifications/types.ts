@@ -5,6 +5,7 @@ export const NOTIFICATION_TYPES = [
   "REVIEW_PUBLISHED", "REVIEW_VOTED_HELPFUL", "SELLER_REPLIED", "NEW_FOLLOWER", "POST_LIKED", "POST_COMMENTED", "FOLLOWED_PRODUCT_REVIEWED", "REPORT_RESOLVED",
   "CLAIM_VERIFIED", "CLAIM_REJECTED", "SYSTEM_ANNOUNCEMENT",
   "QUESTION_ASKED", "QUESTION_ANSWERED", // Sprint 2: product Q&A
+  "SELLER_NEW_REVIEW", // seller growth: a review on one of the business's products went live
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 export const CHANNELS = ["IN_APP", "EMAIL"] as const;

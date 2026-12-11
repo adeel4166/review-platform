@@ -1,10 +1,10 @@
 import Link from "next/link";
+import { pageUser } from "@/server/page-auth";
 import { notFound } from "next/navigation";
 import { Film } from "lucide-react";
 import { db } from "@/server/db";
 import { mediaUrlFor } from "@/server/feed";
 import { loadPostDetail } from "@/server/post-detail";
-import { optionalUserId } from "@/server/viewer";
 import { getT } from "@/i18n/server";
 import { Avatar } from "@/components/ui/Avatar";
 import { PostFollowButton } from "@/components/home/PostFollowButton";
@@ -20,7 +20,8 @@ export async function generateMetadata() {
 export default async function SocialPostPage({ params }: { params: Promise<{ id: string }> }) {
   const t = await getT();
   const { id } = await params;
-  const viewerId = await optionalUserId();
+  // Posts are for signed-in members only (soft wall: products and reviews stay public).
+  const viewerId = (await pageUser(`/p/${id}`)).id;
 
   const detail = await loadPostDetail(db, id, viewerId);
   if (!detail) notFound();

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { REPORT_REASONS, cloudinaryDeliveryUrl, createModerationProvider, decideVerdict, isNewAccount, reportWeightFor, systemClock } from "@rp/core";
+import { siteSettings } from "./admin/settings";
 import type { Db } from "./db";
 import { HttpError } from "./http";
 import { notifyUser } from "./notifications";
@@ -40,6 +41,8 @@ export function initialSocialPostStatus(author: { trustBand: string }): PostStat
  */
 export async function decideNewPostStatus(db: Db, authorId: string, caption: string): Promise<PostStatusDecision> {
   const author = await db.user.findUnique({ where: { id: authorId }, select: { trustBand: true } });
+  // Admin switch (site settings): every new post waits for a moderator.
+  if ((await siteSettings(db)).postsNeedApproval) return "PENDING";
   const base = initialSocialPostStatus({ trustBand: author?.trustBand ?? "NEW" });
   if (base === "PENDING" || caption.trim().length < 3) return base;
   const name = process.env.MODERATION_PROVIDER;

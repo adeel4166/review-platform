@@ -1,11 +1,11 @@
 import Link from "next/link";
+import { pageUser } from "@/server/page-auth";
 import { notFound } from "next/navigation";
 import { BadgeCheck, Bookmark, Camera, Film, Grid3X3, Heart, MessageCircle, Plus, Settings, Star, Store } from "lucide-react";
 import { cloudinaryDeliveryUrl } from "@rp/core";
 import { db } from "@/server/db";
 import { getT } from "@/i18n/server";
 import { getPublicProfile, listUserPosts, listUserReviews, type UserPostItem } from "@/server/social";
-import { optionalUserId } from "@/server/viewer";
 import { FollowButton } from "@/components/profile/FollowButton";
 import { BlockButton } from "@/components/profile/BlockButton";
 import { ProfileAvatarUploader, ProfileCoverBanner } from "@/components/profile/ProfileMediaControls";
@@ -38,7 +38,8 @@ export default async function ProfilePage({
   const t = await getT();
   const { handle } = await params;
   const sp = await searchParams;
-  const viewer = await optionalUserId();
+  // Profiles are for signed-in members only.
+  const viewer = (await pageUser(`/u/${handle}`)).id;
 
   const tab: ProfileTab =
     sp.tab === "reels"

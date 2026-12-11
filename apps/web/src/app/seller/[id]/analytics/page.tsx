@@ -3,7 +3,6 @@ import { notFound, redirect } from "next/navigation";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db";
 import { loadSellerAnalytics } from "@/server/seller-hub";
-import { sellerHasAccess } from "@/server/billing/service";
 import { getT } from "@/i18n/server";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +21,6 @@ export default async function SellerAnalyticsPage({ params }: { params: Promise<
   if (!s?.user?.id) redirect(`/login?callbackUrl=${encodeURIComponent(`/seller/${id}/analytics`)}`);
   const full = await loadSellerAnalytics(db, { id: s.user.id, role: s.user.role }, id);
   if (!full) notFound();
-  if (!(await sellerHasAccess(db, { id: s.user.id, role: s.user.role }, id))) redirect(`/seller/${id}/billing`);
   const { plan, planUntil, ...a } = full;
   const d = { seller: full.seller };
   const maxClicks = Math.max(1, ...(a.daily ?? []).map((x) => x.clicks));
@@ -55,6 +53,29 @@ export default async function SellerAnalyticsPage({ params }: { params: Promise<
           </div>
         ))}
       </div>
+
+      <section aria-labelledby="resp-h" className={card}>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 id="resp-h" className="text-base font-bold text-text">{t("sg.an.title")}</h2>
+            <p className="mt-1 text-xs text-text-muted">{t("sg.an.body")}</p>
+          </div>
+          {plan === "PRO"
+            ? <a href={`/api/sellers/${id}/reviews/export`} className="rounded-md border border-border px-3 py-1.5 text-xs font-semibold text-text hover:bg-bg-subtle">{t("sg.inbox.export")}</a>
+            : <Link href={`/seller/${id}/billing`} className="rounded-md border border-border px-3 py-1.5 text-xs font-semibold text-text-muted hover:bg-bg-subtle">{t("sg.inbox.export")} · Pro</Link>}
+        </div>
+        <div className="mt-4 grid gap-4 sm:grid-cols-4">
+          {([
+            [t("sg.an.rate"), a.response.rate === null ? "—" : `${a.response.rate}%`],
+            [t("sg.an.median"), a.response.medianHours === null ? "—" : t("sg.an.hours", { hours: a.response.medianHours })],
+            [t("sg.req.stat.requests"), String(a.requests.last30)],
+            [t("sg.req.stat.conversion"), a.requests.conversion === null ? "—" : `${a.requests.conversion}%`],
+          ] as const).map(([label, value]) => (
+            <div key={label}><p className="text-xs font-semibold text-text-muted">{label}</p><p className="mt-1 text-xl font-bold tabular-nums text-text">{value}</p></div>
+          ))}
+        </div>
+        {a.response.fastResponder && <p className="mt-3 text-xs font-semibold text-success">⚡ {t("sg.an.fast")}</p>}
+      </section>
 
       {a.daily && a.perProduct ? (
         <>

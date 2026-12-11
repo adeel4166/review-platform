@@ -14,7 +14,7 @@ export type AppRole = "user" | "moderator" | "senior_moderator" | "admin" | "sup
 declare module "next-auth" {
   interface Session {
     /** Absent for a pending-2FA session: the user of a half-authenticated session is invisible to every reader (AZ-009). */
-    user: { id: string; handle?: string; role: AppRole; sid: string; twoFactor: { enrolled: boolean; verified: boolean }; stepUpAt: number | null } & DefaultSession["user"];
+    user: { id: string; handle?: string; role: AppRole; sid: string; twoFactor: { enrolled: boolean; verified: boolean }; stepUpAt: number | null; /** False until the new-account setup (/welcome) is done. */ profileComplete: boolean } & DefaultSession["user"];
     pending?: true;
   }
 }
@@ -62,7 +62,7 @@ export async function authorizeGoogleIdToken(raw: unknown) {
 }
 
 /** Claims carried by the JWT. Only `sub`, `sid` and `sv` are identity; the rest is re-derived from the database on every read. */
-interface Claims { sub?: string; hdl?: unknown; sv?: unknown; sid?: unknown; role?: unknown; pnd?: unknown; tfe?: unknown; tfv?: unknown; su?: unknown }
+interface Claims { sub?: string; hdl?: unknown; sv?: unknown; sid?: unknown; role?: unknown; pnd?: unknown; tfe?: unknown; tfv?: unknown; su?: unknown; pfc?: unknown }
 
 /**
  * Runs on every session read. Never copies anything from a client-supplied `session` argument (Auth.js `trigger: "update"`
@@ -78,7 +78,7 @@ export async function refreshJwt<T extends Claims>(token: T, user?: { id?: strin
   if (!token.sub) return null;
   const u = await db.user.findUnique({
     where: { id: token.sub },
-    select: { handle: true, status: true, emailVerifiedAt: true, roles: { select: { role: true } } },
+    select: { handle: true, status: true, emailVerifiedAt: true, profileCompletedAt: true, roles: { select: { role: true } } },
   });
   if (!u || u.status !== "ACTIVE") return null;
   // T-02: the session version is the verification time. A session created before the email was verified (sv 0 or older)
@@ -101,6 +101,7 @@ export async function refreshJwt<T extends Claims>(token: T, user?: { id?: strin
   if (verdict !== "ok" || !row) return null;
   if (now.getTime() - row.lastSeenAt.getTime() > TOUCH_INTERVAL_MS) await db.userSession.update({ where: { id: row.id }, data: { lastSeenAt: now } });
   token.hdl = u.handle;
+  token.pfc = !!u.profileCompletedAt;
   token.role = roleFrom(u.roles);
   token.pnd = row.secondFactorPending;
   token.tfe = enrolled;
@@ -147,6 +148,7 @@ export const { handlers, auth, signIn, signOut, unstable_update } = NextAuth({
       session.user.sid = token.sid as string;
       session.user.twoFactor = { enrolled: token.tfe === true, verified: token.tfv === true };
       session.user.stepUpAt = typeof token.su === "number" ? token.su : null;
+      session.user.profileComplete = token.pfc !== false;
       return session;
     },
   },

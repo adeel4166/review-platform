@@ -175,6 +175,7 @@ const NOTIFICATION_COPY: Record<string, { headline: string; detail: string }> = 
   REVIEW_PUBLISHED: { headline: "Your review is live", detail: "Your review has been published." },
   APPEAL_RECEIVED: { headline: "We received your appeal", detail: "Your appeal was received and will be reviewed." },
   APPEAL_DECIDED: { headline: "Your appeal has a decision", detail: "A decision on your appeal is available in your account." },
+  SELLER_NEW_REVIEW: { headline: "New review for your business", detail: "A customer review on one of your products is now live. Open your Seller Hub to read it and reply." },
 };
 export async function sendNotificationEmail(d: { db: SecurityAlertDb; mail: MailProvider; baseUrl?: string }, payload: { userId?: string; type?: string }, jobKey: string): Promise<EmailOutcome> {
   const copy = payload.type ? NOTIFICATION_COPY[payload.type] : undefined;

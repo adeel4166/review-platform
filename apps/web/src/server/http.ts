@@ -53,7 +53,8 @@ export async function handle(fn: () => Promise<Response>): Promise<Response> {
         400,
       );
     }
-    console.error("unhandled route error", e instanceof Error ? e.name : "unknown");
+    // Name, DB error code and the first line of the message (trimmed) so a 500 can be diagnosed from the server log.
+    console.error("unhandled route error", e instanceof Error ? JSON.stringify({ name: e.name, code: (e as { code?: unknown }).code ?? null, message: e.message.split("\n").find((l) => l.trim())?.slice(0, 200) ?? "" }) : "unknown");
     void reportError(e, { source: "web.route" }); // no-op unless SENTRY_DSN is set
     return json({ error: { code: "internal_error", message: "Internal server error" } }, 500);
   }

@@ -21,14 +21,15 @@ const products = [
   { id: "p2", slug: "b", name: "B", description: null, status: "ACTIVE", ratingAverage: 2, reviewCount: 1, purchaseUrl: null, storePlatform: null, priceLabel: null, outboundClicks: 5, createdAt: new Date(2000), category: { name: "Home" }, images: [] },
 ];
 const reviews = [
-  { id: "r1", rating: 5, title: "t", body: "b", publishedAt: new Date(1), verifiedPurchaseAt: null, author: { handle: "x", displayName: "X" }, product: { slug: "a", name: "A" } },
-  { id: "r2", rating: 5, title: "t", body: "b", publishedAt: new Date(2), verifiedPurchaseAt: null, author: { handle: "y", displayName: "Y" }, product: { slug: "a", name: "A" } },
-  { id: "r3", rating: 2, title: "t", body: "b", publishedAt: new Date(3), verifiedPurchaseAt: null, author: { handle: "z", displayName: "Z" }, product: { slug: "b", name: "B" } },
+  { id: "r1", rating: 5, title: "t", body: "b", publishedAt: new Date(1), verifiedPurchaseAt: null, sellerReplies: [], author: { handle: "x", displayName: "X" }, product: { slug: "a", name: "A" } },
+  { id: "r2", rating: 5, title: "t", body: "b", publishedAt: new Date(2), verifiedPurchaseAt: null, sellerReplies: [], author: { handle: "y", displayName: "Y" }, product: { slug: "a", name: "A" } },
+  { id: "r3", rating: 2, title: "t", body: "b", publishedAt: new Date(3), verifiedPurchaseAt: null, sellerReplies: [], author: { handle: "z", displayName: "Z" }, product: { slug: "b", name: "B" } },
 ];
 const fakeDb = (over: Record<string, unknown> = {}) => ({
   product: { findMany: vi.fn(async () => products) },
   review: { findMany: vi.fn(async () => reviews), count: vi.fn(async () => 0) },
   seller: { findUnique: vi.fn(async () => ({ plan: "FREE", planUntil: null, planRequestedAt: null })) },
+  reviewRequest: { count: vi.fn(async () => 0) },
   ...over,
 }) as unknown as Db;
 const actor = { id: "u1", role: "user" as const };
@@ -60,5 +61,7 @@ describe("seller hub API helpers", () => {
     expect(out).toMatchObject({ seller: { id: "s1", name: "Acme" }, plan: "FREE", isOwner: true, planRequested: false, planUntil: null, daily: null, perProduct: null });
     expect(out.totals.products).toBe(2);
     expect(out.totals.clicks).toBe(15);
+    expect(out.requests).toEqual({ last30: 0, reviews30: 0, conversion: null });
+    expect(out.response).toMatchObject({ reviews90: 3, replied: 0, rate: 0, fastResponder: false });
   });
 });

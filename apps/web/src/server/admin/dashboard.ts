@@ -1,0 +1,74 @@
+import { addMs, systemClock } from "@rp/core";
+import type { Db } from "../db";
+import { DAY_MS, ageHours } from "./common";
+
+export const PLAN_PRICE_USD = { MONTHLY: 10, YEARLY: 110 } as const;
+/** Paddle subscription states that still pay (or are retrying a payment). */
+export const LIVE_SUB_STATUSES = ["ACTIVE", "TRIALING", "PAST_DUE"];
+
+/** Monthly recurring revenue in USD: yearly plans count as 1/12 of their price. */
+export function monthlyRevenue(subs: readonly { planType: string | null }[]): number {
+  const total = subs.reduce((s, x) => s + (x.planType === "YEARLY" ? PLAN_PRICE_USD.YEARLY / 12 : PLAN_PRICE_USD.MONTHLY), 0);
+  return Math.round(total * 100) / 100;
+}
+
+export interface QueueStat { key: string; label: string; href: string; count: number; oldestHours: number | null }
+
+const oldest = { orderBy: { createdAt: "asc" as const }, select: { createdAt: true } };
+
+/** Everything the admin home shows: work waiting in each queue, platform growth, integrity and revenue. Counts only. */
+export async function getAdminDashboard(db: Db, now = systemClock.now()) {
+  const d1 = addMs(now, -DAY_MS), d7 = addMs(now, -7 * DAY_MS), d14 = addMs(now, -14 * DAY_MS), d30 = addMs(now, -30 * DAY_MS);
+  const q = async (key: string, label: string, href: string, count: Promise<number>, first: Promise<{ createdAt: Date } | null>): Promise<QueueStat> => {
+    const [n, f] = await Promise.all([count, first]);
+    return { key, label, href, count: n, oldestHours: n ? ageHours(f?.createdAt, now) : null };
+  };
+  const caseWhere = { status: { in: ["OPEN", "IN_REVIEW", "ESCALATED"] as ("OPEN" | "IN_REVIEW" | "ESCALATED")[] } };
+  const appealWhere = { status: { in: ["SUBMITTED", "IN_REVIEW"] as ("SUBMITTED" | "IN_REVIEW")[] } };
+  const claimWhere = { status: { in: ["PENDING", "CONTESTED"] as ("PENDING" | "CONTESTED")[] } };
+  const listingWhere = { status: "PENDING" as const, sellerId: { not: null } };
+
+  const queues = await Promise.all([
+    q("reviews", "Reviews to moderate", "/admin/moderation", db.moderationCase.count({ where: caseWhere }), db.moderationCase.findFirst({ where: caseWhere, ...oldest })),
+    q("posts", "Posts & reels waiting", "/admin/social", db.socialPost.count({ where: { status: "PENDING" } }), db.socialPost.findFirst({ where: { status: "PENDING" }, ...oldest })),
+    q("socialReports", "Reported posts/comments", "/admin/social", db.socialReport.count({ where: { status: "OPEN" } }), db.socialReport.findFirst({ where: { status: "OPEN" }, ...oldest })),
+    q("proofs", "Purchase proofs", "/admin/proofs", db.purchaseProof.count({ where: { status: "PENDING" } }), db.purchaseProof.findFirst({ where: { status: "PENDING" }, ...oldest })),
+    q("appeals", "Appeals", "/admin/appeals", db.appeal.count({ where: appealWhere }), db.appeal.findFirst({ where: appealWhere, orderBy: { submittedAt: "asc" }, select: { submittedAt: true } }).then((a) => (a ? { createdAt: a.submittedAt } : null))),
+    q("claims", "Seller claims", "/admin/seller-claims", db.sellerOwnershipClaim.count({ where: claimWhere }), db.sellerOwnershipClaim.findFirst({ where: claimWhere, ...oldest })),
+    q("listings", "Product listings", "/admin/product-approvals", db.product.count({ where: listingWhere }), db.product.findFirst({ where: listingWhere, ...oldest })),
+    q("approvals", "Two-person approvals", "/admin/approvals", db.staffApprovalRequest.count({ where: { status: "PENDING" } }), db.staffApprovalRequest.findFirst({ where: { status: "PENDING" }, ...oldest })),
+    q("media", "Failed media", "/admin/media", db.mediaAsset.count({ where: { status: "FAILED" } }), db.mediaAsset.findFirst({ where: { status: "FAILED" }, ...oldest })),
+  ]);
+
+  const [usersTotal, users1d, users7d, suspended, reviews7d, posts7d, reportsOpen, submitted30, rejected30, warnings, subs, cancelling] = await Promise.all([
+    db.user.count({ where: { status: "ACTIVE" } }),
+    db.user.count({ where: { createdAt: { gte: d1 } } }),
+    db.user.count({ where: { createdAt: { gte: d7 } } }),
+    db.user.count({ where: { status: { in: ["SUSPENDED", "BANNED"] } } }),
+    db.review.count({ where: { createdAt: { gte: d7 } } }),
+    db.socialPost.count({ where: { createdAt: { gte: d7 } } }),
+    db.report.count({ where: { status: "OPEN" } }),
+    db.review.count({ where: { createdAt: { gte: d30 } } }),
+    db.review.count({ where: { createdAt: { gte: d30 }, status: { in: ["REJECTED", "REMOVED"] } } }),
+    db.seller.count({ where: { warningText: { not: null } } }),
+    db.billingSubscription.findMany({ where: { status: { in: LIVE_SUB_STATUSES } }, select: { planType: true, status: true } }),
+    db.billingSubscription.count({ where: { status: { in: LIVE_SUB_STATUSES }, cancelAt: { not: null } } }),
+  ]);
+
+  const signups = await db.user.findMany({ where: { createdAt: { gte: d14 } }, select: { createdAt: true }, take: 50_000 });
+  const days: { day: string; count: number }[] = [];
+  for (let i = 13; i >= 0; i--) days.push({ day: addMs(now, -i * DAY_MS).toISOString().slice(0, 10), count: 0 });
+  const byDay = new Map(days.map((d) => [d.day, d]));
+  for (const u of signups) { const d = byDay.get(u.createdAt.toISOString().slice(0, 10)); if (d) d.count++; }
+
+  return {
+    queues,
+    waiting: queues.reduce((s, x) => s + x.count, 0),
+    users: { active: usersTotal, new24h: users1d, new7d: users7d, suspended },
+    content: { reviews7d, posts7d, reportsOpen },
+    integrity: { submitted30, rejected30, rejectRate: submitted30 ? Math.round((rejected30 / submitted30) * 1000) / 10 : 0, warnings },
+    revenue: { mrr: monthlyRevenue(subs), live: subs.length, pastDue: subs.filter((s) => s.status === "PAST_DUE").length, cancelling },
+    signups: days,
+  };
+}
+export type AdminDashboard = Awaited<ReturnType<typeof getAdminDashboard>>;

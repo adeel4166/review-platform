@@ -24,6 +24,9 @@ import {
 } from "lucide-react";
 import { useT } from "@/i18n/client";
 import { AmazonImportCard, amazonThumb, type ImportDraft } from "./AmazonImportCard";
+import { BuyerVerdictCard } from "@/components/BuyerVerdictCard";
+import { listingQuality } from "@/server/product-listing";
+import type { MessageKey } from "@/i18n/en";
 
 export interface SellerProductItem {
   id: string;
@@ -84,7 +87,10 @@ export function SellerProductsPanel({
   const [purchaseUrl, setPurchaseUrl] = useState("");
   const [priceLabel, setPriceLabel] = useState("");
   const [description, setDescription] = useState("");
-  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imageFiles, setImageFiles] = useState<File[]>([]);
+  const imageFile = imageFiles[0] ?? null;
+  const [gtin, setGtin] = useState("");
+  const [mpn, setMpn] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -101,7 +107,8 @@ export function SellerProductsPanel({
     setPriceLabel(d.priceLabel ?? "");
     setDescription(d.description);
     setSelectedImages(d.images.slice(0, 4));
-    setImageFile(null);
+    setImageFiles([]);
+    setMpn(d.specs["Item model number"] ?? d.specs["Model Number"] ?? d.specs["Model"] ?? "");
     setError(null);
   }
 
@@ -144,8 +151,11 @@ export function SellerProductsPanel({
       fd.append("purchaseUrl", purchaseUrl.trim());
       if (priceLabel.trim()) fd.append("priceLabel", priceLabel.trim());
       if (description.trim()) fd.append("description", description.trim());
-      if (imageFile) fd.append("image", imageFile);
-      else if (importDraft && selectedImages.length) fd.append("importedImageUrls", JSON.stringify(selectedImages));
+      for (const f of imageFiles) fd.append("image", f);
+      if (importDraft && selectedImages.length) fd.append("importedImageUrls", JSON.stringify(selectedImages));
+      if (importDraft?.externalToken) fd.append("externalToken", importDraft.externalToken);
+      if (gtin.trim()) fd.append("gtin", gtin.trim());
+      if (mpn.trim()) fd.append("mpn", mpn.trim());
       if (importDraft && Object.keys(importDraft.specs).length) fd.append("specs", JSON.stringify(importDraft.specs));
 
       const res = await fetch(`/api/sellers/${sellerId}/products`, { method: "POST", body: fd });
@@ -159,7 +169,9 @@ export function SellerProductsPanel({
       setPurchaseUrl("");
       setPriceLabel("");
       setDescription("");
-      setImageFile(null);
+      setImageFiles([]);
+      setGtin("");
+      setMpn("");
       clearDraft();
       setOpenAdd(false);
       setNotice(data.status === "PENDING"
@@ -360,6 +372,13 @@ export function SellerProductsPanel({
                 </fieldset>
               )}
 
+              {importDraft.external && (
+                <div>
+                  <p className="text-[11px] font-semibold text-text-muted">{t("bv.sellerNote")}</p>
+                  <BuyerVerdictCard data={importDraft.external} />
+                </div>
+              )}
+
               {Object.keys(importDraft.specs).length > 0 && (
                 <details>
                   <summary className="cursor-pointer text-[11px] font-semibold text-link">
@@ -417,6 +436,15 @@ export function SellerProductsPanel({
               />
             </div>
 
+            <div>
+              <label htmlFor="sp-gtin" className="block text-xs font-semibold text-text-muted">{t("sellerProducts.form.gtin")}</label>
+              <input id="sp-gtin" inputMode="numeric" value={gtin} onChange={(e) => setGtin(e.target.value)} placeholder="e.g. 0194850912345" maxLength={20} className={inputCls} />
+            </div>
+            <div>
+              <label htmlFor="sp-mpn" className="block text-xs font-semibold text-text-muted">{t("sellerProducts.form.mpn")}</label>
+              <input id="sp-mpn" value={mpn} onChange={(e) => setMpn(e.target.value)} placeholder="e.g. 14-fp0013dx" maxLength={64} className={inputCls} />
+            </div>
+
             <div className="sm:col-span-2">
               <label htmlFor="sp-desc" className="block text-xs font-semibold text-text-muted">{t("sellerProducts.form.desc")}</label>
               <textarea id="sp-desc" rows={importDraft ? 8 : 3} value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t("sellerProducts.form.desc.ph")} maxLength={2000} className={textareaCls} />
@@ -425,11 +453,29 @@ export function SellerProductsPanel({
             <div className="sm:col-span-2">
               <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-border-strong bg-bg-subtle/60 px-4 py-3.5 text-xs font-medium text-text-muted transition-colors hover:bg-bg-subtle hover:text-text">
                 <ImagePlus aria-hidden="true" className="h-4 w-4 text-link" />
-                <span>{imageFile ? t("sellerProducts.form.file", { name: imageFile.name, size: (imageFile.size / (1024 * 1024)).toFixed(1) }) : t("sellerProducts.form.upload")}</span>
-                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setImageFile(e.target.files?.[0] ?? null)} className="sr-only" />
+                <span>{imageFiles.length === 1 && imageFile ? t("sellerProducts.form.file", { name: imageFile.name, size: (imageFile.size / (1024 * 1024)).toFixed(1) }) : imageFiles.length > 1 ? t("sellerProducts.form.files", { count: imageFiles.length }) : t("sellerProducts.form.upload")}</span>
+                <input type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={(e) => setImageFiles(Array.from(e.target.files ?? []).slice(0, 8))} className="sr-only" />
               </label>
             </div>
           </div>
+
+          {(() => {
+            const q = listingQuality({ name, description, photos: imageFiles.length + selectedImages.length, specs: importDraft ? Object.keys(importDraft.specs).length : 0, price: !!priceLabel.trim(), buyLink: !!purchaseUrl.trim(), category: !!categoryName, gtin: !!gtin.trim() });
+            return (
+              <div className="rounded-lg border border-border bg-bg-subtle/50 p-3" data-testid="listing-quality">
+                <div className="flex items-center justify-between text-xs font-semibold">
+                  <span>{t("sellerProducts.quality.title")}</span>
+                  <span className={q.score >= 80 ? "text-success" : q.score >= 50 ? "text-warning" : "text-danger"}>{q.score}/100</span>
+                </div>
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-bg-subtle"><div className="h-full rounded-full bg-primary" style={{ width: `${q.score}%` }} /></div>
+                <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px]">
+                  {q.checks.map((c) => (
+                    <li key={c.key} className={c.ok ? "text-success" : "text-text-muted"}>{c.ok ? "✓" : "○"} {t(`sellerProducts.quality.${c.key}` as MessageKey)}</li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })()}
 
           <div className="flex justify-end gap-2 pt-2">
             <button

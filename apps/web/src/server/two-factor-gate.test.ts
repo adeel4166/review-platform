@@ -28,9 +28,9 @@ const PUBLIC = new Set([
   "claims/email-verify/deny/route.ts:POST", // mailbox holder's veto link (m3b-spec 4.4)
   "products/route.ts:GET", "products/[id]/route.ts:GET", "products/[id]/reviews/route.ts:GET",
   // M7 public reads (content.read.public): viewer id is optional and only used for block checks
-  "compare/route.ts:GET", "users/[handle]/route.ts:GET", "users/[handle]/reviews/route.ts:GET", "users/[handle]/followers/route.ts:GET", "users/[handle]/following/route.ts:GET",
-  // Public social/catalogue reads: the comment thread of a public post, the outbound buy-link redirect, and site search.
-  "posts/[id]/comments/route.ts:GET", "products/[id]/go/route.ts:GET", "search/route.ts:GET",
+  "compare/route.ts:GET",
+  // The outbound buy-link redirect (posts, profiles, feed and search need an account since the login wall).
+  "products/[id]/go/route.ts:GET",
   // Account recovery: the caller is signed out by definition; the mailed single-use token (confirm) is the credential.
   "auth/password-reset/request/route.ts:POST", "auth/password-reset/confirm/route.ts:POST",
   // Payment-provider webhook: authenticated by the provider's HMAC signature over the raw body, never by a session.
@@ -44,7 +44,7 @@ const PUBLIC = new Set([
   // AI translation of a published review: public, rate-limited per IP (Sprint 2B).
   "reviews/[id]/translate/route.ts:POST",
   // Mobile-app read APIs (T10-T14): the same public data the web pages show; the viewer id is optional (like/save state only).
-  "feed/route.ts:GET", "home/route.ts:GET", "posts/[id]/route.ts:GET", "products/[id]/context/route.ts:GET", "users/[handle]/posts/route.ts:GET", "categories/route.ts:GET", "sellers/by-slug/[slug]/route.ts:GET",
+  "products/[id]/context/route.ts:GET", "categories/route.ts:GET", "sellers/by-slug/[slug]/route.ts:GET",
 ]);
 /** Handled by Auth.js itself (sign out / session marker / credentials sign-in). */
 const AUTHJS = new Set(["auth/[...nextauth]/route.ts:GET", "auth/[...nextauth]/route.ts:POST"]);

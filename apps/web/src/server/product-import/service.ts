@@ -1,7 +1,8 @@
 import { systemClock } from "@rp/core";
 import type { PrismaClient } from "@rp/db";
-import { parseAmazonInput, productUrl, resolveShortLink, withPartnerTag, type MarketplaceCode } from "./amazon";
+import { MARKETPLACES, parseAmazonInput, productUrl, resolveShortLink, withPartnerTag, type MarketplaceCode } from "./amazon";
 import { generateListing } from "./ai";
+import { buildBuyerInsight, signSnapshot, type ExternalSnapshot } from "./insight";
 import { guessCategory } from "./categories";
 import { creatorsCredentials, fetchFromCreatorsApi } from "./creators-api";
 import { scrapeAmazonProduct } from "./scraper";
@@ -24,10 +25,30 @@ interface Deps {
   now?: () => Date;
 }
 
-/** Final description: AI overview + highlights, or Amazon's own bullets/description when no AI answered. */
-function composeDescription(p: AmazonProductData, overview: string | null, highlights: string[]): string {
-  const bullets = (highlights.length ? highlights : p.bulletPoints).slice(0, 6).map((b) => `• ${b}`);
-  const intro = overview ?? p.description ?? "";
+/** First sentences of a text up to `max` characters, cut at a sentence end when possible. */
+export function firstSentences(text: string, max: number): string {
+  const flat = text.replace(/\s*\n+\s*/g, " ").replace(/\s+/g, " ").trim();
+  if (flat.length <= max) return flat;
+  const cut = flat.slice(0, max);
+  const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "));
+  return end >= max * 0.4 ? cut.slice(0, end + 1) : `${cut.slice(0, cut.lastIndexOf(" ") > 0 ? cut.lastIndexOf(" ") : max).trim()}…`;
+}
+
+/** Amazon bullets start with a shouted label ("POWERFUL PERFORMANCE — ..." / "【Fast】..."): keep it short and readable. */
+export function tidyBullet(b: string): string {
+  const m = /^[【[]?\s*([^\]】:—–-]{3,60}?)\s*[\]】:—–-]+\s*(.+)$/.exec(b);
+  const label = m && m[1] === m[1]!.toUpperCase() ? m[1]!.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase()) : null;
+  const body = firstSentences(m && label ? m[2]! : b, 200);
+  return label ? `${label}: ${body}` : body;
+}
+
+/**
+ * Final description: AI overview + highlights, or a short intro (first sentences of Amazon's description) plus tidied
+ * bullets when no AI answered. Spec rows never go here: they are in the spec table. Exported for tests.
+ */
+export function composeDescription(p: Pick<AmazonProductData, "bulletPoints" | "description">, overview: string | null, highlights: string[]): string {
+  const bullets = (highlights.length ? highlights : p.bulletPoints.map(tidyBullet)).slice(0, 6).map((b) => `• ${b}`);
+  const intro = overview ?? (p.description ? firstSentences(p.description, 450) : "");
   return [intro, bullets.join("\n")].filter(Boolean).join("\n\n").slice(0, 2000);
 }
 
@@ -107,12 +128,20 @@ export async function importAmazonProduct(db: PrismaClient, req: ImportRequest, 
     const p = fetched.data;
 
     let listing = null;
-    if (settings.aiEnhanceEnabled) {
-      const geminiUsed = await db.productImportLog.count({ where: { aiProvider: "GEMINI", createdAt: { gte: since } } });
-      const ai = await generateListing(p, { geminiAllowed: geminiUsed < settings.geminiDailyLimit, env: deps.env, fetchImpl: deps.fetchImpl });
+    const geminiUsed = await db.productImportLog.count({ where: { aiProvider: "GEMINI", createdAt: { gte: since } } });
+    const geminiAllowed = geminiUsed < settings.geminiDailyLimit;
+    // Listing copy and the buyer verdict run side by side; the verdict is always built (rating-based when no AI answers).
+    const [ai, insight] = await Promise.all([
+      settings.aiEnhanceEnabled ? generateListing(p, { geminiAllowed, env: deps.env, fetchImpl: deps.fetchImpl }) : Promise.resolve(null),
+      buildBuyerInsight(p, { geminiAllowed, now: deps.now(), env: deps.env, fetchImpl: deps.fetchImpl }),
+    ]);
+    if (ai) {
       aiProvider = ai.provider;
       listing = ai.listing;
     }
+    const external: ExternalSnapshot | null = p.rating !== null || insight
+      ? { source: MARKETPLACES[marketplace].domain, url: productUrl(asin, marketplace), asin, rating: p.rating, ratingCount: p.reviewCount, histogram: p.histogram, insight, fetchedAt: deps.now().toISOString() }
+      : null;
 
     const duplicate = await db.product.findFirst({
       where: { sellerId: req.sellerId, purchaseUrl: { contains: `/dp/${asin}` } },
@@ -133,6 +162,8 @@ export async function importAmazonProduct(db: PrismaClient, req: ImportRequest, 
       specs: Object.fromEntries(Object.entries(specs).slice(0, 30)),
       rating: p.rating,
       reviewCount: p.reviewCount,
+      external,
+      externalToken: external ? signSnapshot(req.sellerId, external, deps.now()) : null,
       source: fetched.source,
       aiProvider,
       duplicate,

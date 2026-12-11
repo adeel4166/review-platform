@@ -1,8 +1,8 @@
 import { db } from "@/server/db";
+import { requireUser } from "@/server/session";
 import { handle, json } from "@/server/http";
 import { loadHome } from "@/server/home";
 import { limitPublicRead } from "@/server/ratelimit";
-import { optionalUserId } from "@/server/viewer";
 
 export const runtime = "nodejs";
 
@@ -10,6 +10,6 @@ export const runtime = "nodejs";
 export async function GET(req: Request) {
   return handle(async () => {
     await limitPublicRead(req);
-    return json(await loadHome(db, await optionalUserId()), 200, { "Cache-Control": "private, no-store" });
+    return json(await loadHome(db, (await requireUser()).id), 200, { "Cache-Control": "private, no-store" });
   });
 }

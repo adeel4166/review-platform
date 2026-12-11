@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { systemClock } from "@rp/core";
+import { siteSettings } from "./admin/settings";
 
 /**
  * "Continue with Google" (Sprint 1). The app keeps JWT sessions without an Auth.js adapter, so a Google sign-in is mapped onto our
@@ -54,6 +55,8 @@ export async function resolveGoogleUser(db: GoogleDb, profile: GoogleProfile | u
     });
     return { id: taken.id, sessionVersion: version(taken.emailVerifiedAt) };
   }
+  // New Google accounts are refused while an admin has paused sign-ups (existing accounts still sign in).
+  if (!(await siteSettings(db as never)).registrationOpen) return null;
   const name = typeof profile?.name === "string" && profile.name.trim() ? profile.name.trim().slice(0, 64) : email.split("@")[0]!.slice(0, 64);
   const handle = await freeHandle(db, email);
   // The Google button sits under "By continuing you confirm you are 16+ and accept the Terms and Privacy Policy".

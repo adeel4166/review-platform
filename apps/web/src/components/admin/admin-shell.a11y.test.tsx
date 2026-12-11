@@ -35,7 +35,11 @@ describe("admin shell a11y", () => {
     expect(html).toContain("Staff</span>");
   });
   it("covers all seven required queues", () => {
-    expect(STAFF_LINKS.map(([h]) => h).sort()).toEqual(["/admin/appeals", "/admin/approvals", "/admin/business-plans", "/admin/enforcement", "/admin/media", "/admin/moderation", "/admin/product-approvals", "/admin/product-import", "/admin/proofs", "/admin/seller-claims", "/admin/social"]);
+    const hrefs = STAFF_LINKS.map(([h]) => h);
+    for (const q of ["/admin/appeals", "/admin/approvals", "/admin/business-plans", "/admin/enforcement", "/admin/media", "/admin/moderation", "/admin/product-approvals", "/admin/product-import", "/admin/proofs", "/admin/seller-claims", "/admin/social"]) expect(hrefs).toContain(q);
+    // Admin console sections (dashboard, trust & safety, catalog, business, platform).
+    for (const q of ["/admin", "/admin/users", "/admin/sellers", "/admin/fraud", "/admin/audit", "/admin/team", "/admin/billing", "/admin/categories", "/admin/products", "/admin/announcements", "/admin/settings", "/admin/transparency"]) expect(hrefs).toContain(q);
+    expect(new Set(hrefs).size).toBe(hrefs.length);
   });
   it("queue table has caption, column headers and a keyboard-reachable button per row", () => {
     const html = renderToStaticMarkup(createElement(QueueList, { items: [item], onOpen: () => undefined }));

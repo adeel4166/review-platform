@@ -152,3 +152,7 @@ export const limitContentEdit = (userId: string) => enforce([{ key: `content.edi
 export const limitPublicRead = (req: Request) => enforce([{ key: `pubread:m:${ipOf(req)}`, rule: rule(120, MIN) }]);
 export const limitCompare = (req: Request) => enforce([{ key: `pubread:m:${ipOf(req)}`, rule: rule(120, MIN) }, { key: `compare:m:${ipOf(req)}`, rule: rule(30, MIN) }]);
 export const limitFollow = (userId: string) => enforce([{ key: `follow:u:d:${userId}`, rule: rule(200, DAY) }]);
+
+/** Seller growth: AI reply drafts cost provider budget; per business, fail-open. */
+export const limitAiReplyDraft = (sellerId: string) =>
+  enforce([{ key: `aidraft:m:${sellerId}`, rule: rule(6, MIN) }, { key: `aidraft:d:${sellerId}`, rule: rule(100, DAY) }]);

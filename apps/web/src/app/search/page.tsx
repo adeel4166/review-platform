@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { pageUser } from "@/server/page-auth";
 import { Film, Heart, MessageCircle, Package, Search, Star, Users } from "lucide-react";
 import { cloudinaryDeliveryUrl } from "@rp/core";
 import { db } from "@/server/db";
@@ -28,6 +29,7 @@ export default async function SearchPage({
 }) {
   const t = await getT();
   const sp = await searchParams;
+  await pageUser(sp.q ? `/search?q=${encodeURIComponent(sp.q)}` : "/search"); // members only
   const q = (sp.q ?? "").trim().slice(0, 100);
   const rawTab = (sp.tab ?? "all").toLowerCase();
   const tab: Tab = rawTab === "people" || rawTab === "posts" || rawTab === "products" || rawTab === "reviews" ? rawTab : "all";

@@ -15,7 +15,7 @@ const LIVE = ["ACTIVE", "TRIALING", "PAST_DUE"];
 const isStaff = (actor: Actor) => actor.role === "admin" || actor.role === "super_admin";
 
 /**
- * The seller dashboard is for paying businesses only: an active (or trialing / in-grace) subscription, which shows as
+ * Pro access (the seller dashboard itself is free): an active (or trialing / in-grace) subscription, which shows as
  * `plan = PRO` with `planUntil` in the future. Platform admins are exempt. 402 `subscription_required` otherwise.
  */
 export async function sellerHasAccess(db: Db, actor: Actor, sellerId: string, now = systemClock.now()): Promise<boolean> {
@@ -24,6 +24,14 @@ export async function sellerHasAccess(db: Db, actor: Actor, sellerId: string, no
   return !!s && effectivePlan(s, now) === "PRO";
 }
 
+/** Pro growth tools (AI reply drafts, bulk CSV requests, export, trends) need an active subscription. Admins exempt. 402 `pro_required`. */
+export async function assertSellerPro(db: Db, actor: Actor, sellerId: string, now = systemClock.now()): Promise<void> {
+  if (!(await sellerHasAccess(db, actor, sellerId, now))) {
+    throw new HttpError(402, "pro_required", "This is a Pro feature. Open Billing to upgrade.");
+  }
+}
+
+/** Basic seller tools (hub, replies, products, team, basic review requests, widgets) are free; kept for callers that still need the paid check. */
 export async function assertSellerSubscribed(db: Db, actor: Actor, sellerId: string, now = systemClock.now()): Promise<void> {
   if (!(await sellerHasAccess(db, actor, sellerId, now))) {
     throw new HttpError(402, "subscription_required", "This business needs an active subscription. Open Billing to subscribe.");

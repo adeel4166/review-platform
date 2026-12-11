@@ -1,9 +1,10 @@
-import { productImageUrl } from "@rp/core";
+import { addMs, productImageUrl, systemClock } from "@rp/core";
 import type { Db } from "./db";
 import { effectivePlan, sellerAnalytics } from "./business-plans";
 import { getImportSettings } from "./product-import/settings";
 import { getSellerDashboard } from "./seller-views";
 import type { Actor } from "./session";
+import { sellerResponseStats } from "./seller-inbox";
 
 type ImageResolver = Parameters<typeof productImageUrl>[2];
 
@@ -105,12 +106,20 @@ export async function loadSellerAnalytics(db: Db, actor: Actor, sellerId: string
   if (!d) return null;
   const row = await db.seller.findUnique({ where: { id: sellerId }, select: { plan: true, planUntil: true, planRequestedAt: true } });
   const plan = row ? effectivePlan(row) : "FREE";
-  const a = await sellerAnalytics(db, sellerId, plan);
+  const since30 = addMs(systemClock.now(), -30 * 24 * 60 * 60 * 1000);
+  const [a, response, requests30, requestReviews30] = await Promise.all([
+    sellerAnalytics(db, sellerId, plan),
+    sellerResponseStats(db, sellerId),
+    db.reviewRequest.count({ where: { sellerId, createdAt: { gte: since30 } } }),
+    db.reviewRequest.count({ where: { sellerId, createdAt: { gte: since30 }, reviewedAt: { not: null } } }),
+  ]);
   return {
     seller: { id: d.seller.id, name: d.seller.name },
     planUntil: row?.planUntil?.toISOString() ?? null,
     planRequested: !!row?.planRequestedAt,
     isOwner: d.members.some((m) => m.userId === actor.id && m.role === "OWNER"),
+    response,
+    requests: { last30: requests30, reviews30: requestReviews30, conversion: requests30 ? Math.round((requestReviews30 / requests30) * 100) : null },
     ...a,
   };
 }

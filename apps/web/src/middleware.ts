@@ -10,6 +10,9 @@ function nonce(): string {
   return btoa(String.fromCharCode(...b));
 }
 
+/** Pages a new account may open before finishing /welcome: the setup itself, sign-in/out flows and the legal pages. */
+const SETUP_EXEMPT = /^\/(welcome|login|register|logout|verify-email|forgot-password|reset-password|terms|privacy|trust|help|contact|transparency|report-content)(\/|$)/;
+
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const isApi = pathname.startsWith("/api/");
@@ -26,9 +29,18 @@ export async function middleware(req: NextRequest) {
   const secret = process.env.AUTH_SECRET;
   if (secret && !pathname.startsWith("/_next/")) {
     let pending = false;
+    let setupDue = false;
     for (const secureCookie of [true, false]) {
       const t = await getToken({ req, secret, secureCookie }).catch(() => null);
-      if (t) { pending = t.pnd === true; break; }
+      if (t) { pending = t.pnd === true; setupDue = t.pfc === false; break; }
+    }
+    // New account without a finished profile (name, username, photos): pages go to /welcome first, like Instagram.
+    if (!pending && setupDue && !isApi && !SETUP_EXEMPT.test(pathname)) {
+      const to = new URL("/welcome", req.url);
+      if (pathname !== "/") to.searchParams.set("next", pathname + req.nextUrl.search);
+      const res = NextResponse.redirect(to);
+      for (const [k, v] of Object.entries(securityHeaders(nonce(), pathname))) res.headers.set(k, v);
+      return res;
     }
     if (pending) {
       const d = pendingDecision(pathname);

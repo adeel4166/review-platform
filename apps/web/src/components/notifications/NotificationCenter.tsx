@@ -11,6 +11,9 @@ import { Avatar } from "../ui/Avatar";
 
 export interface Pref { type: string; channel: "IN_APP" | "EMAIL"; enabled: boolean; mandatory: boolean }
 interface NotifData {
+  rating?: number;
+  productName?: string;
+  sellerId?: string;
   actorHandle?: string;
   actorName?: string;
   kind?: string;
@@ -19,6 +22,10 @@ interface NotifData {
   subject?: string;
   reason?: string;
   productSlug?: string;
+  /** Admin announcements. */
+  title?: string;
+  body?: string;
+  url?: string | null;
 }
 interface Notif {
   id: string;
@@ -32,7 +39,7 @@ interface Notif {
 
 const SOCIAL_PREF_TYPES = new Set(["POST_LIKED", "POST_COMMENTED", "NEW_FOLLOWER"]);
 const REVIEW_PREF_TYPES = new Set(["REVIEW_PUBLISHED", "REVIEW_VOTED_HELPFUL", "SELLER_REPLIED", "FOLLOWED_PRODUCT_REVIEWED"]);
-const SELLER_ONLY_TYPES = new Set(["CLAIM_VERIFIED", "CLAIM_REJECTED"]);
+const SELLER_ONLY_TYPES = new Set(["CLAIM_VERIFIED", "CLAIM_REJECTED", "SELLER_NEW_REVIEW"]);
 
 export const groupPrefs = (rows: Pref[]) => {
   const m = new Map<string, Pref[]>();
@@ -53,7 +60,9 @@ export const notifHref = (n: { type: string; entityType: string | null; entityId
   if (n.entityType === "Appeal" && n.entityId) return `/appeals/${n.entityId}`;
   // Notifications about the user's own reviews, proofs and reports land on "My reviews", where each item shows its status.
   if (OWN_CONTENT_TYPES.has(n.type)) return "/account/submissions";
+  if (n.type === "SELLER_NEW_REVIEW" && n.data?.sellerId) return `/seller/${encodeURIComponent(n.data.sellerId)}?view=reviews&filter=unreplied`;
   if (SELLER_ONLY_TYPES.has(n.type)) return "/seller";
+  if (n.type === "SYSTEM_ANNOUNCEMENT" && n.data?.url?.startsWith("/") && !n.data.url.startsWith("//")) return n.data.url;
   if (n.type === "SECURITY_ALERT") return "/account/security/2fa/setup";
   if (n.type === "FOLLOWED_PRODUCT_REVIEWED") return "/products";
   return null;
@@ -89,6 +98,8 @@ function notifMessage(n: Notif, t: T = enT): { actor: string | null; action: str
   if (n.type === "CONTENT_REMOVED" && n.data?.subject) {
     return { actor: null, action: t("notif.center.removed", { subject: subjectLabel(n.data.subject, t), reason: n.data.reason || t("notif.center.removed.defaultReason") }), preview: n.data.preview ? `"${n.data.preview}"` : null };
   }
+  if (n.type === "SYSTEM_ANNOUNCEMENT" && n.data?.title) return { actor: null, action: n.data.title, preview: n.data.body || null };
+  if (n.type === "SELLER_NEW_REVIEW") return { actor: null, action: t("notif.center.sellerNewReview", { rating: String(n.data?.rating ?? ""), product: n.data?.productName ?? "" }), preview: null };
   if (n.type === "QUESTION_ASKED") return { actor, action: t("notif.center.questionAsked"), preview: n.data?.preview || null };
   if (n.type === "QUESTION_ANSWERED") return { actor, action: t("notif.center.questionAnswered"), preview: n.data?.preview || null };
   if (n.type === "CONTENT_RESTORED" && n.data?.subject) {
@@ -102,7 +113,7 @@ function notifIcon(type: string) {
   if (type === "POST_COMMENTED") return { Icon: MessageCircle, cls: "apx-tile-purple", fill: false };
   if (type === "NEW_FOLLOWER") return { Icon: UserPlus, cls: "apx-tile-blue", fill: false };
   if (type === "REVIEW_PUBLISHED" || type === "PROOF_VERIFIED") return { Icon: BadgeCheck, cls: "apx-tile-green", fill: false };
-  if (type === "REVIEW_VOTED_HELPFUL" || type === "SELLER_REPLIED") return { Icon: Star, cls: "apx-tile-orange", fill: false };
+  if (type === "REVIEW_VOTED_HELPFUL" || type === "SELLER_REPLIED" || type === "SELLER_NEW_REVIEW") return { Icon: Star, cls: "apx-tile-orange", fill: false };
   if (type === "SECURITY_ALERT" || type === "ENFORCEMENT_ISSUED") return { Icon: ShieldAlert, cls: "apx-tile-red", fill: false };
   return { Icon: Bell, cls: "apx-tile-mint", fill: false };
 }

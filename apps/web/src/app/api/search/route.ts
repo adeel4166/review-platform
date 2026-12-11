@@ -1,4 +1,5 @@
 import { cloudinaryDeliveryUrl } from "@rp/core";
+import { requireUser } from "@/server/session";
 import { db } from "@/server/db";
 import { handle, json } from "@/server/http";
 
@@ -20,6 +21,7 @@ function thumbFor(cloud: string | undefined, key: string | null | undefined, isV
  */
 export async function GET(req: Request) {
   return handle(async () => {
+    await requireUser(); // members only (the web soft wall keeps product pages public, not search)
     const url = new URL(req.url);
     const q = (url.searchParams.get("q") ?? "").trim().slice(0, 100);
     const tab = (url.searchParams.get("tab") ?? "all").toLowerCase();

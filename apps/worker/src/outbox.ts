@@ -51,6 +51,7 @@ export const routes: Record<string, QueueName> = {
   "notice.received": QUEUES.notifications, // Sprint 1: DSA notice confirmation mail
   "notice.decided": QUEUES.notifications, // Sprint 1: DSA notice decision mail
   "seller.invitation_created": QUEUES.notifications,
+  "seller.review_request_created": QUEUES.notifications, // seller growth: review request email
   "claim.business_email_token_requested": QUEUES.notifications,
   "seller.ownership_transfer_requested": QUEUES.notifications,
   // M3-05 ownership claims (spec §7)

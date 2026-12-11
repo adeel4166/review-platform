@@ -8,11 +8,15 @@ import { auditProductChange, authorizeSellerProducts, initialProductStatus } fro
 import { detectUploadMime } from "@/server/upload-checks";
 import { safeStoreUrl } from "@/server/outbound";
 import { downloadAmazonImage, parseImportedImageUrls, parseSpecs } from "@/server/product-import/images";
+import { snapshotData, verifySnapshot } from "@/server/product-import/insight";
+import { isValidGtin, normalizeGtin } from "@/server/product-listing";
 
 export const runtime = "nodejs";
 
 const IMAGE_MIMES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+/** Photos per listing (product_images.position is 0..11). */
+const MAX_IMAGES = 8;
 
 const productInput = z.object({
   name: z.string().trim().min(2, "Product name is required").max(120),
@@ -22,6 +26,8 @@ const productInput = z.object({
   purchaseUrl: z.string().trim().max(500).optional(),
   storePlatform: z.string().trim().max(40).optional(),
   priceLabel: z.string().trim().max(40).optional(),
+  gtin: z.string().trim().max(20).optional().transform((v) => (v ? normalizeGtin(v) : undefined)).refine((v) => v === undefined || isValidGtin(v), "Enter a valid barcode (GTIN / EAN / UPC: 8, 12, 13 or 14 digits)."),
+  mpn: z.string().trim().max(64).optional(),
 });
 
 /** Shared safety rules for store links (server/outbound.ts): public http(s) domains only. */
@@ -54,20 +60,27 @@ export async function POST(req: Request, { params }: { params: Promise<{ sellerI
       purchaseUrl: getStr("purchaseUrl"),
       storePlatform: getStr("storePlatform"),
       priceLabel: getStr("priceLabel"),
+      gtin: getStr("gtin"),
+      mpn: getStr("mpn"),
     });
+    if (input.gtin && (await db.product.findFirst({ where: { gtin: input.gtin }, select: { id: true } }))) {
+      throw new HttpError(409, "gtin_taken", "Another product already uses this barcode (GTIN). Check the number, or leave it empty.");
+    }
     const cleanPurchaseUrl = normalizeUrl(input.purchaseUrl);
     if (input.purchaseUrl && !cleanPurchaseUrl) {
       throw new HttpError(400, "invalid_url", "Enter the full public address of the store page, e.g. https://amazon.com/dp/... (no short links, IP addresses or private sites).");
     }
 
-    const maybeFile = fd.get("image");
-    const imageFile = maybeFile && typeof maybeFile !== "string" && maybeFile.size > 0 ? maybeFile : null;
+    const imageFiles = fd.getAll("image").filter((f): f is File => typeof f !== "string" && f.size > 0);
+    if (imageFiles.length > MAX_IMAGES) throw new HttpError(400, "too_many_images", `Up to ${MAX_IMAGES} photos per product`);
     // Amazon import: photos the seller picked in the import preview (Amazon CDN only) and the scraped spec table.
-    const importedImageUrls = imageFile ? [] : parseImportedImageUrls(getStr("importedImageUrls"));
+    const importedImageUrls = parseImportedImageUrls(getStr("importedImageUrls")).slice(0, Math.max(0, MAX_IMAGES - imageFiles.length));
     const specs = parseSpecs(getStr("specs"));
+    // Amazon rating + AI buyer verdict: only from the server-signed import snapshot, for this seller and this ASIN.
+    const external = verifySnapshot(getStr("externalToken"), seller.id, cleanPurchaseUrl, systemClock.now());
 
     const sources: { body: Buffer; contentType: string }[] = [];
-    if (imageFile) {
+    for (const imageFile of imageFiles) {
       if (!IMAGE_MIMES.has(imageFile.type)) {
         throw new HttpError(415, "unsupported_media_type", "Only JPEG, PNG, or WebP product images are supported");
       }
@@ -76,7 +89,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ sellerI
       }
       const body = Buffer.from(await imageFile.arrayBuffer());
       sources.push({ body, contentType: detectUploadMime(body, "IMAGE") });
-    } else if (importedImageUrls.length) {
+    }
+    if (importedImageUrls.length) {
       const downloaded = await Promise.all(importedImageUrls.map((u) => downloadAmazonImage(u)));
       // Same byte check as direct uploads; an Amazon CDN response that is not a real image is skipped, never stored.
       for (const d of downloaded) {
@@ -101,11 +115,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ sellerI
       if (!cld) throw new HttpError(503, "media_unavailable", "Cloudinary media storage is not configured");
       for (const src of sources) {
         const slug = randomBytes(8).toString("hex");
+        // One failed photo must not lose the whole listing: skip it, and fail clearly only when none could be stored.
         const res = await uploadOptimizedToCloudinary(cld, systemClock, {
           key: `m/${slug}/medium.webp`,
           body: src.body,
           contentType: src.contentType,
+        }).catch((e: unknown) => {
+          console.error("product photo upload failed", e instanceof Error ? e.message.slice(0, 160) : "error");
+          return null;
         });
+        if (!res) continue;
         uploads.push({
           publicId: res.publicId,
           format: res.format,
@@ -117,6 +136,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ sellerI
           sha256: createHash("sha256").update(src.body).digest("hex"),
         });
       }
+    }
+
+    if (sources.length && !uploads.length) {
+      throw new HttpError(502, "media_upload_failed", "Your photos could not be saved right now. Please try again, or publish with your own photo.");
     }
 
     const now = systemClock.now();
@@ -144,6 +167,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ sellerI
           priceLabel: input.priceLabel ?? null,
           priceUpdatedAt: input.priceLabel ? systemClock.now() : null,
           ...(specs ? { specs } : {}),
+          gtin: input.gtin ?? null,
+          mpn: input.mpn || null,
+          ...(external ? snapshotData(external) : {}),
           categoryId: category.id,
           sellerId: seller.id,
           status,
@@ -195,8 +221,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ sellerI
         });
       }
 
-      await auditProductChange(tx as unknown as typeof db, actor, access.asStaff, "product.create", product.id, { sellerId: seller.id, status, images: uploads.length });
+      await auditProductChange(tx as unknown as typeof db, actor, access.asStaff, "product.create", product.id, { sellerId: seller.id, status, images: uploads.length, external: !!external });
       return product;
+    }, { timeout: 20_000, maxWait: 10_000 }).catch((e: unknown) => {
+      // Known DB conflicts become clear 409s instead of a generic 500.
+      if ((e as { code?: string }).code === "P2002") throw new HttpError(409, "conflict", "This product already exists (same name, link or barcode). Please change it and try again.");
+      throw e;
     });
 
     return json(created, 201);

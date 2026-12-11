@@ -13,6 +13,7 @@ import { Stars } from "../Stars";
 import { Avatar } from "../ui/Avatar";
 import { PostFollowButton } from "./PostFollowButton";
 import { SocialFeed, type FeedFilter } from "./SocialFeed";
+import { LoginPromptCard } from "../auth/SoftWall";
 import { cached } from "@/server/ttl-cache";
 
 /** Signed-out hero: says what the platform is and offers sign-up, above the public feed (no login wall). */
@@ -78,7 +79,6 @@ export async function HomeGate({ searchParams }: { searchParams?: Promise<{ feed
   const beforeMs = Number(sp.before);
   const before = Number.isFinite(beforeMs) && beforeMs > 0 ? beforeMs : undefined;
   if (!session?.user?.id) {
-    const guestFeed: FeedFilter = sp.feed === "media" || sp.feed === "reviews" ? sp.feed : "all";
     const [categories, trendingRes] = await Promise.all([
       cached("home:categories", 60_000, () => listCategoryCounts(db, 8)),
       cached("home:trending", 60_000, () => listProducts(db, { page: 1, pageSize: 4, sort: "top" }, getImageResolver())).catch(() => ({ items: [] })),
@@ -88,7 +88,8 @@ export async function HomeGate({ searchParams }: { searchParams?: Promise<{ feed
         <div className="grid items-start justify-center gap-7 xl:grid-cols-[minmax(0,1fr)_300px]">
           <div className="mx-auto w-full min-w-0 max-w-[680px] space-y-5 xl:max-w-none">
             <GuestHero />
-            <SocialFeed viewerId={null} viewerName="" filter={guestFeed} before={before} />
+            {/* Posts and reels are for members: signed-out visitors get the sign-up card instead of the feed. */}
+            <LoginPromptCard />
           </div>
           <aside aria-label={t("home.discover")} className="sticky top-24 hidden space-y-6 xl:block">
             <TopicsWidget categories={categories} />

@@ -1,7 +1,7 @@
 import { Queue, Worker } from "bullmq";
 import { Redis } from "ioredis";
 import { prisma } from "@rp/db";
-import { assertIpHashKey, assertModerationProviderConfigured, reportError, MEDIA_PUT_TTL_SECONDS, QUEUES, loadEnv, mediaJobSchema, moderationJobSchema, type Env, type QueueName, systemClock } from "@rp/core";
+import { assertIpHashKey, createMailProvider, assertModerationProviderConfigured, reportError, MEDIA_PUT_TTL_SECONDS, QUEUES, loadEnv, mediaJobSchema, moderationJobSchema, type Env, type QueueName, systemClock } from "@rp/core";
 import { expireStaleUploads } from "./media";
 import { sweepQuarantine } from "./media/quarantine";
 import { assertMediaSandbox } from "./media/sandbox";
@@ -16,6 +16,8 @@ import { nullOldIpHashes, reconcileVoteCounts, sweepProofs } from "./proofs";
 import { getProofDeps } from "./processors";
 import { relayOnce, type OutboxStore } from "./outbox";
 import { createFcmSender, sweepPush } from "./push";
+import { sweepReviewReminders, sweepSellerReviewAlerts } from "./seller-growth";
+import { prismaNotificationPorts } from "./notifications";
 
 assertIpHashKey(); // SEC-M4-01: no default key; refuse to start without IP_HASH_KEY
 
@@ -119,6 +121,22 @@ const claimTimers = [
   setInterval(() => { sweepGrace(sweepDb).then(logSweep("claims-grace")).catch(sweepErr("claims-grace")); }, 60 * 60_000),
 ];
 
+// Seller growth: new-review alerts to the business team (every minute, overlapping window) and one review-request reminder (hourly).
+let alertsSince = new Date(systemClock.now().getTime() - 15 * 60_000);
+let reminderMail: ReturnType<typeof createMailProvider> | undefined;
+const sellerTimers = [
+  setInterval(() => {
+    const started = systemClock.now();
+    const ports = prismaNotificationPorts(prisma, (n, d, o) => getQueue(QUEUES.notifications).add(n, d, o));
+    sweepSellerReviewAlerts(prisma, ports, alertsSince)
+      .then((r) => { alertsSince = new Date(started.getTime() - 2 * 60_000); if (r.delivered) console.log(JSON.stringify({ msg: "seller.review_alerts", ...r })); })
+      .catch(sweepErr("seller-review-alerts"));
+  }, 60_000),
+  setInterval(() => {
+    sweepReviewReminders({ db: prisma, mail: (reminderMail ??= createMailProvider()), now: systemClock.now() }).then((r) => { if (r.reminded) console.log(JSON.stringify({ msg: "seller.review_reminders", ...r })); }).catch(sweepErr("seller-review-reminders"));
+  }, 60 * 60_000),
+];
+
 // M4 maintenance (m4-m5-spec 2.1, 5.8): vote counter reconcile + 90-day ipHash nulling (daily), proof drafts/SLA/retention/purge (every 10 min).
 const m4Timers = [
   setInterval(() => { reconcileVoteCounts(prisma).then(logSweep("vote-counts")).catch(sweepErr("vote-counts")); }, 24 * 60 * 60_000),
@@ -178,6 +196,7 @@ async function shutdown() {
   clearInterval(sweepTimer);
   claimTimers.forEach(clearInterval);
   m4Timers.forEach(clearInterval);
+  sellerTimers.forEach(clearInterval);
   trustTimers.forEach(clearInterval);
   m8Timers.forEach(clearInterval);
   pushTimers.forEach(clearInterval);

@@ -16,6 +16,7 @@ import {
   type EmailDbInvitations,
   type SecurityAlertDb,
 } from "./email";
+import { sendReviewRequestEmail } from "./seller-growth";
 
 /**
  * Standalone Nodemailer outbox relay (works directly against MySQL without requiring Redis/BullMQ).
@@ -25,6 +26,7 @@ const EMAIL_EVENT_TYPES = [
   "user.email_verification_requested",
   "user.registration_conflict",
   "seller.invitation_created",
+  "seller.review_request_created",
   "claim.business_email_token_requested",
   "auth.security_alert",
 ] as const;
@@ -47,6 +49,7 @@ async function pollOnce() {
       if (ev.type === "user.email_verification_requested" && p.tokenId) outcome = await sendVerificationEmail(deps, p.tokenId, key);
       else if (ev.type === "user.registration_conflict" && p.userId) outcome = await sendAccountExistsEmail(deps, p.userId, key);
       else if (ev.type === "seller.invitation_created" && p.invitationId) outcome = await sendSellerInvitationEmail(deps, p.invitationId, key);
+      else if (ev.type === "seller.review_request_created" && (p as { requestId?: string }).requestId) outcome = await sendReviewRequestEmail({ db: prisma, mail, now: systemClock.now() }, String((p as { requestId?: string }).requestId), key);
       else if (ev.type === "claim.business_email_token_requested" && p.tokenId) outcome = await sendClaimBusinessEmail(deps as unknown as ClaimEmailDeps, p.tokenId, key);
       else if (ev.type === "auth.security_alert" && p.userId) outcome = await sendSecurityAlertEmail({ db: prisma as unknown as SecurityAlertDb, mail }, p, key);
       await prisma.outboxEvent.updateMany({ where: { id: ev.id, publishedAt: null }, data: { publishedAt: systemClock.now() } });

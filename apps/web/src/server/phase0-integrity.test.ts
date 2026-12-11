@@ -59,8 +59,9 @@ describe("authorizeSellerProducts", () => {
     expect(await code(authorizeSellerProducts(sellerDb({ status: "VERIFIED", member: "OWNER", suspension: true }), user, "s1"))).toBe("SELLER_SUSPENDED");
     expect(await code(authorizeSellerProducts(sellerDb({ status: "CLOSED", member: "OWNER" }), user, "s1"))).toBe("SELLER_CLOSED");
   });
-  it("a business without an active subscription gets 402", async () => {
-    expect(await code(authorizeSellerProducts(sellerDb({ status: "VERIFIED", member: "OWNER", plan: "FREE" }), user, "s1"))).toBe("subscription_required");
+  it("the Free plan keeps the basic catalog tools (no subscription gate)", async () => {
+    const access = await authorizeSellerProducts(sellerDb({ status: "VERIFIED", member: "OWNER", plan: "FREE" }), user, "s1");
+    expect(access.asStaff).toBe(false);
   });
   it("responders and outsiders are forbidden", async () => {
     expect(await code(authorizeSellerProducts(sellerDb({ status: "VERIFIED", member: "RESPONDER" }), user, "s1"))).toBe("forbidden");

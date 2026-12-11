@@ -1,7 +1,7 @@
 import nodemailer from "nodemailer";
 
 /** Mail provider interface (ADR-0016 §3.5). Only the worker sends mail; the web app never holds SMTP credentials. */
-export type MailTemplateId = "verify_account" | "account_exists" | "seller_invitation" | "claim_notice" | "ownership_transfer" | "claim_business_email" | "security_alert" | "password_reset" | "notice_received" | "notice_decided";
+export type MailTemplateId = "verify_account" | "account_exists" | "seller_invitation" | "claim_notice" | "ownership_transfer" | "claim_business_email" | "security_alert" | "password_reset" | "notice_received" | "notice_decided" | "review_request";
 
 export interface RenderedMail { to: string; subject: string; text: string; html: string }
 
@@ -28,6 +28,19 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 export function renderMail(template: MailTemplateId, to: string, vars: Record<string, string>): RenderedMail {
   const url = vars.url ?? "";
   switch (template) {
+    case "review_request": {
+      // Seller growth: a business asks a customer for an honest review. Neutral wording, every customer the same (no review gating).
+      const seller = vars.seller ?? "A business", product = vars.product ?? "your purchase", name = vars.name ? ` ${vars.name}` : "";
+      const reminder = vars.reminder === "1";
+      const subject = reminder ? `Reminder: how was ${product}?` : `${seller} asks for your review of ${product}`;
+      const lead = `${seller} would like your honest opinion of ${product}. Good or bad, every review helps other shoppers.`;
+      return {
+        to,
+        subject,
+        text: `Hi${name},\n\n${lead}\n\nWrite your review (link valid for 60 days):\n${url}\n\nYou got this email because ${seller} entered your address after a purchase. Review Platform publishes reviews independently; the business cannot edit or remove them.`,
+        html: `<div style="font-family:Inter,system-ui,-apple-system,sans-serif;max-width:520px;margin:24px auto;padding:24px;border:1px solid #d5dae8;border-radius:12px;background:#ffffff;color:#151a2e"><h2 style="margin:0 0 12px;font-size:20px">${esc(reminder ? `How was ${product}?` : `Review ${product}`)}</h2><p style="margin:0 0 8px;line-height:1.5;color:#4b5470">Hi${esc(name)},</p><p style="margin:0 0 20px;line-height:1.5;color:#4b5470">${esc(lead)}</p><p style="margin:0 0 20px"><a href="${esc(url)}" style="display:inline-block;padding:12px 24px;border-radius:8px;background:#4f46e5;color:#ffffff;font-weight:600;text-decoration:none">Write a review</a></p><p style="margin:0;font-size:12px;color:#4b5470">You got this email because ${esc(seller)} entered your address after a purchase. Review Platform publishes reviews independently; the business cannot edit or remove them.</p></div>`,
+      };
+    }
     case "verify_account":
       return {
         to,

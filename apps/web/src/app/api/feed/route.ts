@@ -1,8 +1,8 @@
 import { db } from "@/server/db";
+import { requireUser } from "@/server/session";
 import { FEED_FILTERS, feedToJson, loadFeed, type FeedFilter } from "@/server/feed";
 import { HttpError, handle, json } from "@/server/http";
 import { limitPublicRead } from "@/server/ratelimit";
-import { optionalUserId } from "@/server/viewer";
 
 export const runtime = "nodejs";
 
@@ -19,7 +19,7 @@ export async function GET(req: Request) {
     const filter = rawFilter as FeedFilter;
     const beforeMs = Number(sp.get("before"));
     const before = Number.isFinite(beforeMs) && beforeMs > 0 ? beforeMs : undefined;
-    const viewerId = await optionalUserId();
+    const viewerId = (await requireUser()).id;
     if (filter === "following" && !viewerId) throw new HttpError(401, "unauthenticated", "Sign in required");
     return json(feedToJson(await loadFeed(db, { viewerId, filter, before }), viewerId), 200, { "Cache-Control": "private, no-store" });
   });

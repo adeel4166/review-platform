@@ -27,7 +27,11 @@ function errorKey(e: unknown): MessageKey {
  * Seller reply composer + own-reply state for one review (wireframe 04 §4.2). Shown only to seller members of a verified
  * seller; every rule is enforced again by the API. A new or edited reply is PENDING until moderation approves it.
  */
-export function SellerReplyBox({ reviewId, reviewer, sellerName, initial }: { reviewId: string; reviewer: string; sellerName: string; initial: OwnReply | null }) {
+export function SellerReplyBox({ reviewId, reviewer, sellerName, initial, tools }: {
+  reviewId: string; reviewer: string; sellerName: string; initial: OwnReply | null;
+  /** Seller inbox: template picker / AI draft buttons; `put` replaces the composer text. */
+  tools?: (put: (text: string) => void) => React.ReactNode;
+}) {
   const t = useT();
   const router = useRouter();
   const [reply, setReply] = useState<OwnReply | null>(initial);
@@ -94,6 +98,7 @@ export function SellerReplyBox({ reviewId, reviewer, sellerName, initial }: { re
           <div>
             <label htmlFor={`${id}-body`} className="font-medium">{t("reply.composer.label")}</label>
             <p id={`${id}-hint`} className="text-sm text-text-muted">{t("reply.composer.guidance")}</p>
+            {tools && <div className="my-2">{tools((v) => setText(v.slice(0, REPLY_MAX)))}</div>}
             <textarea id={`${id}-body`} rows={5} value={text} onChange={(e) => setText(e.target.value)} aria-describedby={`${id}-hint ${id}-count`} className={field} />
             <p id={`${id}-count`} className="text-sm text-text-muted">{t("reply.composer.count", { count: text.length })}</p>
           </div>

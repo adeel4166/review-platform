@@ -117,7 +117,7 @@ describe("AI listing", () => {
 
   const product: AmazonProductData = {
     asin: "B09Y2MYL5C", marketplace: "FR", url: "https://www.amazon.fr/dp/B09Y2MYL5C", title: "Sony WH-1000XM5", brand: "Sony", priceLabel: null,
-    bulletPoints: [], description: null, specs: {}, images: [], rating: null, reviewCount: null, categoryPath: [],
+    bulletPoints: [], description: null, specs: {}, images: [], rating: null, reviewCount: null, categoryPath: [], histogram: null, reviews: [],
   };
   const groqOk = () => new Response(JSON.stringify({ choices: [{ message: { content: '{"name":"Sony WH-1000XM5","overview":"Wireless noise-cancelling headphones.","highlights":[],"category":"Electronics"}' } }] }), { status: 200 });
 

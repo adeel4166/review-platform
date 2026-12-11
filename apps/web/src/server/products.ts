@@ -3,6 +3,7 @@ import type { Db } from "./db";
 import { loadProductImages } from "./product-images";
 import { HttpError } from "./http";
 import { publicPrice } from "./pricing";
+import { publicExternal } from "./product-import/insight";
 import type { z } from "zod";
 import type { productListQuery } from "./validation";
 
@@ -35,16 +36,17 @@ export async function listProducts(db: Db, q: z.infer<typeof productListQuery>, 
   return { items: items.map(({ purchaseUrl, ...i }) => ({ ...i, priceLabel: publicPrice({ priceLabel: i.priceLabel, purchaseUrl }), primaryImage: imgs.get(i.id)?.primaryImage ?? null, gallery: imgs.get(i.id)?.gallery ?? [] })), page: q.page, pageSize: q.pageSize, total };
 }
 
-/** Accepts either the product id or its slug. */
+/** Accepts either the product id or its slug. `external` = Amazon rating + AI buyer verdict (server-set, read-only). */
 export async function getProduct(db: Db, idOrSlug: string, images: ImageUrlResolver = {}) {
   const p = await db.product.findFirst({
     where: { status: "ACTIVE", OR: [{ id: idOrSlug }, { slug: idOrSlug }] },
-    select: productSelect,
+    select: { ...productSelect, gtin: true, mpn: true, externalSource: true, externalUrl: true, externalRating: true, externalRatingCount: true, externalHistogram: true, externalInsight: true, externalFetchedAt: true },
   });
   if (!p) throw new HttpError(404, "not_found", "Product not found");
   const imgs = (await loadProductImages(db, [p.id], images)).get(p.id);
-  const { purchaseUrl, ...rest } = p;
-  return { ...rest, priceLabel: publicPrice({ priceLabel: p.priceLabel, purchaseUrl }), primaryImage: imgs?.primaryImage ?? null, gallery: imgs?.gallery ?? [], aiSummary: await loadAiSummary(db, p.id) };
+  const { purchaseUrl, externalSource, externalUrl, externalRating, externalRatingCount, externalHistogram, externalInsight, externalFetchedAt, ...rest } = p;
+  const external = publicExternal({ externalSource, externalUrl, externalRating, externalRatingCount, externalHistogram, externalInsight, externalFetchedAt });
+  return { ...rest, external, priceLabel: publicPrice({ priceLabel: p.priceLabel, purchaseUrl }), primaryImage: imgs?.primaryImage ?? null, gallery: imgs?.gallery ?? [], aiSummary: await loadAiSummary(db, p.id) };
 }
 
 /** V3-06: only a READY summary is public, and only while the feature flag is on. Always labelled `aiGenerated: true`; no reviewer data is stored in it. */

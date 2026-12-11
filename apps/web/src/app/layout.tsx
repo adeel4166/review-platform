@@ -1,12 +1,14 @@
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import { siteUrl } from "@/server/seo";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { SoftWall } from "@/components/auth/SoftWall";
 import { Karla } from "next/font/google";
 import { dirFor, getLocale, getT } from "@/i18n/server";
 import { LocaleProvider } from "@/i18n/client";
 import { MESSAGES } from "@/i18n/messages";
 import { EmailVerificationBanner } from "@/components/seller/EmailVerificationBanner";
+import { SiteBanner } from "@/components/SiteBanner";
 import { SiteFooter } from "@/components/SiteFooter";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { AppShell } from "@/components/shell/AppShell";
@@ -40,6 +42,9 @@ export const viewport = {
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const nonce = (await headers()).get("x-nonce") ?? undefined;
+  // Cheap signed-in hint for the soft wall (a session cookie exists); real checks stay on the server.
+  const jar = await cookies();
+  const signedIn = jar.getAll().some((c) => /^(__Secure-)?authjs\.session-token(\.\d+)?$/.test(c.name));
   const [locale, t] = await Promise.all([getLocale(), getT()]);
   return (
     <html lang={locale} dir={dirFor(locale)} className={`${karla.variable} ${karlaExt.variable}`} suppressHydrationWarning>
@@ -50,8 +55,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           {t("nav.skip")}
         </a>
         <ToastProvider>
-          <AppShell banner={<EmailVerificationBanner />} footer={<SiteFooter />} bottomNav={<MobileBottomNav />}>
+          <AppShell banner={<><SiteBanner /><EmailVerificationBanner /></>} footer={<SiteFooter />} bottomNav={<MobileBottomNav />}>
             {children}
+            <SoftWall signedIn={signedIn} />
           </AppShell>
         </ToastProvider>
         </Providers>

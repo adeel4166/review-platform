@@ -21,6 +21,7 @@ const EN: Record<string, Text> = {
   SELLER_REPLIED: { title: "Seller replied", body: "A business replied to your review." },
   QUESTION_ASKED: { title: "New question", body: "Someone asked a question about a product." },
   QUESTION_ANSWERED: { title: "New answer", body: "Your question has an answer." },
+  SELLER_NEW_REVIEW: { title: "New review", body: "A customer reviewed one of your products. Tap to reply." },
   APPEAL_DECIDED: { title: "Appeal decided", body: "There is a decision on your appeal." },
   SECURITY_ALERT: { title: "Security alert", body: "Check recent activity on your account." },
 };
@@ -33,6 +34,7 @@ const UR: Record<string, Text> = {
   SELLER_REPLIED: { title: "سیلر کا جواب", body: "ایک کاروبار نے آپ کے ریویو کا جواب دیا۔" },
   QUESTION_ASKED: { title: "نیا سوال", body: "کسی نے ایک پروڈکٹ کے بارے میں سوال پوچھا۔" },
   QUESTION_ANSWERED: { title: "نیا جواب", body: "آپ کے سوال کا جواب آ گیا۔" },
+  SELLER_NEW_REVIEW: { title: "نیا ریویو", body: "ایک کسٹمر نے آپ کی پروڈکٹ کا ریویو دیا۔ جواب دینے کے لیے کھولیں۔" },
   APPEAL_DECIDED: { title: "اپیل کا فیصلہ", body: "آپ کی اپیل پر فیصلہ ہو گیا۔" },
   SECURITY_ALERT: { title: "سیکیورٹی الرٹ", body: "اپنے اکاؤنٹ کی حالیہ سرگرمی دیکھیں۔" },
 };
@@ -46,6 +48,13 @@ export function pushText(type: string, locale: string | null | undefined): Text 
   return (ur ? UR : EN)[type] ?? FALLBACK[ur ? "ur" : "en"];
 }
 
+/** Admin broadcasts carry their own title/body (written by the admin, any language). */
+export function announcementText(n: { type: string; data?: unknown }): Text | null {
+  const d = n.data as { title?: unknown; body?: unknown } | null | undefined;
+  if (n.type !== "SYSTEM_ANNOUNCEMENT" || typeof d?.title !== "string") return null;
+  return { title: d.title.slice(0, 120), body: typeof d.body === "string" ? d.body.slice(0, 240) : "" };
+}
+
 /** Only notifications this fresh are pushed; older unpushed rows (worker was down) are marked and skipped. */
 export const PUSH_MAX_AGE_MS = 15 * 60_000;
 const BATCH = 200;
@@ -56,7 +65,7 @@ export async function sweepPush(db: any, sender: PushSender, now: Date): Promise
   await db.notification.updateMany({ where: { pushedAt: null, createdAt: { lt: fresh } }, data: { pushedAt: now } });
   const rows: any[] = await db.notification.findMany({
     where: { pushedAt: null }, orderBy: { createdAt: "asc" }, take: BATCH,
-    select: { id: true, recipientId: true, type: true, entityType: true, entityId: true },
+    select: { id: true, recipientId: true, type: true, entityType: true, entityId: true, data: true },
   });
   let sent = 0, skipped = 0, removedTokens = 0;
   for (const n of rows) {
@@ -66,7 +75,7 @@ export async function sweepPush(db: any, sender: PushSender, now: Date): Promise
     const tokens: { token: string; locale: string | null }[] = off ? [] : await db.devicePushToken.findMany({ where: { userId: n.recipientId }, select: { token: true, locale: true } });
     if (!tokens.length) { skipped++; continue; }
     for (const t of tokens) {
-      const text = pushText(n.type, t.locale);
+      const text = announcementText(n) ?? pushText(n.type, t.locale);
       const r = await sender.send({
         token: t.token, ...text,
         data: { notificationId: n.id, type: n.type, ...(n.entityType ? { entityType: n.entityType } : {}), ...(n.entityId ? { entityId: n.entityId } : {}) },

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { BadgeCheck, ChevronDown, ExternalLink, PenLine, ShieldCheck, ShoppingBag, Store } from "lucide-react";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { db } from "@/server/db";
 import { getImageResolver } from "@/server/storage";
 import { auth } from "@/server/auth";
@@ -20,6 +20,7 @@ import { PROOF_CONSENT_VERSION } from "@rp/core";
 import { Stars } from "@/components/Stars";
 import { RatingHistogram, parseHistogram } from "@/components/ui/RatingHistogram";
 import { AiSummaryCard } from "@/components/AiSummaryCard";
+import { BuyerVerdictCard } from "@/components/BuyerVerdictCard";
 import { ProductChartsLazy } from "@/components/ProductChartsLazy";
 import { ProductGallery } from "@/components/ProductGallery";
 import { Badge } from "@/components/ui/Badge";
@@ -81,8 +82,14 @@ export async function generateMetadata({ params }: Props) {
 
 export default async function ProductPage({ params, searchParams }: Props) {
   const t = await getT();
-  const product = await load((await params).slug);
-  if (!product) notFound();
+  const slug = (await params).slug;
+  const product = await load(slug);
+  if (!product) {
+    // A duplicate merged by an admin redirects (permanently) to the product it was merged into.
+    const merged = await db.product.findUnique({ where: { slug }, select: { status: true, mergedInto: { select: { slug: true, status: true } } } });
+    if (merged?.status === "MERGED" && merged.mergedInto?.status === "ACTIVE") permanentRedirect(`/products/${merged.mergedInto.slug}`);
+    notFound();
+  }
   const listState = parseReviewListState(await searchParams);
   const { page, verified: verifiedOnly } = listState;
   const session = await auth();
@@ -276,6 +283,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
           <div className="min-w-0">
             {pending && <p id="your-review" role="status" className="scroll-mt-24 rounded-md bg-info-bg p-3 text-sm font-medium text-info">{t("product.pendingNotice")}</p>}
             {pending && ownInfo.get(pending.id) && <OwnReviewActions level={3} reviewId={pending.id} rating={pending.rating} title={pending.title} body={pending.body} own={ownInfo.get(pending.id)!} />}
+            <BuyerVerdictCard data={product.external} />
             <AiSummaryCard summary={product.aiSummary} />
             {product.ratingCount > 0 && (
               <div className="mt-6 first:mt-0">

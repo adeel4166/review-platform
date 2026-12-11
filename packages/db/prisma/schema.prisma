@@ -132,6 +132,8 @@ model User {
   trustBand             TrustBand              @default(NEW)
   trustComputedAt       DateTime?              @db.DateTime(3)
   handleChangedAt       DateTime?              @db.DateTime(3)
+  /// Set when the new-account setup (name, username, photos) is finished. Null = the app and web send the user to /welcome.
+  profileCompletedAt    DateTime?              @db.DateTime(3)
   followsMade           Follow[]               @relation("Follower")
   followsReceived       Follow[]               @relation("FollowedUser")
   blocksMade            UserBlock[]            @relation("Blocker")
@@ -225,6 +227,7 @@ model Category {
 
 model Product {
   questions          ProductQuestion[]
+  reviewRequests     ReviewRequest[]
   id            String        @id @default(cuid())
   slug          String        @unique @db.VarChar(160)
   name          String        @db.VarChar(200)
@@ -243,6 +246,15 @@ model Product {
   gtin          String?       @unique @db.VarChar(14)
   mpn           String?       @db.VarChar(64)
   specs         Json?
+  /// Marketplace rating imported from Amazon (rating, count, star histogram) and the AI buyer verdict built from those reviews.
+  /// Set only by the server from a signed import snapshot (server/product-import/insight.ts); sellers can never edit them.
+  externalSource      String?   @db.VarChar(40)
+  externalUrl         String?   @db.VarChar(500)
+  externalRating      Decimal?  @db.Decimal(2, 1)
+  externalRatingCount Int?
+  externalHistogram   Json?
+  externalInsight     Json?
+  externalFetchedAt   DateTime? @db.DateTime(3)
   status        ProductStatus @default(PENDING)
   mergedIntoId  String?
   createdById   String
@@ -702,6 +714,15 @@ model Seller {
   plan            SellerPlan   @default(FREE)
   planUntil       DateTime?    @db.DateTime(3)
   planRequestedAt DateTime?    @db.DateTime(3)
+  /// Public "consumer warning" set by an admin (e.g. bought reviews, report abuse). Null = no warning.
+  warningText     String?      @db.VarChar(500)
+  warningAt       DateTime?    @db.DateTime(3)
+  /// Public contact details the business shows on its page (seller profile).
+  contactEmail    String?      @db.VarChar(254)
+  contactPhone    String?      @db.VarChar(32)
+  whatsapp        String?      @db.VarChar(32)
+  reviewRequests  ReviewRequest[]
+  replyTemplates  SellerReplyTemplate[]
   billingSubscriptions BillingSubscription[]
   createdById     String
   createdAt       DateTime     @default(now()) @db.DateTime(3)
@@ -1221,6 +1242,7 @@ enum NotificationType {
   SYSTEM_ANNOUNCEMENT
   QUESTION_ASKED
   QUESTION_ANSWERED
+  SELLER_NEW_REVIEW
 }
 
 model ReviewVote {
@@ -2134,4 +2156,73 @@ model ReviewTranslation {
 
   @@id([reviewId, sourceVersion, locale])
   @@map("review_translations")
+}
+
+/// Admin-editable site switches (banner, registration, post approval). One JSON value per key.
+model SiteSetting {
+  key         String   @id @db.VarChar(64)
+  value       Json
+  updatedById String?  @db.VarChar(191)
+  updatedAt   DateTime @updatedAt @db.DateTime(3)
+
+  @@map("site_settings")
+}
+
+/// Admin broadcast: fanned out as SYSTEM_ANNOUNCEMENT notifications (in-app + push by the worker).
+model Announcement {
+  id          String   @id @default(cuid())
+  title       String   @db.VarChar(120)
+  body        String   @db.VarChar(1000)
+  url         String?  @db.VarChar(500)
+  audience    String   @db.VarChar(16)
+  recipients  Int      @default(0)
+  createdById String   @db.VarChar(191)
+  createdAt   DateTime @default(now()) @db.DateTime(3)
+
+  @@index([createdAt])
+  @@map("announcements")
+}
+
+enum ReviewRequestChannel {
+  EMAIL
+  LINK
+}
+
+/// A review invitation a business sent (email) or created (WhatsApp / copy link). One signed invite link each (review-invites.ts).
+model ReviewRequest {
+  id           String               @id @default(cuid())
+  sellerId     String
+  productId    String
+  channel      ReviewRequestChannel
+  email        String?              @db.VarChar(254)
+  customerName String?              @db.VarChar(120)
+  inviteNonce  String               @db.VarChar(32)
+  inviteUrl    String               @db.VarChar(1024)
+  sentAt       DateTime?            @db.DateTime(3)
+  remindedAt   DateTime?            @db.DateTime(3)
+  reviewedAt   DateTime?            @db.DateTime(3)
+  createdById  String
+  createdAt    DateTime             @default(now()) @db.DateTime(3)
+
+  seller  Seller  @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, inviteNonce])
+  @@index([sellerId, createdAt])
+  @@index([channel, sentAt, remindedAt])
+  @@map("review_requests")
+}
+
+/// Saved reply texts a business reuses in its review inbox.
+model SellerReplyTemplate {
+  id        String   @id @default(cuid())
+  sellerId  String
+  title     String   @db.VarChar(80)
+  body      String   @db.Text
+  createdAt DateTime @default(now()) @db.DateTime(3)
+
+  seller Seller @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+
+  @@index([sellerId])
+  @@map("seller_reply_templates")
 }

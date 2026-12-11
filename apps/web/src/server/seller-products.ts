@@ -1,5 +1,4 @@
 import { assertAuditMetadataClean, systemClock } from "@rp/core";
-import { assertSellerSubscribed } from "./billing/service";
 import type { Prisma } from "@rp/db";
 import type { Db } from "./db";
 import { HttpError } from "./http";
@@ -36,7 +35,6 @@ export async function authorizeSellerProducts(db: Db, actor: Actor, sellerId: st
   const suspended = seller.status === "SUSPENDED"
     || !!(await db.enforcementAction.findFirst({ where: activeSuspensionWhere(sellerId, systemClock.now()), select: { id: true } }));
   if (suspended) throw new HttpError(403, "SELLER_SUSPENDED", "This business is suspended and cannot change its catalog");
-  await assertSellerSubscribed(db, actor, sellerId); // the business tools are for paying businesses
   return { seller, asStaff: false };
 }
 

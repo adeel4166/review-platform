@@ -1,6 +1,6 @@
 import { generateKeyPairSync } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import { createFcmSender, pushText, sweepPush, PUSH_MAX_AGE_MS, type PushMessage, type PushResult } from "./push";
+import { announcementText, createFcmSender, pushText, sweepPush, PUSH_MAX_AGE_MS, type PushMessage, type PushResult } from "./push";
 
 type N = { id: string; recipientId: string; type: string; entityType: string | null; entityId: string | null; createdAt: Date; pushedAt: Date | null };
 
@@ -71,5 +71,13 @@ describe("push", () => {
     expect(await s.send(m)).toBe("INVALID_TOKEN");
     expect(calls.filter((c) => c.includes("oauth2"))).toHaveLength(1);
     expect(calls[1]).toBe("https://fcm.googleapis.com/v1/projects/p/messages:send");
+  });
+});
+
+describe("admin announcements", () => {
+  it("push the admin's own title and body; other types use the fixed texts", () => {
+    expect(announcementText({ type: "SYSTEM_ANNOUNCEMENT", data: { title: "Maintenance", body: "Tonight 1-2 UTC" } })).toEqual({ title: "Maintenance", body: "Tonight 1-2 UTC" });
+    expect(announcementText({ type: "SYSTEM_ANNOUNCEMENT", data: null })).toBeNull();
+    expect(announcementText({ type: "NEW_FOLLOWER", data: { title: "x" } })).toBeNull();
   });
 });

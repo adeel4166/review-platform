@@ -1,13 +1,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ExternalLink, Globe, Package, Store } from "lucide-react";
+import { ExternalLink, Globe, Mail, MessageCircle, Package, Phone, ShieldAlert, Store, Zap } from "lucide-react";
+import { headers } from "next/headers";
 import { ProductThumb } from "@/components/ui/ProductCard";
 import { SellerVerifiedBadge } from "@/components/seller/SellerVerifiedBadge";
 import { Badge } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { db } from "@/server/db";
 import { getPublicSeller } from "@/server/seller-views";
-import { excerpt } from "@/server/seo";
+import { absoluteUrl, excerpt, jsonLd } from "@/server/seo";
+import { sellerResponseStats } from "@/server/seller-inbox";
+import { sellerJsonLd, sellerWidgetData } from "@/server/seller-widget";
 import { getT } from "@/i18n/server";
 
 export const dynamic = "force-dynamic"; // verification state must never be served from a stale cache
@@ -24,9 +27,12 @@ export default async function PublicSellerPage({ params }: { params: Promise<{ s
   const t = await getT();
   const seller = await getPublicSeller(db, (await params).slug);
   if (!seller) notFound();
+  const [response, widget] = await Promise.all([sellerResponseStats(db, seller.id), sellerWidgetData(db, seller.slug, 0)]);
+  const waDigits = seller.contact.whatsapp?.replace(/[^0-9]/g, "") ?? "";
 
   return (
     <main className="mx-auto max-w-[980px] space-y-6 px-4 py-6 md:px-6 md:py-10">
+      {widget && <script type="application/ld+json" nonce={(await headers()).get("x-nonce") ?? undefined} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: jsonLd(sellerJsonLd(widget, absoluteUrl(`/sellers/${seller.slug}`), seller.verifiedDomain ? seller.websiteUrl : null)) }} />}
       {/* Brand Storefront Header Card */}
       <header className="overflow-hidden rounded-lg bg-surface shadow-sm">
         <div aria-hidden="true" className="h-28 w-full bg-gradient-brand opacity-90 sm:h-36" />
@@ -72,6 +78,28 @@ export default async function PublicSellerPage({ params }: { params: Promise<{ s
               <p className="text-xs text-text-muted">{t("seller.public.verifiedNote")}</p>
             )}
 
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              {widget && widget.rating !== null && (
+                <span className="rounded-full bg-bg-subtle px-2.5 py-1 font-semibold text-text">★ {widget.rating.toFixed(1)} · {t("sg.pub.ratings", { count: widget.ratingCount })}</span>
+              )}
+              {response.fastResponder && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-success-bg px-2.5 py-1 font-semibold text-success" title={t("sg.pub.fastNote", { rate: response.rate ?? 0 })}>
+                  <Zap aria-hidden="true" className="h-3.5 w-3.5" />{t("sg.pub.fast")}
+                </span>
+              )}
+              {response.rate !== null && response.reviews90 >= 3 && (
+                <span className="text-text-muted">{t("sg.pub.replyRate", { rate: response.rate })}</span>
+              )}
+            </div>
+
+            {(seller.contact.email || seller.contact.phone || waDigits) && (
+              <div className="flex flex-wrap gap-2 text-xs">
+                {seller.contact.email && <a href={`mailto:${seller.contact.email}`} className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1 font-semibold text-text hover:bg-bg-subtle"><Mail aria-hidden="true" className="h-3.5 w-3.5" />{seller.contact.email}</a>}
+                {seller.contact.phone && <a href={`tel:${seller.contact.phone.replace(/[^0-9+]/g, "")}`} className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1 font-semibold text-text hover:bg-bg-subtle"><Phone aria-hidden="true" className="h-3.5 w-3.5" />{seller.contact.phone}</a>}
+                {waDigits && <a href={`https://wa.me/${waDigits}`} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1 font-semibold text-text hover:bg-bg-subtle"><MessageCircle aria-hidden="true" className="h-3.5 w-3.5" />WhatsApp</a>}
+              </div>
+            )}
+
             {seller.description && (
               <p className="max-w-reading whitespace-pre-line text-sm leading-relaxed text-text-muted">
                 {seller.description}
@@ -80,6 +108,14 @@ export default async function PublicSellerPage({ params }: { params: Promise<{ s
           </div>
         </div>
       </header>
+
+      {seller.warning && (
+        <section role="alert" aria-labelledby="seller-warning-h" className="rounded-lg border border-danger/30 bg-danger/5 p-5">
+          <h2 id="seller-warning-h" className="flex items-center gap-2 text-base font-bold text-danger"><ShieldAlert aria-hidden="true" className="h-5 w-5" />{t("seller.warning.title")}</h2>
+          <p className="mt-2 whitespace-pre-line text-sm text-text">{seller.warning.text}</p>
+          <p className="mt-2 text-xs text-text-muted">{t("seller.warning.note")}</p>
+        </section>
+      )}
 
       {/* Listed Products Grid */}
       <section aria-labelledby="sp-h">

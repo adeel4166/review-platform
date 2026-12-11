@@ -5,7 +5,6 @@ import { isBlockedEitherWay, notifyUser } from "@/server/notifications";
 import { limitComment } from "@/server/ratelimit";
 import { assertAllowedText } from "@/server/content-rules";
 import { requireUser } from "@/server/session";
-import { optionalUserId } from "@/server/viewer";
 
 export const runtime = "nodejs";
 
@@ -17,7 +16,7 @@ const commentInput = z.object({
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   return handle(async () => {
     const { id } = await params;
-    const viewerId = await optionalUserId();
+    const viewerId = (await requireUser()).id;
 
     const post = await db.socialPost.findFirst({
       where: { id, status: "PUBLISHED", author: { status: "ACTIVE" } },

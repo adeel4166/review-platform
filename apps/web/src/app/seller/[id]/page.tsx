@@ -1,9 +1,14 @@
 import Link from "next/link";
-import { sellerHasAccess } from "@/server/billing/service";
 import { notFound, redirect } from "next/navigation";
+import { sellerHasAccess } from "@/server/billing/service";
+import { SellerInbox } from "@/components/seller/growth/SellerInbox";
 import {
   BadgeCheck,
   BarChart3,
+  Code2,
+  CreditCard,
+  IdCard,
+  Send,
   ExternalLink,
   MessageSquare,
   MousePointerClick,
@@ -43,7 +48,7 @@ export default async function SellerDashboardPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ view?: string }>;
+  searchParams: Promise<{ view?: string; filter?: string; page?: string; productId?: string }>;
 }) {
   const t = await getT();
   const { id } = await params;
@@ -53,7 +58,6 @@ export default async function SellerDashboardPage({
   const d = await getSellerDashboard(db, { id: s.user.id, role: s.user.role }, id);
   if (!d) notFound();
   // The Seller Hub is for paying businesses: no active subscription -> Billing.
-  if (!(await sellerHasAccess(db, { id: s.user.id, role: s.user.role }, id))) redirect(`/seller/${id}/billing`);
 
   const view: HubView =
     sp.view === "products" || sp.view === "reviews" || sp.view === "team" ? sp.view : "overview";
@@ -64,6 +68,8 @@ export default async function SellerDashboardPage({
   const resolver = getImageResolver();
 
   const hub = await loadSellerHubData(db, seller.id, resolver);
+  const actor = { id: s.user.id, role: s.user.role };
+  const isPro = await sellerHasAccess(db, actor, seller.id);
   const { reviews: brandReviews, starCounts, amazonImport } = hub;
   const totalClicks = hub.kpis.clicks;
   const totalReviews = hub.kpis.reviews;
@@ -123,8 +129,21 @@ export default async function SellerDashboardPage({
             <Link href={`/seller/${seller.id}?view=team`} className={navItem(view === "team")}>
               <span className="flex items-center gap-2.5"><Users className="h-4 w-4" />{t("pages.sellerNav.team")}</span>
             </Link>
+            <Link href={`/seller/${seller.id}/requests`} className={navItem(false)}>
+              <span className="flex items-center gap-2.5"><Send className="h-4 w-4" />{t("sg.nav.requests")}</span>
+            </Link>
             <Link href={`/seller/${seller.id}/analytics`} className={navItem(false)}>
               <span className="flex items-center gap-2.5"><BarChart3 className="h-4 w-4" />{t("pages.analytics.h1")}</span>
+            </Link>
+            <Link href={`/seller/${seller.id}/widgets`} className={navItem(false)}>
+              <span className="flex items-center gap-2.5"><Code2 className="h-4 w-4" />{t("sg.nav.widgets")}</span>
+            </Link>
+            <Link href={`/seller/${seller.id}/profile`} className={navItem(false)}>
+              <span className="flex items-center gap-2.5"><IdCard className="h-4 w-4" />{t("sg.nav.profile")}</span>
+            </Link>
+            <Link href={`/seller/${seller.id}/billing`} className={navItem(false)}>
+              <span className="flex items-center gap-2.5"><CreditCard className="h-4 w-4" />{t("sg.nav.billing")}</span>
+              <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${isPro ? "bg-primary text-on-primary" : "bg-bg-subtle text-text-muted"}`}>{isPro ? "Pro" : t("sg.nav.free")}</span>
             </Link>
             {d.canManage && (
               <Link href={`/seller/${seller.id}/verification`} className={navItem(false)}>
@@ -207,6 +226,10 @@ export default async function SellerDashboardPage({
                         {t("pages.sellerHub.verifyDomain")}
                       </Link>
                     )}
+                    <Link href={`/seller/${seller.id}/requests`} className="flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-surface text-xs font-semibold text-text hover:bg-bg-subtle">
+                      <Send className="h-4 w-4" />
+                      {t("sg.nav.requests")}
+                    </Link>
                     <Link href={`/seller/${seller.id}?view=reviews`} className="flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-surface text-xs font-semibold text-text hover:bg-bg-subtle">
                       <MessageSquare className="h-4 w-4" />
                       {t("pages.sellerHub.respond")}
@@ -237,40 +260,7 @@ export default async function SellerDashboardPage({
           )}
 
           {view === "reviews" && (
-            <section className="rounded-lg bg-surface p-5 shadow-sm sm:p-6">
-              <h2 className="text-xl font-bold tracking-tight text-text">{t("pages.sellerNav.reviews")} ({brandReviews.length})</h2>
-              <p className="mt-0.5 text-xs text-text-muted">{t("pages.sellerHub.reviews.body")}</p>
-              {brandReviews.length === 0 ? (
-                <div className="mt-5 rounded-xl border border-dashed border-border bg-bg-subtle/40 px-6 py-10 text-center">
-                  <MessageSquare aria-hidden="true" className="mx-auto h-8 w-8 text-text-muted" strokeWidth={1.5} />
-                  <p className="mt-2 text-sm font-semibold text-text">{t("pages.sellerHub.reviews.empty")}</p>
-                  <p className="mt-1 text-xs text-text-muted">{t("pages.sellerHub.reviews.emptyBody")}</p>
-                </div>
-              ) : (
-                <ul className="mt-5 divide-y divide-border">
-                  {brandReviews.map((r) => (
-                    <li key={r.id} className="py-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 text-xs">
-                          <span className="inline-flex items-center gap-0.5 rounded-full bg-bg-subtle px-2 py-0.5 font-bold tabular-nums text-text">
-                            <Star aria-hidden="true" className="h-3 w-3 fill-current text-star" />
-                            {r.rating}.0
-                          </span>
-                          <Link href={`/u/${r.author.handle}`} className="font-semibold text-text hover:underline">@{r.author.handle}</Link>
-                          <span className="text-text-muted">{t("pages.sellerHub.on", { product: r.product.name })}</span>
-                          {r.verifiedPurchaseAt && <Badge variant="verified">{t("pages.sellerHub.verified")}</Badge>}
-                        </div>
-                        <Link href={`/products/${r.product.slug}#rv-${r.id}`} className="text-xs font-semibold text-link hover:underline">
-                          {t("pages.sellerHub.viewReply")}
-                        </Link>
-                      </div>
-                      <h3 className="mt-1.5 text-sm font-semibold text-text">{r.title}</h3>
-                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-text-muted">{r.body}</p>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
+            <SellerInbox actor={actor} sellerId={seller.id} sellerName={seller.name} canManage={d.canManage} isPro={isPro} sp={sp} />
           )}
 
           {view === "team" && (

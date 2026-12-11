@@ -21,6 +21,71 @@ function addSpec(specs: Record<string, string>, rawKey: string, rawVal: string) 
   specs[key] = val;
 }
 
+/** Text of an element with line breaks between block elements (Amazon glues headings and rows together otherwise). */
+function blockText($: CheerioAPI, el: Parameters<CheerioAPI>[0]): string {
+  const c = $(el).first().clone();
+  c.find("script, style, noscript").remove();
+  c.find("br").replaceWith("\n");
+  c.find("p, div, li, h1, h2, h3, h4, h5, h6, tr, table, ul, ol, section").each((_, x) => { $(x).append("\n"); });
+  return c.text().split("\n").map(clean).filter(Boolean).join("\n");
+}
+
+const SPEC_LINE = /^([A-Za-z\u00c0-\u024f][^:\n]{1,50}?)\s*:\s*(\S.{0,250})$/;
+const HEADING_LINE = /^[A-Z0-9 &/,()+-]{3,48}$/;
+
+/**
+ * Splits a scraped description into prose and spec rows. Many listings paste a whole spec sheet ("GENERAL INFORMATION",
+ * "Brand: HP", ...) into the description; those rows go to the spec table and headings are dropped. Exported for tests.
+ */
+export function splitDescription(text: string, specs: Record<string, string>): string | null {
+  const prose: string[] = [];
+  for (const line of text.split("\n")) {
+    const m = SPEC_LINE.exec(line);
+    if (m && !/[.!?]\s/.test(m[2]!)) { addSpec(specs, m[1]!, m[2]!); continue; }
+    if (HEADING_LINE.test(line) && line === line.toUpperCase()) continue;
+    if (line.length >= 3) prose.push(line);
+  }
+  const out = prose.join("\n").trim();
+  return out.length >= 20 ? out.slice(0, 2000) : null;
+}
+
+/** Star histogram (percent per star). Handles the aria-label list and the older table layout. Exported for tests. */
+export function parseHistogram($: CheerioAPI): Record<"1" | "2" | "3" | "4" | "5", number> | null {
+  const out: Partial<Record<"1" | "2" | "3" | "4" | "5", number>> = {};
+  $("#histogramTable [aria-label], #cm_cr_dp_d_rating_histogram [aria-label]").each((_, el) => {
+    const m = /(\d{1,3})\s*(?:%|percent)[^\d]*(\d)\s*star/i.exec($(el).attr("aria-label") ?? "");
+    if (m) out[m[2] as "1"] ??= Math.min(100, Number(m[1]));
+  });
+  if (Object.keys(out).length < 5) {
+    $("#histogramTable tr, #histogramTable li").each((_, el) => {
+      const m = /([1-5])\s*star[^\d]*?(\d{1,3})\s*%/i.exec(clean($(el).text()));
+      if (m) out[m[1] as "1"] ??= Math.min(100, Number(m[2]));
+    });
+  }
+  return Object.keys(out).length === 5 ? (out as Record<"1" | "2" | "3" | "4" | "5", number>) : null;
+}
+
+/** Reviews printed on the product page (max 15). Used only as AI input for the buyer verdict. Exported for tests. */
+export function parseReviews($: CheerioAPI): { rating: number; title: string; body: string; verified: boolean }[] {
+  const out: { rating: number; title: string; body: string; verified: boolean }[] = [];
+  const seen = new Set<string>();
+  $('[data-hook="review"]').each((_, el) => {
+    if (out.length >= 15) return;
+    const r = $(el);
+    const id = r.attr("id") ?? "";
+    if (id && seen.has(id)) return;
+    const starText = clean(r.find('[data-hook="review-star-rating"], [data-hook="cmps-review-star-rating"], .review-rating').first().text());
+    const rating = Number.parseFloat(starText.replace(",", "."));
+    const titleEl = r.find('[data-hook="review-title"]').first();
+    const title = clean(titleEl.find("span").not(".a-icon-alt").last().text() || titleEl.text()).replace(/^\d[.,]\d out of 5 stars\s*/i, "");
+    const body = blockText($, r.find('[data-hook="review-body"]').first()).replace(/\s*Read more$/i, "");
+    if (!Number.isFinite(rating) || rating < 1 || rating > 5 || body.length < 10) return;
+    if (id) seen.add(id);
+    out.push({ rating: Math.round(rating), title: title.slice(0, 200), body: body.slice(0, 1200), verified: r.find('[data-hook="avp-badge"], [data-hook="avp-badge-linkless"]').length > 0 });
+  });
+  return out;
+}
+
 function parsePrice($: CheerioAPI): string | null {
   const blocks = ["#corePriceDisplay_desktop_feature_div", "#corePrice_feature_div", "#corePrice_desktop", "#apex_desktop", "#buybox"];
   for (const b of blocks) {
@@ -155,7 +220,8 @@ export function parseAmazonHtml(html: string, asin: string, marketplace: Marketp
     if (t) categoryPath.push(t);
   });
 
-  const description = clean($("#productDescription").first().text()) || null;
+  const descEl = $("#productDescription").first();
+  const description = descEl.length ? splitDescription(blockText($, descEl), specs) : null;
 
   return {
     asin,
@@ -171,6 +237,8 @@ export function parseAmazonHtml(html: string, asin: string, marketplace: Marketp
     rating: Number.isFinite(ratingNum) && ratingNum >= 0 && ratingNum <= 5 ? ratingNum : null,
     reviewCount: countText ? Number.parseInt(countText, 10) : null,
     categoryPath: categoryPath.slice(0, 6),
+    histogram: parseHistogram($),
+    reviews: parseReviews($),
   };
 }
 

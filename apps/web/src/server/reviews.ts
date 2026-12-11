@@ -86,6 +86,8 @@ export async function createReview(db: Db, userId: string, productId: string, in
         },
         select: ownSelect,
       });
+      // Seller growth: the review request that carried this invitation now counts as answered (conversion stats, no reminder).
+      if (inviteNonce) await tx.reviewRequest?.updateMany({ where: { productId, inviteNonce, reviewedAt: null }, data: { reviewedAt: systemClock.now() } });
       await tx.outboxEvent.create({ data: { type: "review.submitted", aggregateId: review.id, payload: { subjectType: "REVIEW", subjectId: review.id, version: 1, trigger: "SUBMISSION" } } });
       return review;
     });

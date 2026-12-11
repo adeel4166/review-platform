@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 
 // The layout loads next/font (build-time) and reads the CSP nonce from request headers; neither exists in a unit run.
 vi.mock("next/font/google", () => ({ Karla: () => ({ variable: "karla-var", className: "karla" }) }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-nonce": "test-nonce" }) }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-nonce": "test-nonce" }), cookies: async () => ({ getAll: () => [] }) }));
 
 import RootLayout from "./layout";
 import Home from "./page";
