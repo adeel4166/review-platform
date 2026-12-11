@@ -7,10 +7,3 @@ useDefault = true
 [[allowlists]]
 description = "Throwaway local-dev defaults documented in .env.example (explicitly not real secrets)"
 paths = ['''^\.env\.example$''']
-
-[[allowlists]]
-description = "Paddle price IDs (pri_...) are public identifiers, not secrets. The key regex runs across the empty PADDLE_CLIENT_TOKEN= line into the next line's price id. Both conditions must hold, so a real token elsewhere still fails."
-condition = "AND"
-targetRules = ["generic-api-key"]
-paths = ['''^\.env\.vps\.example$''']
-regexes = ['''^pri_[0-9a-z]{26}$''']

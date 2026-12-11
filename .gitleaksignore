@@ -2,3 +2,6 @@
 # apps/worker/src/live01.test.ts: placeholder "sk-live-secret-never-logged..." used to assert the key is never logged.
 # The literal was replaced with a runtime-built value; this entry only covers the historical commit that introduced it.
 920eda90a8922087f5911ab5fe5d441999753527:apps/worker/src/live01.test.ts:generic-api-key:9
+
+# false positive: empty PADDLE_CLIENT_TOKEN= line; the regex ran into the next line (a public Paddle price id, pri_...). Not a secret.
+af8340038aa8830b57f48a2bcb2b1368bace66d5:.env.vps.example:generic-api-key:43

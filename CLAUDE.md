@@ -24,7 +24,8 @@ User se Roman Urdu mein baat karein. Jawab chhote rakhein.
 - **Naya public GET route** `two-factor-gate.test.ts` ki `PUBLIC` list mein add karein (warna AZ-009 fail).
 - **Test tip:** vitest mock mein `vi.fn<(a: unknown) => Promise<T>>(async () => x)` likhein, taake `mock.calls[0]` typecheck ho aur lint ka unused-arg error na aaye.
 - **Test tip 2:** jis helper ki import chain `auth`/`db` tak jaye, uske test mein `vi.mock("@/server/auth", ...)` aur `vi.mock("@/server/db", () => ({ db: {} }))` lagayein (billing/paddle.test jaisa), warna "next/server" module error aata hai.
-- **Known noise (Windows):** `home.smoke.test` ki "Cannot find module next/server" stderr; `m4-gate`/`m6-gate` ke 10 failures (path bug); `pnpm typecheck` script `/dev/null` par fail. Direct `tsc -p .` chalayein.
+- **CI (12 Dec):** `home.smoke.test` ab `@/server/auth` mock karta hai (layout session seed karta hai); asli failure tha, noise nahi. gitleaks: `.gitleaks.toml` mein Paddle price-id allowlist. e2e 30 min timeout + lighthouse fail abhi dekhne baqi.
+- **Known noise (Windows):** `m4-gate`/`m6-gate` ke 10 failures (path bug); `pnpm typecheck` script `/dev/null` par fail. Direct `tsc -p .` chalayein.
 
 ## Token bachane ke qaide
 
