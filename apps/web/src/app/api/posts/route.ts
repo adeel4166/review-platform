@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { MockModerationProvider, cloudinaryConfigFromEnv, systemClock, uploadOptimizedToCloudinary } from "@rp/core";
 import { db } from "@/server/db";
@@ -7,6 +7,8 @@ import { limitReviewWrite } from "@/server/ratelimit";
 import { requireUser } from "@/server/session";
 import { assertNotProductInsider } from "@/server/review-integrity";
 import { detectUploadMime } from "@/server/upload-checks";
+import { stageReviewMedia } from "@/server/review-media";
+import { getStorage } from "@/server/storage";
 import { assertAllowedText } from "@/server/content-rules";
 import { decideNewPostStatus } from "@/server/social-moderation";
 import { verifyTurnstile } from "@/server/turnstile";
@@ -216,17 +218,7 @@ export async function POST(req: Request) {
     if (!reviewedProduct) throw new HttpError(404, "not_found", "Product not found");
     await assertNotProductInsider(db, actor.id, reviewedProduct);
 
-    let uploadedMedia: {
-      kind: "IMAGE" | "VIDEO";
-      declaredMime: string;
-      detectedMime: string;
-      key: string;
-      bytes: number;
-      width: number | null;
-      height: number | null;
-      sha256: string;
-      deliveryUrl: string;
-    } | null = null;
+    let uploadedMedia: { kind: "IMAGE" | "VIDEO"; ingestKey: string; sha256: string; sizeBytes: number; declaredMime: string } | null = null;
 
     if (mediaFile) {
       const isVideo = VIDEO_MIMES.has(mediaFile.type);
@@ -234,30 +226,10 @@ export async function POST(req: Request) {
       if (!isImage && !isVideo) throw new HttpError(415, "unsupported_media_type", "Only JPEG, PNG, WebP images and MP4/MOV videos are supported");
       const maxBytes = isVideo ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
       if (mediaFile.size > maxBytes) throw new HttpError(413, "too_large", isVideo ? "Video exceeds 50 MB limit" : "Image exceeds 10 MB limit");
-      const cld = cloudinaryConfigFromEnv();
-      if (!cld) throw new HttpError(503, "media_unavailable", "Media uploads are not available right now. Please try again later.");
       const rawBuf = Buffer.from(await mediaFile.arrayBuffer());
       const sniffedMime = detectUploadMime(rawBuf, isVideo ? "VIDEO" : "IMAGE");
-      const assetSlug = randomBytes(10).toString("hex");
-      const targetKey = isVideo ? `m/${assetSlug}/video.mp4` : `m/${assetSlug}/medium.webp`;
-      let res;
-      try {
-        res = await uploadOptimizedToCloudinary(cld, systemClock, { key: targetKey, body: rawBuf, contentType: mediaFile.type });
-      } catch (err) {
-        console.error(JSON.stringify({ level: "error", msg: "media upload failed", reason: err instanceof Error ? err.message.slice(0, 200) : "unknown" }));
-        throw new HttpError(502, "media_upload_failed", "Could not upload your media. Please try again.");
-      }
-      uploadedMedia = {
-        kind: isVideo ? "VIDEO" : "IMAGE",
-        declaredMime: mediaFile.type,
-        detectedMime: sniffedMime,
-        key: res.key,
-        bytes: res.bytes,
-        width: res.width,
-        height: res.height,
-        sha256: createHash("sha256").update(rawBuf).digest("hex"),
-        deliveryUrl: res.deliveryUrl,
-      };
+      // Staged privately and safety-checked by the worker (ClamAV + metadata strip); public only once the review is published.
+      uploadedMedia = { kind: isVideo ? "VIDEO" : "IMAGE", ...(await stageReviewMedia(getStorage(), rawBuf, sniffedMime)) };
     }
 
     const productId = reviewedProduct.id;
@@ -296,32 +268,24 @@ export async function POST(req: Request) {
           select: { id: true, status: true, productId: true },
         });
         if (uploadedMedia) {
-          await tx.mediaAsset.create({
+          const asset = await tx.mediaAsset.create({
             data: {
               ownerId: actor.id,
               reviewId: r.id,
               purpose: "REVIEW",
               kind: uploadedMedia.kind,
-              status: "READY",
-              bucket: "PUBLIC",
+              status: "PROCESSING",
+              bucket: "INGEST",
               declaredMime: uploadedMedia.declaredMime,
-              detectedMime: uploadedMedia.detectedMime,
-              sizeBytes: uploadedMedia.bytes,
-              width: uploadedMedia.width,
-              height: uploadedMedia.height,
-              ingestKey: `in/${r.id}/${uploadedMedia.kind.toLowerCase()}`,
-              thumbKey: uploadedMedia.kind === "IMAGE" ? uploadedMedia.key : null,
-              mediumKey: uploadedMedia.kind === "IMAGE" ? uploadedMedia.key : null,
-              videoKey: uploadedMedia.kind === "VIDEO" ? uploadedMedia.key : null,
+              sizeBytes: uploadedMedia.sizeBytes,
+              ingestKey: uploadedMedia.ingestKey,
               sha256: uploadedMedia.sha256,
-              // Re-encoded by Cloudinary (metadata dropped). Not virus-scanned and not separately cleared: the media is
-              // only shown once moderators publish the review it belongs to (readyMediaUrls requires a PUBLISHED review).
-              metadataStripped: true,
-              promotedAt: now,
-              processedAt: now,
               attachedInVersion: 1,
             },
+            select: { id: true },
           });
+          // Same event as confirmUpload (server/media.ts): the worker scans, strips metadata and writes PRIVATE variants.
+          await tx.outboxEvent.create({ data: { type: "media.uploaded", aggregateId: asset.id, payload: { assetId: asset.id, sha256: uploadedMedia.sha256 } } });
         }
         await tx.outboxEvent.create({
           data: {
@@ -344,8 +308,9 @@ export async function POST(req: Request) {
         type: "REVIEW",
         status: review.status,
         productSlug,
-        mediaUrl: uploadedMedia?.deliveryUrl ?? null,
-        optimizedBytes: uploadedMedia?.bytes ?? null,
+        // Review media is never public at creation: it is safety-checked first ("CHECKING"), then shown once the review is published.
+        mediaUrl: null,
+        mediaStatus: uploadedMedia ? "CHECKING" : null,
       }, 201);
     } catch (e) {
       if (typeof e === "object" && e !== null && (e as { code?: string }).code === "P2002") {

@@ -30,8 +30,8 @@ describe("my library (GET /api/me/bookmarks, /api/me/submissions)", () => {
 
   it("submissions: own non-deleted reviews plus decisions, dates as ISO strings", async () => {
     const rows = [
-      { id: "r1", rating: 5, title: "Great", status: "PUBLISHED", createdAt: new Date(1000), verifiedPurchaseAt: new Date(500) as Date | null, product: { name: "Phone", slug: "phone" } },
-      { id: "r2", rating: 2, title: "Meh", status: "PENDING", createdAt: new Date(2000), verifiedPurchaseAt: null, product: { name: "Case", slug: "case" } },
+      { id: "r1", rating: 5, title: "Great", status: "PUBLISHED", createdAt: new Date(1000), verifiedPurchaseAt: new Date(500) as Date | null, product: { name: "Phone", slug: "phone" }, media: [{ kind: "IMAGE", status: "READY", bucket: "PUBLIC" }] },
+      { id: "r2", rating: 2, title: "Meh", status: "PENDING", createdAt: new Date(2000), verifiedPurchaseAt: null, product: { name: "Case", slug: "case" }, media: [{ kind: "IMAGE", status: "PROCESSING", bucket: "INGEST" }, { kind: "VIDEO", status: "FAILED", bucket: "INGEST" }] },
     ];
     const reviewFind = vi.fn<(a: unknown) => Promise<typeof rows>>(async () => rows);
     const caseFind = vi.fn(async () => []);
@@ -39,8 +39,8 @@ describe("my library (GET /api/me/bookmarks, /api/me/submissions)", () => {
     const out = submissionsToJson(await listMySubmissions(db, "u1", new Date(0)));
     expect(reviewFind.mock.calls[0]![0]).toMatchObject({ where: { authorId: "u1", status: { not: "DELETED" } } });
     expect(out.reviews).toEqual([
-      { id: "r1", rating: 5, title: "Great", status: "PUBLISHED", verified: true, createdAt: new Date(1000).toISOString(), product: { name: "Phone", slug: "phone" } },
-      { id: "r2", rating: 2, title: "Meh", status: "PENDING", verified: false, createdAt: new Date(2000).toISOString(), product: { name: "Case", slug: "case" } },
+      { id: "r1", rating: 5, title: "Great", status: "PUBLISHED", verified: true, createdAt: new Date(1000).toISOString(), product: { name: "Phone", slug: "phone" }, media: [{ kind: "IMAGE", state: "LIVE" }] },
+      { id: "r2", rating: 2, title: "Meh", status: "PENDING", verified: false, createdAt: new Date(2000).toISOString(), product: { name: "Case", slug: "case" }, media: [{ kind: "IMAGE", state: "CHECKING" }, { kind: "VIDEO", state: "FAILED" }] },
     ]);
     expect(out.decisions).toEqual([]);
   });

@@ -276,13 +276,18 @@ export function CreatePostComposer({
       fd.append("body", body.trim());
       if (mediaFile) fd.append("media", mediaFile);
       const res = await fetch("/api/posts", { method: "POST", body: fd });
-      const data = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+      const data = (await res.json().catch(() => ({}))) as { mediaStatus?: string | null; error?: { message?: string } };
       if (!res.ok) {
         setError(data.error?.message ?? t("create.err.publish"));
         setBusy(false);
         return;
       }
-      router.push(handle ? `/u/${handle}?tab=reviews` : "/");
+      // A photo/video is safety-checked before it can show: send the author where they can watch that check finish.
+      if (data.mediaStatus === "CHECKING" && mediaFile) {
+        router.push(`/account/submissions?sent=${mediaFile.type.startsWith("video/") ? "VIDEO" : "IMAGE"}`);
+      } else {
+        router.push(handle ? `/u/${handle}?tab=reviews` : "/");
+      }
       router.refresh();
     } catch {
       setError(t("create.err.networkPublish"));

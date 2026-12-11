@@ -105,3 +105,8 @@ Sab endpoints login maangte hain; seller ke member (ya admin) ke ilawa sab ko 40
 - Publish multipart: ab `image` kai dafa (8 tak), saath mein `importedImageUrls`; naye optional `gtin` (check digit valid, 409 `gtin_taken`), `mpn`. Naye errors: 502 `media_upload_failed` (koi photo save na ho saki), 409 `conflict`.
 - `PATCH /api/sellers/[id]/products/[productId]` mein additive `gtin`, `mpn`, `specs` (30 tak). Buy link doosre ASIN par jaye to Amazon rating hat jati hai.
 - Migration `20270605000000_product_external_insight`. Review text kabhi store/dikhaya nahi jata (sirf AI input).
+
+## Review photo safety check (11 Dec 2026)
+
+- `POST /api/posts` (`mode=REVIEW`) ab photo/video ko seedha public nahi karta: original private ingest bucket mein jata hai, worker ClamAV scan + metadata strip karta hai, review publish hone par PUBLIC hoti hai. Response: `mediaUrl` hamesha `null`, additive `mediaStatus: "CHECKING" | null`. (App ka catalog review `/api/reviews` + presigned upload pehle se isi raste par hai.)
+- `GET /api/me/submissions` → `reviews[]` mein additive `media: [{ kind: IMAGE|VIDEO, state: CHECKING|READY|LIVE|FAILED }]` (URL kabhi nahi).

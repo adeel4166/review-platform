@@ -1,5 +1,6 @@
 import type { Db } from "./db";
 import { mediaUrlFor } from "./feed";
+import { reviewMediaState } from "./review-media";
 import { cloudinaryDeliveryUrl, systemClock } from "@rp/core";
 import { listMyCases } from "./m6-ui";
 
@@ -58,7 +59,8 @@ export async function listMySubmissions(db: Db, userId: string, now: Date = syst
       where: { authorId: userId, status: { not: "DELETED" } },
       orderBy: { createdAt: "desc" },
       take: 100,
-      select: { id: true, rating: true, title: true, status: true, createdAt: true, verifiedPurchaseAt: true, product: { select: { name: true, slug: true } } },
+      select: { id: true, rating: true, title: true, status: true, createdAt: true, verifiedPurchaseAt: true, product: { select: { name: true, slug: true } },
+        media: { where: { detachedInVersion: null }, select: { kind: true, status: true, bucket: true }, orderBy: { createdAt: "asc" } } },
     }),
   ]);
   return { cases: items, reviews };
@@ -76,6 +78,8 @@ export function submissionsToJson({ cases, reviews }: Submissions) {
       verified: !!r.verifiedPurchaseAt,
       createdAt: r.createdAt.toISOString(),
       product: r.product,
+      // Additive: each attached file's safety-check state (CHECKING / READY / LIVE / FAILED), never a URL.
+      media: (r.media ?? []).map((m) => ({ kind: m.kind, state: reviewMediaState(m) })),
     })),
     decisions: cases.map((c) => ({ id: c.id, title: c.title, kind: c.kind, holdExpiresAt: c.holdExpiresAt ?? null })),
   };
