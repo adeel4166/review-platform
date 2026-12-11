@@ -11,8 +11,14 @@ describe("default moderation config (QA C1)", () => {
     expect(defaultModerationConfig().version).toBe(DEFAULT_MODERATION_CONFIG_VERSION);
   });
   it("keeps the documented thresholds", () => {
-    const { version: _v, policyVersion: _p, ...doc } = baseConfigRaw();
-    const { version: _v2, policyVersion: _p2, ...def } = DEFAULT_MODERATION_CONFIG_RAW;
+    const strip = (raw: object): Record<string, unknown> => {
+      const copy: Record<string, unknown> = { ...raw };
+      delete copy.version;
+      delete copy.policyVersion;
+      return copy;
+    };
+    const doc = strip(baseConfigRaw());
+    const def = strip(DEFAULT_MODERATION_CONFIG_RAW);
     expect(def).toEqual(doc);
   });
   it("the migration inserts exactly this config, with its checksum", () => {
