@@ -62,7 +62,7 @@ export default async function SubmissionsPage({ searchParams }: { searchParams: 
               const st = known ? { label: t(known.label), cls: known.cls } : { label: r.status, cls: "bg-bg-subtle text-text-muted" };
               return (
                 <li key={r.id}>
-                  <Link href={`/products/${r.product.slug}#reviews`} className="flex items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-bg-subtle">
+                  <Link href={`/products/${r.product.slug}${r.status === "PUBLISHED" ? "#reviews" : "#your-review"}`} className="flex items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-bg-subtle">
                     <div className="min-w-0">
                       <p className="truncate text-xs text-text-muted">{r.product.name}</p>
                       <h2 className="truncate text-sm font-semibold text-text">{r.title}</h2>

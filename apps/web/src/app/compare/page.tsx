@@ -7,6 +7,7 @@ import { type MessageKey } from "@/i18n/en";
 import { getT } from "@/i18n/server";
 import type { T } from "@/i18n/format";
 import { compare } from "@/server/compare";
+import { differs, mergeSpecKeys, specValue } from "@/server/compare-specs";
 import { Stars } from "@/components/Stars";
 import { TrustBand } from "@/components/TrustBand";
 import { ProductThumb, type ProductImageData } from "@/components/ui/ProductCard";
@@ -34,24 +35,30 @@ const Cell = ({ i, best, bestLabel, children }: { i: Item; best?: Set<string>; b
 );
 
 /** 05 comparison (V3-02): 2-4 products from cached aggregates. Desktop = table with sticky image headers; mobile = swipeable snap cards. "Best" is text + icon, never colour alone. */
-export default async function ComparePage({ searchParams }: { searchParams: Promise<{ ids?: string | string[] }> }) {
+export default async function ComparePage({ searchParams }: { searchParams: Promise<{ ids?: string | string[]; diff?: string }> }) {
   const t = await getT();
-  const raw = (await searchParams).ids;
+  const sp = await searchParams;
+  const raw = sp.ids;
+  const diffOnly = sp.diff === "1";
   const ids = (Array.isArray(raw) ? raw.join(",") : raw ?? "");
   let data: { items: Item[]; categoriesDiffer: boolean } | null = null, errorKey: MessageKey | null = null;
   try { data = (await compare(db, ids, undefined, getImageResolver())) as { items: Item[]; categoriesDiffer: boolean }; }
   catch (e) { const c = (e as { code?: string }).code; errorKey = c === "compare_duplicate" ? "compare.err.duplicate" : "compare.err.size"; }
   const items = data?.items ?? [];
-  const specKeys = [...new Set(items.flatMap((i) => Object.keys(i.specs ?? {})))];
+  const live = items.filter((i) => !i.unavailable);
+  const specRows = mergeSpecKeys([...new Set(items.flatMap((i) => Object.keys(i.specs ?? {})))])
+    .filter((r) => !diffOnly || differs(live.map((i) => specValue(i.specs, r))));
+  const anyReviews = live.some((i) => (i.ratingCount ?? 0) > 0);
+  const diffHref = `/compare?${new URLSearchParams({ ids, ...(diffOnly ? {} : { diff: "1" }) }).toString()}`;
   const bestRating = topIds(items.filter((i) => !i.lowSample), (i) => i.ratingAverage);
   const bestVerified = topIds(items, (i) => i.verifiedRatingAverage);
   const rows: Row[] = [
     { key: "rating", label: t("compare.rating"), strong: true, best: bestRating, render: (i) => (
-      <Cell i={i} best={bestRating} bestLabel={t("compare.best")}><Stars value={Number(i.ratingAverage ?? 0)} /> {fmt(t, i.ratingAverage)} <span className="text-text-muted">({t("products.reviews", { count: i.ratingCount ?? 0 })})</span>{i.lowSample && <span className="block text-sm" data-testid="low-sample">{t("compare.lowSample")}</span>}</Cell>) },
+      <Cell i={i} best={bestRating} bestLabel={t("compare.best")}>{(i.ratingCount ?? 0) === 0 ? <span className="text-text-muted">{t("products.noRatings")}</span> : <><Stars value={Number(i.ratingAverage ?? 0)} /> {fmt(t, i.ratingAverage)} <span className="text-text-muted">({t("products.reviews", { count: i.ratingCount ?? 0 })})</span></>}{i.lowSample && <span className="block text-sm" data-testid="low-sample">{t("compare.lowSample")}</span>}</Cell>) },
     { key: "verified", label: t("compare.verified"), strong: true, best: bestVerified, render: (i) => <Cell i={i} best={bestVerified} bestLabel={t("compare.best")}>{`${fmt(t, i.verifiedRatingAverage)} · ${t("compare.verifiedShare", { pct: i.verifiedShare ?? 0 })}`}</Cell> },
-    ...[5, 4, 3, 2, 1].map((s): Row => ({ key: `star${s}`, label: t("compare.star", { n: s }), render: (i) => (i.unavailable ? "—" : `${i.histogramPct?.[String(s)] ?? 0}%`) })),
+    ...(anyReviews ? [5, 4, 3, 2, 1] : []).map((s): Row => ({ key: `star${s}`, label: t("compare.star", { n: s }), render: (i) => (i.unavailable ? "—" : `${i.histogramPct?.[String(s)] ?? 0}%`) })),
     { key: "seller", label: t("compare.seller"), render: (i) => (!i.sellerBand ? "—" : <TrustBand band={i.sellerBand} />) },
-    ...specKeys.map((k): Row => ({ key: `spec:${k}`, label: k.replace(/_/g, " "), render: (i) => i.unavailable ? "—" : <>{String(i.specs?.[k] ?? t("compare.none"))}{i.best?.includes(k) && <strong data-testid="best"> · {t("compare.best")}</strong>}</> })),
+    ...specRows.map((r): Row => ({ key: `spec:${r.canon}`, label: r.label, render: (i) => i.unavailable ? "—" : <>{specValue(i.specs, r) ?? t("compare.none")}{r.keys.some((k) => i.best?.includes(k)) && <strong data-testid="best"> · {t("compare.best")}</strong>}</> })),
   ];
   const nameOf = (i: Item) => i.unavailable ? t("compare.unavailable") : <Link className="text-link underline" href={`/products/${i.slug}`}>{i.name}</Link>;
   return (
@@ -60,6 +67,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
       {errorKey ? <p role="alert" className="mt-3">{t(errorKey)} <Link className="text-link underline" href="/products">{t("nav.products")}</Link></p> : (
         <>
           {data?.categoriesDiffer && <p role="note" className="mt-3">{t("compare.differ")}</p>}
+          {live.length >= 2 && <p className="mt-3"><Link href={diffHref} className="apx-btn-soft inline-flex h-9 items-center rounded-full px-4 text-sm font-semibold" aria-pressed={diffOnly}>{diffOnly ? t("compare.showAll") : t("compare.diffOnly")}</Link></p>}
           {/* Desktop / tablet: real table; header row sticks under the site header while the page scrolls. */}
           <div className="mt-4 hidden rounded-lg bg-surface shadow-sm md:block">
             <table className="w-full text-left">
@@ -78,7 +86,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.key} className="border-t border-border">
-                    <th scope="row" className={`p-3 ${r.strong ? "font-medium" : "font-normal"}`}>{r.label}</th>
+                    <th scope="row" className={`w-44 min-w-36 p-3 align-top ${r.strong ? "font-medium" : "font-normal text-text-muted"}`}>{r.label}</th>
                     {items.map((i) => <td key={i.id} className="p-3">{i.unavailable ? "—" : r.render(i)}</td>)}
                   </tr>
                 ))}

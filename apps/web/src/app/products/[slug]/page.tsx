@@ -97,13 +97,13 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const [reviews, storeMeta, questions] = await Promise.all([
     listPublishedReviews(db, product.id, page, PAGE_SIZE, getStorage(), { verifiedOnly, viewerId, sort: listState.sort, stars: listState.stars, withMedia: listState.media }),
     db.product.findUnique({ where: { id: product.id }, select: { purchaseUrl: true, storePlatform: true, priceLabel: true, priceUpdatedAt: true, sellerId: true, createdById: true, seller: { select: { name: true, slug: true } } } }),
-    listQuestions(db, product.id),
+    listQuestions(db, product.id, viewerId),
   ]);
   // Only offer "Write a review" to people who can actually submit one: one review per person, and never from the business that
   // sells the product or whoever listed it (the API enforces both; this just avoids a form that can only fail).
   const [existingReview, insiderMember] = viewerId
     ? await Promise.all([
-        db.review.findFirst({ where: { productId: product.id, authorId: viewerId }, select: { id: true } }),
+        db.review.findFirst({ where: { productId: product.id, authorId: viewerId, status: { not: "DELETED" } }, select: { id: true, status: true } }),
         storeMeta?.sellerId ? db.sellerMember.findFirst({ where: { sellerId: storeMeta.sellerId, userId: viewerId }, select: { userId: true } }) : null,
       ])
     : [null, null];
@@ -112,9 +112,11 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const shownPrice = storeMeta ? publicPrice({ priceLabel: storeMeta.priceLabel, purchaseUrl: storeMeta.purchaseUrl }) : null;
   const isInsider = !!insiderMember || (!!viewerId && storeMeta?.createdById === viewerId);
   const canReview = !existingReview && !isInsider;
-  const pending = viewerId
-    ? await db.review.findFirst({ where: { productId: product.id, authorId: viewerId, status: "PENDING" }, select: { id: true, rating: true, title: true, body: true } })
+  // QA: the author always sees their own unpublished review here (in moderation, held, or not approved), with its status.
+  const pending = viewerId && existingReview && existingReview.status !== "PUBLISHED"
+    ? await db.review.findFirst({ where: { id: existingReview.id }, select: { id: true, rating: true, title: true, body: true, status: true } })
     : null;
+  const pendingNotPublished = pending?.status === "REJECTED" || pending?.status === "REMOVED";
   const ownInfo = viewerId ? await loadOwn(viewerId, [...reviews.items.map((r) => r.id), ...(pending ? [pending.id] : [])]) : new Map<string, OwnReviewInfo>();
   // Seller members of a VERIFIED seller get a reply composer per review (the API re-checks everything, incl. 2FA and restrictions).
   const own = session?.user?.id ? await loadReplyContext(product.id, session.user.id, reviews.items.map((r) => r.id)) : null;
@@ -215,6 +217,12 @@ export default async function ProductPage({ params, searchParams }: Props) {
                 {t("product.writeReview")}
               </Link>
             )}
+            {existingReview && !isInsider && (
+              <a href={existingReview.status === "PUBLISHED" ? "#reviews" : "#your-review"} className="apx-btn-soft h-12 w-full rounded-full text-[0.95rem]">
+                <PenLine aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={1.9} />
+                {existingReview.status === "PUBLISHED" ? t("product.yourReview") : t("product.yourReviewPending")}
+              </a>
+            )}
             {isInsider && <p className="text-center text-xs text-text-muted">{t("product.insiderNote")}</p>}
           </div>
 
@@ -281,7 +289,12 @@ export default async function ProductPage({ params, searchParams }: Props) {
           </aside>
 
           <div className="min-w-0">
-            {pending && <p id="your-review" role="status" className="scroll-mt-24 rounded-md bg-info-bg p-3 text-sm font-medium text-info">{t("product.pendingNotice")}</p>}
+            {pending && (
+              <div id="your-review" role="status" className={`scroll-mt-24 rounded-md p-3 text-sm font-medium ${pendingNotPublished ? "bg-danger-bg text-danger" : "bg-info-bg text-info"}`}>
+                <p className="font-semibold">{pending.title}</p>
+                <p className="mt-0.5">{pendingNotPublished ? t("product.ownNotPublished") : t("product.pendingNotice")} <Link href="/account/submissions" className="underline">{t("product.ownStatusLink")}</Link></p>
+              </div>
+            )}
             {pending && ownInfo.get(pending.id) && <OwnReviewActions level={3} reviewId={pending.id} rating={pending.rating} title={pending.title} body={pending.body} own={ownInfo.get(pending.id)!} />}
             <BuyerVerdictCard data={product.external} />
             <AiSummaryCard summary={product.aiSummary} />

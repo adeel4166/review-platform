@@ -12,7 +12,7 @@ import { field, primaryBtn, secondaryBtn } from "./seller/ui";
 
 interface Author { handle: string; displayName: string }
 export interface QaAnswer { id: string; body: string; asSeller: boolean; createdAt: string | Date; author: Author }
-export interface QaQuestion { id: string; body: string; createdAt: string | Date; answersCount: number; author: Author; answers: QaAnswer[] }
+export interface QaQuestion { id: string; body: string; createdAt: string | Date; answersCount: number; status?: string; author: Author; answers: QaAnswer[] }
 
 const day = (d: string | Date) => new Date(d).toISOString().slice(0, 10);
 const ERR: Record<string, MessageKey> = {
@@ -53,6 +53,7 @@ export function ProductQA({ productId, initial, total, signedIn, loginHref, view
         setItems((xs) => [{ id: r.id, body: ask.trim(), createdAt: new Date().toISOString(), answersCount: 0, author: { handle: "", displayName: t("qa.you") }, answers: [] }, ...xs]);
         setMsg({ ok: true, text: t("qa.ask.live") });
       } else {
+        setItems((xs) => [{ id: r.id, body: ask.trim(), createdAt: new Date().toISOString(), answersCount: 0, status: "PENDING", author: { handle: "", displayName: t("qa.you") }, answers: [] }, ...xs]);
         setMsg({ ok: true, text: t("qa.ask.pending") });
       }
       setAsk("");
@@ -111,6 +112,7 @@ export function ProductQA({ productId, initial, total, signedIn, loginHref, view
                 {canReport(q.author.handle) && <ReportDialog compact target="question" endpoint={`/api/products/${encodeURIComponent(productId)}/questions/${encodeURIComponent(q.id)}/reports`} reviewId={q.id} reviewTitle={t("qa.question.of", { handle: q.author.handle })} signedIn={signedIn} loginHref={loginHref} />}
               </div>
               <p className="mt-0.5 text-xs text-text-muted">{t("qa.askedBy", { who: q.author.handle ? `@${q.author.handle}` : t("qa.you.lower"), date: day(q.createdAt) })}</p>
+              {q.status === "PENDING" && <p className="mt-2 inline-flex rounded-full bg-warning-bg px-2.5 py-0.5 text-xs font-semibold text-warning">{t("qa.ownPending")}</p>}
 
               {q.answers.length > 0 && (
                 <ul className="mt-3 space-y-3 border-s-2 border-border ps-4">

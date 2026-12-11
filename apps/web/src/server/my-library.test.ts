@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("./storage", () => ({ getImageResolver: () => ({}) }));
 
 import type { Db } from "./db";
-import { bookmarksToJson, listMyBookmarks, listMySubmissions, savedThumbUrl, submissionsToJson } from "./my-library";
+import { bookmarksToJson, listMyBookmarks, listMySubmissions, reviewDisplayStatus, savedThumbUrl, submissionsToJson } from "./my-library";
 
 const author = { handle: "ali", displayName: "Ali" };
 const saved = [
@@ -43,5 +43,17 @@ describe("my library (GET /api/me/bookmarks, /api/me/submissions)", () => {
       { id: "r2", rating: 2, title: "Meh", status: "PENDING", verified: false, createdAt: new Date(2000).toISOString(), product: { name: "Case", slug: "case" }, media: [{ kind: "IMAGE", state: "CHECKING" }, { kind: "VIDEO", state: "FAILED" }] },
     ]);
     expect(out.decisions).toEqual([]);
+  });
+
+  it("QA: a HIDDEN review with an open moderation case reads as in moderation (PENDING), like the decisions list", async () => {
+    const base = { rating: 4, title: "t", createdAt: new Date(1000), verifiedPurchaseAt: null, product: { name: "P", slug: "p" }, media: [] };
+    const rows = [
+      { id: "a", status: "HIDDEN", cases: [{ id: "c1" }], ...base },
+      { id: "b", status: "HIDDEN", cases: [], ...base },
+    ];
+    const db = { review: { findMany: vi.fn(async () => rows) }, moderationCase: { findMany: vi.fn(async () => []) } } as unknown as Db;
+    const out = submissionsToJson(await listMySubmissions(db, "u1", new Date(0)));
+    expect(out.reviews.map((r) => r.status)).toEqual(["PENDING", "HIDDEN"]);
+    expect(reviewDisplayStatus("PUBLISHED", true)).toBe("PUBLISHED");
   });
 });

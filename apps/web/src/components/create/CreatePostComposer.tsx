@@ -85,17 +85,33 @@ export function CreatePostComposer({
   const [externalItemName, setExternalItemName] = useState("");
   const [externalStoreName, setExternalStoreName] = useState("Amazon");
   const [productMode, setProductMode] = useState<"existing" | "new">(products.length > 0 || !canCreateProduct ? "existing" : "new");
-  const [productId, setProductId] = useState(products[0]?.id ?? "");
+  // QA: no product is pre-selected, so nobody reviews the wrong product by accident.
+  const [productId, setProductId] = useState(products.length === 1 ? products[0]!.id : "");
   const [productName, setProductName] = useState("");
   const [brandName, setBrandName] = useState("");
   const [categoryName, setCategoryName] = useState("Electronics");
-  const [rating, setRating] = useState(5);
+  // QA: no default rating (a pre-set 5 pushes ratings up); the reviewer must choose.
+  const [rating, setRating] = useState(0);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
 
   const [mediaFile, setMediaFile] = useState<File | null>(null);
   const [mediaPreview, setMediaPreview] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Inline validation errors by field id (QA: all shown at once, next to their field, first one focused). */
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { if (error) errorRef.current?.scrollIntoView({ block: "center", behavior: "smooth" }); }, [error]);
+  function failFields(list: [string, string][]): boolean {
+    if (list.length === 0) { setFieldErrors({}); return false; }
+    setFieldErrors(Object.fromEntries(list));
+    const el = document.getElementById(list[0]![0]);
+    el?.scrollIntoView({ block: "center", behavior: "smooth" });
+    el?.focus({ preventScroll: true });
+    return true;
+  }
+  const errFor = (id: string) => fieldErrors[id] ? <p id={`${id}-err`} className="mt-1 text-[11px] font-medium text-danger">{fieldErrors[id]}</p> : null;
+  const invalid = (id: string) => (fieldErrors[id] ? { "aria-invalid": true as const, "aria-describedby": `${id}-err` } : {});
   /** Set when a post was accepted but waits for a moderator (new or low-trust accounts). */
   const [pendingNotice, setPendingNotice] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -159,6 +175,7 @@ export function CreatePostComposer({
     e.preventDefault();
     if (busy) return;
     setError(null);
+    setFieldErrors({});
 
     if (mode === "PHOTO" || mode === "REEL") {
       if (!mediaFile) {
@@ -198,19 +215,13 @@ export function CreatePostComposer({
       return;
     }
 
+    const common: [string, string][] = [
+      ...(rating < 1 ? [["cp-rating", t("create.err.rating")] as [string, string]] : []),
+      ...(title.trim().length < 3 ? [["cp-title", t("create.err.headline")] as [string, string]] : []),
+      ...(body.trim().length < 10 ? [["cp-body", t("create.err.body")] as [string, string]] : []),
+    ];
     if (reviewSource === "external") {
-      if (externalItemName.trim().length < 2) {
-        setError(t("create.err.itemName"));
-        return;
-      }
-      if (title.trim().length < 3) {
-        setError(t("create.err.headline"));
-        return;
-      }
-      if (body.trim().length < 10) {
-        setError(t("create.err.body"));
-        return;
-      }
+      if (failFields([...(externalItemName.trim().length < 2 ? [["cp-item", t("create.err.itemName")] as [string, string]] : []), ...common])) return;
       setBusy(true);
       try {
         const fd = new FormData();
@@ -248,18 +259,11 @@ export function CreatePostComposer({
       setError(t("create.err.noCatalog"));
       return;
     }
-    if (productMode === "new" && canCreateProduct && productName.trim().length < 2) {
-      setError(t("create.err.productName"));
-      return;
-    }
-    if (title.trim().length < 3) {
-      setError(t("create.err.headline"));
-      return;
-    }
-    if (body.trim().length < 10) {
-      setError(t("create.err.body"));
-      return;
-    }
+    if (failFields([
+      ...(productMode === "new" && canCreateProduct && productName.trim().length < 2 ? [["cp-pname", t("create.err.productName")] as [string, string]] : []),
+      ...(productMode === "existing" && products.length > 0 && !productId ? [["cp-product", t("create.err.chooseProduct")] as [string, string]] : []),
+      ...common,
+    ])) return;
     setBusy(true);
     try {
       const fd = new FormData();
@@ -516,12 +520,6 @@ export function CreatePostComposer({
               </div>
             )}
 
-            {error && (
-              <p role="alert" className="flex items-start gap-2 rounded-lg border border-danger/30 bg-danger-bg px-3.5 py-2.5 text-xs font-medium text-danger">
-                <AlertCircle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>{error}</span>
-              </p>
-            )}
 
             {mode !== "REVIEW" ? (
               <>
@@ -607,13 +605,17 @@ export function CreatePostComposer({
                     <p className="text-[11px] text-text-muted">{t("create.external.body")}</p>
                     <div className="grid gap-2.5 sm:grid-cols-2">
                       <div className="sm:col-span-2">
+                        <label htmlFor="cp-item" className="block text-[11px] font-semibold text-text-muted">{t("create.external.itemLabel")}</label>
                         <input
+                          id="cp-item"
                           value={externalItemName}
                           onChange={(e) => setExternalItemName(e.target.value)}
                           placeholder={t("create.external.itemPlaceholder")}
                           maxLength={120}
                           className={inputCls}
+                          {...invalid("cp-item")}
                         />
+                        {errFor("cp-item")}
                       </div>
                       <div className="sm:col-span-2">
                         <label htmlFor="cp-store" className="block text-[11px] font-semibold text-text-muted">{t("create.external.store")}</label>
@@ -649,17 +651,22 @@ export function CreatePostComposer({
                         {t("create.catalog.empty.pre")} <strong>{t("create.src.external")}</strong> {t("create.catalog.empty.post")}
                       </p>
                     ) : productMode === "existing" && products.length > 0 ? (
-                      <select id="cp-product" value={productId} onChange={(e) => setProductId(e.target.value)} className={inputCls}>
+                      <>
+                      <select id="cp-product" value={productId} onChange={(e) => setProductId(e.target.value)} className={inputCls} aria-label={t("create.catalog.title")} {...invalid("cp-product")}>
+                        <option value="" disabled>{t("create.catalog.choose")}</option>
                         {products.map((p) => (
                           <option key={p.id} value={p.id}>
                             {p.name}{p.brandName ? ` (${p.brandName})` : ""} · {p.category.name}
                           </option>
                         ))}
                       </select>
+                      {errFor("cp-product")}
+                      </>
                     ) : (
                       <div className="grid gap-2.5 sm:grid-cols-2">
                         <div className="sm:col-span-2">
-                          <input value={productName} onChange={(e) => setProductName(e.target.value)} placeholder={t("create.productName")} maxLength={120} className={inputCls} />
+                          <input id="cp-pname" aria-label={t("create.productName")} value={productName} onChange={(e) => setProductName(e.target.value)} placeholder={t("create.productName")} maxLength={120} className={inputCls} {...invalid("cp-pname")} />
+                          {errFor("cp-pname")}
                         </div>
                         <input value={brandName} onChange={(e) => setBrandName(e.target.value)} placeholder={t("create.brand")} maxLength={80} className={inputCls} />
                         <select value={categoryName} onChange={(e) => setCategoryName(e.target.value)} className={inputCls}>
@@ -672,13 +679,13 @@ export function CreatePostComposer({
 
                 {/* Star Rating */}
                 <div>
-                  <span className="block text-xs font-semibold text-text-muted">{t("create.rating")}</span>
-                  <div className="mt-1.5 flex items-center gap-1">
+                  <span id="cp-rating-label" className="block text-xs font-semibold text-text-muted">{t("create.rating")}</span>
+                  <div id="cp-rating" tabIndex={-1} role="group" aria-labelledby="cp-rating-label" {...invalid("cp-rating")} className="mt-1.5 flex items-center gap-1 rounded-lg outline-hidden">
                     {[1, 2, 3, 4, 5].map((n) => (
                       <button
                         key={n}
                         type="button"
-                        onClick={() => setRating(n)}
+                        onClick={() => { setRating(n); setFieldErrors((fe) => { const next = { ...fe }; delete next["cp-rating"]; return next; }); }}
                         aria-label={t("create.rate", { n })}
                         aria-pressed={rating === n}
                         className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-bg-subtle transition-colors hover:bg-primary-subtle"
@@ -686,18 +693,21 @@ export function CreatePostComposer({
                         <Star aria-hidden="true" className={`h-4 w-4 ${n <= rating ? "fill-current text-star" : "text-text-muted"}`} />
                       </button>
                     ))}
-                    <span className="ms-2 text-xs font-bold tabular-nums text-text">{rating}.0 / 5</span>
+                    <span className="ms-2 text-xs font-bold tabular-nums text-text">{rating > 0 ? `${rating}.0 / 5` : t("form.rating.tap")}</span>
                   </div>
+                  {errFor("cp-rating")}
                 </div>
 
                 <div>
                   <label htmlFor="cp-title" className="block text-xs font-semibold text-text-muted">{t("create.headline")}</label>
-                  <input id="cp-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("create.headline.placeholder")} maxLength={140} className={inputCls} />
+                  <input id="cp-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("create.headline.placeholder")} maxLength={140} className={inputCls} {...invalid("cp-title")} />
+                  {errFor("cp-title")}
                 </div>
 
                 <div>
                   <label htmlFor="cp-body" className="block text-xs font-semibold text-text-muted">{t("create.body")}</label>
-                  <textarea id="cp-body" rows={4} value={body} onChange={(e) => setBody(e.target.value)} placeholder={t("create.body.placeholder")} maxLength={10000} className={inputCls} />
+                  <textarea id="cp-body" rows={4} value={body} onChange={(e) => setBody(e.target.value)} placeholder={t("create.body.placeholder")} maxLength={10000} className={inputCls} {...invalid("cp-body")} />
+                  {errFor("cp-body")}
                 </div>
               </div>
             )}
@@ -705,6 +715,13 @@ export function CreatePostComposer({
 
           {/* Bottom Publish CTA (convenient on mobile & desktop) */}
           <div className="mt-6 border-t border-border pt-4">
+            {error && (
+              <p ref={errorRef} role="alert" className="mb-3 flex items-start gap-2 rounded-lg border border-danger/30 bg-danger-bg px-3.5 py-2.5 text-xs font-medium text-danger">
+                <AlertCircle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{error}</span>
+              </p>
+            )}
+            {Object.keys(fieldErrors).length > 0 && <p role="alert" className="mb-3 text-xs font-medium text-danger">{t("create.err.fixFields")}</p>}
             <button
               type="submit"
               disabled={busy}

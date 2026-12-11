@@ -18,14 +18,15 @@ export const answerInput = z.object({ body: z.string().trim().min(2, "Write your
 const PAGE = 20;
 const authorSel = { select: { handle: true, displayName: true } } as const;
 
-export async function listQuestions(db: Db, productId: string) {
+/** Published questions; with `viewerId`, also that viewer's own questions still waiting for approval (QA: they used to vanish). */
+export async function listQuestions(db: Db, productId: string, viewerId?: string | null) {
   const [items, total] = await Promise.all([
     db.productQuestion.findMany({
-      where: { productId, status: "PUBLISHED" },
+      where: viewerId ? { productId, OR: [{ status: "PUBLISHED" as const }, { authorId: viewerId, status: "PENDING" as const }] } : { productId, status: "PUBLISHED" as const },
       orderBy: [{ answersCount: "desc" }, { createdAt: "desc" }, { id: "asc" }],
       take: PAGE,
       select: {
-        id: true, body: true, createdAt: true, answersCount: true, author: authorSel,
+        id: true, body: true, createdAt: true, answersCount: true, status: true, author: authorSel,
         answers: {
           where: { status: "PUBLISHED" },
           orderBy: [{ asSeller: "desc" }, { createdAt: "asc" }, { id: "asc" }],

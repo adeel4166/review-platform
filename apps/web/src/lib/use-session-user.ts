@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { createContext, createElement, useContext, useEffect, useState, type ReactNode } from "react";
 
 export interface SessionUser {
   id: string;
@@ -11,6 +11,15 @@ export interface SessionUser {
 }
 
 export type SessionState = { kind: "loading" } | { kind: "out" } | { kind: "in"; user: SessionUser };
+
+/**
+ * The root layout already knows the session on the server and passes it down, so the sidebar, bell and bottom nav render signed in
+ * on the first paint (no layout jump, no /api/auth/session round trip). Without a seed the hook falls back to the fetch below.
+ */
+const SessionSeedContext = createContext<SessionState | null>(null);
+export function SessionSeed({ value, children }: { value: SessionState | null; children: ReactNode }) {
+  return createElement(SessionSeedContext.Provider, { value }, children);
+}
 
 /**
  * One /api/auth/session request shared by every chrome component (sidebar, top bar, bottom nav) mounted in the same page load.
@@ -36,11 +45,13 @@ function load(): Promise<SessionState> {
 
 /** Client-side session snapshot for navigation chrome only. Every page and API still authorises on the server. */
 export function useSessionUser(): SessionState {
-  const [s, setS] = useState<SessionState>({ kind: "loading" });
+  const seed = useContext(SessionSeedContext);
+  const [s, setS] = useState<SessionState>(seed ?? { kind: "loading" });
   useEffect(() => {
+    if (seed) { setS(seed); return; }
     let live = true;
     void load().then((v) => { if (live) setS(v); });
     return () => { live = false; };
-  }, []);
+  }, [seed]);
   return s;
 }

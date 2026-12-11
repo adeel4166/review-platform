@@ -10,6 +10,7 @@ import { startMediaHealth } from "./media/health";
 import { getMediaDeps, getPublishDeps, getScanner, securityAlert, markMediaFailed, processors, setEgressQueue, setNotificationsQueue, setProofCapRedis, setSummaryCapRedis, setSummaryQueue } from "./processors";
 import { setModerationCapRedis } from "./moderation/live";
 import { scanStaffAnomalies, type ModeratorStats } from "./maintenance/staff-anomaly";
+import { isStaleCheckTime, staleQueues, staleSummary, type QueueAge } from "./maintenance/queue-stale";
 import { MODERATION_JOB_OPTIONS, escalateDeadLetter, isFinalFailure, type WorkerDb } from "./moderation";
 import { sweepDueChecks, sweepExpiry, sweepGrace, type SweepStore } from "./verification/checks";
 import { nullOldIpHashes, reconcileVoteCounts, sweepProofs } from "./proofs";
@@ -157,11 +158,39 @@ const trustTimers = [
   }, 60_000),
 ];
 
+/** QA C4: once a day, tell staff (outbox security.alert -> SECURITY_ALERT_EMAIL) about queues with items waiting 24 h or more. */
+async function checkStaleQueues(now: Date): Promise<void> {
+  const oldest = (r: { createdAt: Date } | null) => (r ? (now.getTime() - r.createdAt.getTime()) / 3_600_000 : null);
+  const caseWhere = { status: { in: ["OPEN", "IN_REVIEW", "ESCALATED"] as ("OPEN" | "IN_REVIEW" | "ESCALATED")[] } };
+  const ord = { orderBy: { createdAt: "asc" as const }, select: { createdAt: true } };
+  const [cases, posts, reports, proofs, listings, appealsN, appealFirst] = await Promise.all([
+    Promise.all([prisma.moderationCase.count({ where: caseWhere }), prisma.moderationCase.findFirst({ where: caseWhere, ...ord })]),
+    Promise.all([prisma.socialPost.count({ where: { status: "PENDING" } }), prisma.socialPost.findFirst({ where: { status: "PENDING" }, ...ord })]),
+    Promise.all([prisma.socialReport.count({ where: { status: "OPEN" } }), prisma.socialReport.findFirst({ where: { status: "OPEN" }, ...ord })]),
+    Promise.all([prisma.purchaseProof.count({ where: { status: "PENDING" } }), prisma.purchaseProof.findFirst({ where: { status: "PENDING" }, ...ord })]),
+    Promise.all([prisma.product.count({ where: { status: "PENDING", sellerId: { not: null } } }), prisma.product.findFirst({ where: { status: "PENDING", sellerId: { not: null } }, ...ord })]),
+    prisma.appeal.count({ where: { status: { in: ["SUBMITTED", "IN_REVIEW"] } } }),
+    prisma.appeal.findFirst({ where: { status: { in: ["SUBMITTED", "IN_REVIEW"] } }, orderBy: { submittedAt: "asc" }, select: { submittedAt: true } }),
+  ]);
+  const queues: QueueAge[] = [
+    { key: "reviews", label: "Reviews to moderate", count: cases[0], oldestHours: oldest(cases[1]) },
+    { key: "posts", label: "Posts & reels", count: posts[0], oldestHours: oldest(posts[1]) },
+    { key: "reports", label: "Reported posts", count: reports[0], oldestHours: oldest(reports[1]) },
+    { key: "proofs", label: "Purchase proofs", count: proofs[0], oldestHours: oldest(proofs[1]) },
+    { key: "listings", label: "Product listings", count: listings[0], oldestHours: oldest(listings[1]) },
+    { key: "appeals", label: "Appeals", count: appealsN, oldestHours: oldest(appealFirst ? { createdAt: appealFirst.submittedAt } : null) },
+  ];
+  const stale = staleQueues(queues);
+  if (stale.length === 0) return;
+  await prisma.outboxEvent.create({ data: { type: "security.alert", aggregateId: "queues_waiting", payload: { kind: "queues_waiting", summary: staleSummary(stale) } } });
+}
+
 // M8 (spec 25.2): maintenance.retention daily 03:30 UTC, maintenance.audit-export daily 04:00 UTC; SEC-FIN-06: hourly staff anomaly scan.
 const m8Timers = [
   setInterval(() => {
     const now = systemClock.now(); const d = now.toISOString().slice(0, 10);
     if (now.getUTCHours() === 3 && now.getUTCMinutes() === 30) getQueue(QUEUES.maintenance).add("maintenance.retention", {}, { jobId: `retention__${d}`, removeOnComplete: true }).catch(sweepErr("retention"));
+    if (isStaleCheckTime(now)) void checkStaleQueues(now).catch(sweepErr("stale-queues"));
     if (now.getUTCHours() === 4 && now.getUTCMinutes() === 0) getQueue(QUEUES.maintenance).add("maintenance.audit-export", {}, { jobId: `audit-export__${d}`, removeOnComplete: true }).catch(sweepErr("audit-export"));
   }, 60_000),
   setInterval(() => {

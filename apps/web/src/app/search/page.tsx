@@ -47,7 +47,7 @@ export default async function SearchPage({
       ? db.user.findMany({
           where: { status: "ACTIVE", OR: [{ handle: { contains: st.handle || st.text } }, { displayName: { contains: st.text } }] },
           take: tab === "all" ? 6 : 24,
-          select: { id: true, handle: true, displayName: true, bio: true, avatarKey: true, _count: { select: { socialPosts: true, reviews: true } } },
+          select: { id: true, handle: true, displayName: true, bio: true, avatarKey: true, _count: { select: { socialPosts: { where: { status: "PUBLISHED" } }, reviews: { where: { status: "PUBLISHED" } } } } /* QA: only public content, same as the profile */ },
         })
       : Promise.resolve([]),
     wantPosts

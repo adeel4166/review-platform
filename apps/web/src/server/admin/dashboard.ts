@@ -16,6 +16,23 @@ export interface QueueStat { key: string; label: string; href: string; count: nu
 
 const oldest = { orderBy: { createdAt: "asc" as const }, select: { createdAt: true } };
 
+/** Waiting items per admin page (sidebar badges). Counts only, one cheap query each; pages that share a link are added up. */
+export async function getQueueCounts(db: Db): Promise<Record<string, number>> {
+  const caseWhere = { status: { in: ["OPEN", "IN_REVIEW", "ESCALATED"] as ("OPEN" | "IN_REVIEW" | "ESCALATED")[] } };
+  const [reviews, posts, socialReports, proofs, appeals, claims, listings, approvals, media] = await Promise.all([
+    db.moderationCase.count({ where: caseWhere }),
+    db.socialPost.count({ where: { status: "PENDING" } }),
+    db.socialReport.count({ where: { status: "OPEN" } }),
+    db.purchaseProof.count({ where: { status: "PENDING" } }),
+    db.appeal.count({ where: { status: { in: ["SUBMITTED", "IN_REVIEW"] } } }),
+    db.sellerOwnershipClaim.count({ where: { status: { in: ["PENDING", "CONTESTED"] } } }),
+    db.product.count({ where: { status: "PENDING", sellerId: { not: null } } }),
+    db.staffApprovalRequest.count({ where: { status: "PENDING" } }),
+    db.mediaAsset.count({ where: { status: "FAILED" } }),
+  ]);
+  return { "/admin/moderation": reviews, "/admin/social": posts + socialReports, "/admin/proofs": proofs, "/admin/appeals": appeals, "/admin/seller-claims": claims, "/admin/product-approvals": listings, "/admin/approvals": approvals, "/admin/media": media };
+}
+
 /** Everything the admin home shows: work waiting in each queue, platform growth, integrity and revenue. Counts only. */
 export async function getAdminDashboard(db: Db, now = systemClock.now()) {
   const d1 = addMs(now, -DAY_MS), d7 = addMs(now, -7 * DAY_MS), d14 = addMs(now, -14 * DAY_MS), d30 = addMs(now, -30 * DAY_MS);

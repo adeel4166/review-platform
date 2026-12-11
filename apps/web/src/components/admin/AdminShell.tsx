@@ -30,7 +30,7 @@ export const STAFF_LINKS: readonly (readonly [string, MessageKey])[] = STAFF_GRO
 const isCurrent = (pathname: string, href: string) => (href === "/admin" ? pathname === "/admin" : pathname === href || pathname.startsWith(`${href}/`));
 
 /** Staff shell: rail ≥lg, horizontally scrolling segmented list below. Navigation only; every page and API enforces roles itself. */
-export function AdminShellView({ pathname, children }: { pathname: string; children: ReactNode }) {
+export function AdminShellView({ pathname, children, badges }: { pathname: string; children: ReactNode; badges?: Readonly<Record<string, number>> }) {
   return (
     <div className="bg-bg-subtle">
       <div className="border-b border-border bg-surface">
@@ -51,7 +51,7 @@ export function AdminShellView({ pathname, children }: { pathname: string; child
                     return (
                       <li key={href} className="shrink-0">
                         <Link href={href} aria-current={current ? "page" : undefined}
-                          className={`inline-flex min-h-target w-full items-center rounded-md px-3 text-sm ${current ? "border-l-[3px] border-primary bg-bg-subtle font-semibold" : "border-l-[3px] border-transparent hover:bg-bg-subtle"}`}>{t(key)}</Link>
+                          className={`inline-flex min-h-target w-full items-center rounded-md px-3 text-sm ${current ? "border-l-[3px] border-primary bg-bg-subtle font-semibold" : "border-l-[3px] border-transparent hover:bg-bg-subtle"}`}>{t(key)}{badges?.[href] ? <span className="ms-auto rounded-full bg-warning-bg px-2 py-0.5 text-[11px] font-bold tabular-nums text-warning" aria-label={`${badges[href]} waiting`}>{badges[href]}</span> : null}</Link>
                       </li>
                     );
                   })}
@@ -66,6 +66,6 @@ export function AdminShellView({ pathname, children }: { pathname: string; child
   );
 }
 
-export function AdminShell({ children }: { children: ReactNode }) {
-  return <AdminShellView pathname={usePathname() ?? ""}>{children}</AdminShellView>;
+export function AdminShell({ children, badges }: { children: ReactNode; badges?: Readonly<Record<string, number>> }) {
+  return <AdminShellView pathname={usePathname() ?? ""} badges={badges}>{children}</AdminShellView>;
 }

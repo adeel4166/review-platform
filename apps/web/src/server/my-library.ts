@@ -52,6 +52,9 @@ export function bookmarksToJson(saved: Saved) {
 }
 
 /** The author's own reviews plus the moderation decisions on their content (web `/account/submissions` and `GET /api/me/submissions`). */
+/** HIDDEN with an open moderation case = still being checked, shown as PENDING ("In moderation"). */
+export const reviewDisplayStatus = (status: string, openCase: boolean): string => (status === "HIDDEN" && openCase ? "PENDING" : status);
+
 export async function listMySubmissions(db: Db, userId: string, now: Date = systemClock.now()) {
   const [{ items }, reviews] = await Promise.all([
     listMyCases(db, userId, now),
@@ -60,10 +63,13 @@ export async function listMySubmissions(db: Db, userId: string, now: Date = syst
       orderBy: { createdAt: "desc" },
       take: 100,
       select: { id: true, rating: true, title: true, status: true, createdAt: true, verifiedPurchaseAt: true, product: { select: { name: true, slug: true } },
-        media: { where: { detachedInVersion: null }, select: { kind: true, status: true, bucket: true }, orderBy: { createdAt: "asc" } } },
+        media: { where: { detachedInVersion: null }, select: { kind: true, status: true, bucket: true }, orderBy: { createdAt: "asc" } },
+        cases: { where: { status: { not: "RESOLVED" } }, select: { id: true }, take: 1 } },
     }),
   ]);
-  return { cases: items, reviews };
+  // QA: a review held while its moderation case is open is "In moderation" everywhere (it used to read "Hidden" here and
+  // "Under review" in the decisions list).
+  return { cases: items, reviews: reviews.map(({ cases: open, ...r }) => ({ ...r, status: reviewDisplayStatus(r.status, (open ?? []).length > 0) })) };
 }
 
 type Submissions = Awaited<ReturnType<typeof listMySubmissions>>;

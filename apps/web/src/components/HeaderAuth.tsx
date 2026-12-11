@@ -76,7 +76,8 @@ export function HeaderAuth() {
     }
 
     void poll(true);
-    const interval = setInterval(() => { void poll(false); }, 10_000);
+    // QA: the bell used to poll every 10 s on every tab. Now every 45 s, and not at all while the tab is hidden.
+    const interval = setInterval(() => { if (document.visibilityState === "visible") void poll(false); }, 45_000);
     const onFocus = () => { void poll(false); };
     window.addEventListener("focus", onFocus);
     return () => {

@@ -41,7 +41,7 @@ export async function GET(req: Request) {
             handle: true,
             displayName: true,
             avatarKey: true,
-            _count: { select: { socialPosts: true, reviews: true } },
+            _count: { select: { socialPosts: { where: { status: "PUBLISHED" } }, reviews: { where: { status: "PUBLISHED" } } } } /* QA: only public content, same as the profile */,
           },
         }),
         db.category.findMany({
@@ -86,7 +86,7 @@ export async function GET(req: Request) {
               handle: true,
               displayName: true,
               avatarKey: true,
-              _count: { select: { socialPosts: true, reviews: true } },
+              _count: { select: { socialPosts: { where: { status: "PUBLISHED" } }, reviews: { where: { status: "PUBLISHED" } } } } /* QA: only public content, same as the profile */,
             },
           })
         : Promise.resolve([]),

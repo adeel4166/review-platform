@@ -152,7 +152,9 @@ export const processors: Partial<Record<QueueName, Processor>> = {
       const kind = String(((job.data ?? {}) as { kind?: string }).kind ?? "unknown").slice(0, 64);
       securityAlert(kind, { jobId: job.id });
       const to = process.env.SECURITY_ALERT_EMAIL;
-      if (to) await getMail().send({ to, subject: `[security] ${kind}`, text: `Security alert ${kind}. Open the staff console audit log for details.` } as never, { idempotencyKey: key });
+      // Queue alerts carry a counts-and-ages summary (no content); other kinds keep the fixed text.
+      const summary = kind === "queues_waiting" && typeof (job.data as { summary?: unknown } | undefined)?.summary === "string" ? String((job.data as { summary: string }).summary).slice(0, 500) : null;
+      if (to) await getMail().send({ to, subject: summary ? "[staff] Items waiting for moderation" : `[security] ${kind}`, text: summary ? `Waiting 24 hours or more: ${summary}. Open the admin dashboard to review them.` : `Security alert ${kind}. Open the staff console audit log for details.` } as never, { idempotencyKey: key });
       return;
     }
     if (job.name === "notification.requested") {

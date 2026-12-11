@@ -109,6 +109,7 @@ export const extra_b = {
   "qa.you.lower": "you",
   "qa.ask.live": "Your question is live. We will notify you when someone answers.",
   "qa.ask.pending": "Thanks! Your question will appear after a quick check by our team.",
+  "qa.ownPending": "Only you can see this: waiting for approval",
   "qa.answer.live": "Thanks for answering!",
   "qa.answer.pending": "Thanks! Your answer will appear after a quick check by our team.",
   "qa.ask.label": "Ask a question about this product",

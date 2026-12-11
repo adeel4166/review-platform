@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Search, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import { db } from "@/server/db";
 import { getImageResolver } from "@/server/storage";
@@ -43,6 +44,8 @@ export default async function ProductsPage({ searchParams }: { searchParams: SP 
     return `/products${s ? `?${s}` : ""}`;
   };
   const href = (p: number) => qsFor({ page: p > 1 ? String(p) : undefined });
+  // QA: a page past the end ("?page=99") sends the visitor to the last real page instead of "2 products" + "No products found".
+  if (items.length === 0 && total > 0 && q.page > pages) redirect(href(pages));
   const activeCat = cats.find((c) => c.slug === q.category);
   const heading = activeCat?.name ?? (q.q ? `“${q.q}”` : q.verified ? t("products.verifiedOnly") : t("pages.products.shopAll"));
   const sortHrefs = Object.fromEntries(SORTS.map((s) => [s.value, qsFor({ sort: s.value })]));
