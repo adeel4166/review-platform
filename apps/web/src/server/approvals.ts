@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { ApprovalError, assertCanApprove, approvalExpiry, assertAuditMetadataClean, canonicalJson, roleGrantNeedsFourEyes, targetKeyFor, validateModerationConfig, type ApprovalKind, type Clock, type StaffRole } from "@rp/core";
+import { ApprovalError, assertCanApprove, approvalExpiry, assertAuditMetadataClean, canonicalJson, DEFAULT_MODERATION_CONFIG_RAW, DEFAULT_MODERATION_CONFIG_VERSION, moderationConfigChecksum, roleGrantNeedsFourEyes, targetKeyFor, validateModerationConfig, type ApprovalKind, type Clock, type StaffRole } from "@rp/core";
 import { HttpError } from "./http";
 
 /** Four-eyes service (ADR-0026, spec §8). Written against a structural Prisma-shaped client, like staff-roles.ts. */
@@ -52,6 +52,44 @@ export async function requestConfigActivation(db: ApprovalDb, actor: Staff, vers
     try { validateModerationConfig(cfg.config); } catch (e) { throw new HttpError(422, (e as { code?: string }).code ?? "config_invalid", "Config failed validation"); }
     const req = await createRequest(tx, clock, "CONFIG_ACTIVATION", actor.id, targetKeyFor.config(version), { version, checksum: cfg.checksum });
     return { approvalRequestId: req.id };
+  });
+}
+
+const ADMIN_ROLES = ["ADMIN", "SUPER_ADMIN"];
+async function adminCount(tx: ApprovalTx): Promise<number> {
+  const rows = (await tx.userRole.findMany({ where: { role: { in: ADMIN_ROLES } }, select: { userId: true } })) as { userId: string }[];
+  return new Set(rows.map((r) => r.userId)).size;
+}
+
+/** Moderation config health for the admin dashboard / approvals page (QA C1/C2). */
+export async function moderationConfigState(db: ApprovalDb): Promise<{ activeVersion: string | null; everActivated: boolean; admins: number; canBootstrap: boolean }> {
+  return db.$transaction(async (tx) => {
+    const active = await tx.moderationConfig.findFirst({ where: { status: "ACTIVE" }, select: { version: true } });
+    const everActivated = active ? true : (await tx.moderationConfig.count({ where: { status: "RETIRED" } })) > 0;
+    const admins = await adminCount(tx);
+    return { activeVersion: active?.version ?? null, everActivated, admins, canBootstrap: !active && !everActivated && admins <= 1 };
+  });
+}
+
+/**
+ * QA C2 single-admin bootstrap: while NO config has ever been active and the platform has only one admin, that admin may
+ * activate the shipped default config alone (step-up + audit `config.bootstrap`). Any later activation needs four-eyes.
+ */
+export async function bootstrapModerationConfig(db: ApprovalDb, actor: Staff, clock: Clock) {
+  requireStepUp(actor, clock);
+  if (!actor.roles.some((r) => r === "ADMIN" || r === "SUPER_ADMIN")) throw new HttpError(403, "forbidden", "config.manage required");
+  return db.$transaction(async (tx) => {
+    if (await tx.moderationConfig.findFirst({ where: { status: "ACTIVE" } })) throw new HttpError(409, "config_active", "A moderation config is already active");
+    if ((await tx.moderationConfig.count({ where: { status: "RETIRED" } })) > 0) throw new HttpError(409, "bootstrap_closed", "A config was active before: use a four-eyes activation request");
+    if ((await adminCount(tx)) > 1) throw new HttpError(409, "second_admin_available", "Another admin exists: use a four-eyes activation request");
+    const version = DEFAULT_MODERATION_CONFIG_VERSION;
+    const config = validateModerationConfig(structuredClone(DEFAULT_MODERATION_CONFIG_RAW));
+    const checksum = moderationConfigChecksum(DEFAULT_MODERATION_CONFIG_RAW);
+    const now = clock.now();
+    const data = { status: "ACTIVE", activatedById: actor.id, approvedById: null, activatedAt: now, note: "Default config activated by the only admin (bootstrap)" };
+    await tx.moderationConfig.upsert({ where: { version }, create: { version, config, checksum, createdById: actor.id, createdAt: now, ...data }, update: data });
+    await audit(tx, actor.id, "config.bootstrap", "ModerationConfig", version, { version, via: "single_admin" });
+    return { version, status: "ACTIVE" as const };
   });
 }
 

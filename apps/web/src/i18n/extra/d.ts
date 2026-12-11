@@ -123,6 +123,8 @@ export const extra_d = {
   "feed.comment.post": "Post",
   "feed.explore": "Explore",
   "feed.verified": "Verified",
+  "products.verifiedOnly": "Verified businesses",
+  "products.verifiedHint": "Only products listed by a business we verified",
   "feed.highlights": "Highlights",
   "feed.quickCreate": "Quick create",
   "feed.quickCreate.prompt": "Share a photo, reel, or product review…",

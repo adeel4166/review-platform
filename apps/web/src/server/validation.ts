@@ -13,6 +13,8 @@ export const productListQuery = pageQuery.extend({
   q: z.string().trim().min(1).max(100).optional(),
   /** Storefront sort: newest first (default), best rated, or most reviewed. */
   sort: z.enum(["new", "top", "reviews"]).optional(),
+  /** QA C5: only products of a VERIFIED business. */
+  verified: z.enum(["1", "true"]).optional(),
 });
 
 export const reviewListQuery = pageQuery.extend({

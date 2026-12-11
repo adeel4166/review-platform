@@ -6,6 +6,7 @@ import { db } from "@/server/db";
 import { getT } from "@/i18n/server";
 import { Avatar } from "@/components/ui/Avatar";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { everyWord, searchTerms } from "@/server/search-terms";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata() {
@@ -31,6 +32,7 @@ export default async function SearchPage({
   const sp = await searchParams;
   await pageUser(sp.q ? `/search?q=${encodeURIComponent(sp.q)}` : "/search"); // members only
   const q = (sp.q ?? "").trim().slice(0, 100);
+  const st = searchTerms(q);
   const rawTab = (sp.tab ?? "all").toLowerCase();
   const tab: Tab = rawTab === "people" || rawTab === "posts" || rawTab === "products" || rawTab === "reviews" ? rawTab : "all";
   const cloud = process.env.MEDIA_PUBLIC_STORE === "cloudinary" ? (process.env.CLOUDINARY_CLOUD_NAME?.trim() ?? "") : "";
@@ -43,7 +45,7 @@ export default async function SearchPage({
   const [people, posts, products, reviews] = await Promise.all([
     wantPeople
       ? db.user.findMany({
-          where: { status: "ACTIVE", OR: [{ handle: { contains: q } }, { displayName: { contains: q } }] },
+          where: { status: "ACTIVE", OR: [{ handle: { contains: st.handle || st.text } }, { displayName: { contains: st.text } }] },
           take: tab === "all" ? 6 : 24,
           select: { id: true, handle: true, displayName: true, bio: true, avatarKey: true, _count: { select: { socialPosts: true, reviews: true } } },
         })
@@ -53,7 +55,7 @@ export default async function SearchPage({
           where: {
             status: "PUBLISHED",
             author: { status: "ACTIVE" },
-            OR: [{ caption: { contains: q } }, { author: { handle: { contains: q } } }, { author: { displayName: { contains: q } } }],
+            OR: [{ caption: { contains: st.text } }, { author: { handle: { contains: st.handle || st.text } } }, { author: { displayName: { contains: st.text } } }],
           },
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           take: tab === "all" ? 9 : 30,
@@ -62,7 +64,7 @@ export default async function SearchPage({
       : Promise.resolve([]),
     wantProducts
       ? db.product.findMany({
-          where: { status: "ACTIVE", OR: [{ name: { contains: q } }, { brandName: { contains: q } }] },
+          where: { status: "ACTIVE", ...everyWord(st.words, (w) => [{ name: { contains: w } }, { brandName: { contains: w } }, { category: { name: { contains: w } } }]) },
           orderBy: [{ reviewCount: "desc" }, { id: "desc" }],
           take: tab === "all" ? 6 : 24,
           select: { id: true, slug: true, name: true, brandName: true, ratingAverage: true, reviewCount: true, category: { select: { name: true } } },
@@ -70,7 +72,7 @@ export default async function SearchPage({
       : Promise.resolve([]),
     wantReviews
       ? db.review.findMany({
-          where: { status: "PUBLISHED", OR: [{ title: { contains: q } }, { body: { contains: q } }] },
+          where: { status: "PUBLISHED", OR: [{ title: { contains: st.text } }, { body: { contains: st.text } }] },
           orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
           take: tab === "all" ? 6 : 24,
           select: { id: true, title: true, body: true, rating: true, author: { select: { handle: true } }, product: { select: { slug: true, name: true } } },

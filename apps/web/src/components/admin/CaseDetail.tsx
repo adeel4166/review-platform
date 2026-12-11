@@ -55,7 +55,7 @@ export function CaseDetailView({ detail, onDecided, onConflict, viewerId }: { vi
       ))}
 
       {detail.decisionReason && <p className="mt-4 text-sm">{t("mod.detail.decided", { reason: detail.decisionReason })}</p>}
-      {own && <p role="note" data-testid="coi-banner" className="mt-4 rounded-md border border-border-strong p-3">{t("mod.coi.banner")}</p>}
+      {own && <p role="note" data-testid="coi-banner" className="mt-4 rounded-md border border-border-strong p-3">{t("mod.coi.banner")} <a href="/admin/team" className="font-semibold text-link underline">{t("mod.coi.team")}</a></p>}
       {open && <DecisionPanel caseId={detail.id} onDecided={onDecided} onConflict={onConflict} />}
     </section>
   );

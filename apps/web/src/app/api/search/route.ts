@@ -2,6 +2,7 @@ import { cloudinaryDeliveryUrl } from "@rp/core";
 import { requireUser } from "@/server/session";
 import { db } from "@/server/db";
 import { handle, json } from "@/server/http";
+import { everyWord, searchTerms } from "@/server/search-terms";
 
 export const runtime = "nodejs";
 
@@ -24,6 +25,7 @@ export async function GET(req: Request) {
     await requireUser(); // members only (the web soft wall keeps product pages public, not search)
     const url = new URL(req.url);
     const q = (url.searchParams.get("q") ?? "").trim().slice(0, 100);
+    const st = searchTerms(q);
     const tab = (url.searchParams.get("tab") ?? "all").toLowerCase();
     const limit = tab === "all" ? 5 : 20;
     const cloud = process.env.MEDIA_PUBLIC_STORE === "cloudinary" ? process.env.CLOUDINARY_CLOUD_NAME?.trim() : undefined;
@@ -76,7 +78,7 @@ export async function GET(req: Request) {
         ? db.user.findMany({
             where: {
               status: "ACTIVE",
-              OR: [{ handle: { contains: q } }, { displayName: { contains: q } }],
+              OR: [{ handle: { contains: st.handle || st.text } }, { displayName: { contains: st.text } }],
             },
             take: limit,
             select: {
@@ -94,9 +96,9 @@ export async function GET(req: Request) {
               status: "PUBLISHED",
               author: { status: "ACTIVE" },
               OR: [
-                { caption: { contains: q } },
-                { author: { handle: { contains: q } } },
-                { author: { displayName: { contains: q } } },
+                { caption: { contains: st.text } },
+                { author: { handle: { contains: st.handle || st.text } } },
+                { author: { displayName: { contains: st.text } } },
               ],
             },
             orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -116,7 +118,7 @@ export async function GET(req: Request) {
         ? db.product.findMany({
             where: {
               status: "ACTIVE",
-              OR: [{ name: { contains: q } }, { brandName: { contains: q } }],
+              ...everyWord(st.words, (w) => [{ name: { contains: w } }, { brandName: { contains: w } }, { category: { name: { contains: w } } }]),
             },
             orderBy: [{ reviewCount: "desc" }, { id: "desc" }],
             take: limit,
@@ -135,7 +137,7 @@ export async function GET(req: Request) {
         ? db.review.findMany({
             where: {
               status: "PUBLISHED",
-              OR: [{ title: { contains: q } }, { body: { contains: q } }],
+              OR: [{ title: { contains: st.text } }, { body: { contains: st.text } }],
             },
             orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
             take: limit,

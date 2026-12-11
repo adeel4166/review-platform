@@ -38,6 +38,28 @@ export interface ExternalSnapshot {
   fetchedAt: string;
 }
 
+export type StarHistogram = Record<"1" | "2" | "3" | "4" | "5", number>;
+const STARS = ["1", "2", "3", "4", "5"] as const;
+
+/**
+ * QA C3: a scraped histogram is used only when it is believable: five numbers 0–100 that add up to ~100% and whose average
+ * matches the star rating. A broken parse (e.g. 73% copied into several rows, 246% in total) returns null and is never shown
+ * or used for the verdict.
+ */
+export function validHistogram(h: unknown, rating: number | null): StarHistogram | null {
+  if (!h || typeof h !== "object") return null;
+  const v = STARS.map((k) => (h as Record<string, unknown>)[k]);
+  if (v.some((x) => typeof x !== "number" || !Number.isFinite(x) || x < 0 || x > 100)) return null;
+  const n = v as number[];
+  const sum = n.reduce((a, b) => a + b, 0);
+  if (sum < 95 || sum > 105) return null;
+  if (rating !== null && Number.isFinite(rating)) {
+    const mean = n.reduce((a, x, i) => a + x * (i + 1), 0) / sum;
+    if (Math.abs(mean - rating) > 0.6) return null;
+  }
+  return { "1": n[0]!, "2": n[1]!, "3": n[2]!, "4": n[3]!, "5": n[4]! };
+}
+
 /** Fewer reviews than this read → LOW confidence whatever the model says. */
 const confidenceCap = (ratingCount: number | null, read: number): Confidence =>
   (ratingCount ?? 0) >= 200 && read >= 8 ? "HIGH" : (ratingCount ?? 0) >= 20 && read >= 4 ? "MEDIUM" : "LOW";
@@ -61,7 +83,7 @@ export function buildInsightPrompt(p: Pick<AmazonProductData, "title" | "rating"
       product: p.title.slice(0, 200),
       averageRating: p.rating,
       ratingCount: p.reviewCount,
-      starShares: p.histogram,
+      starShares: validHistogram(p.histogram, p.rating),
       reviews: reviews.slice(0, 15).map((r) => ({ stars: r.rating, verifiedPurchase: r.verified, title: r.title.slice(0, 150), text: r.body.slice(0, 900) })),
     }),
   };
@@ -111,7 +133,8 @@ export function ruleScore(rating: number, count: number): number {
 export function ruleInsight(p: Pick<AmazonProductData, "rating" | "reviewCount" | "histogram">, now: Date): BuyerInsight | null {
   if (p.rating === null) return null;
   const n = p.reviewCount ?? 0;
-  const low = p.histogram ? p.histogram["1"] + p.histogram["2"] : null;
+  const h = validHistogram(p.histogram, p.rating);
+  const low = h ? h["1"] + h["2"] : null;
   const verdict: Verdict = p.rating >= 4.3 && n >= 50 && (low ?? 0) <= 12 ? "BUY" : p.rating < 3.6 || (low ?? 0) >= 25 ? "AVOID" : "CONSIDER";
   const parts = [`Rated ${p.rating.toFixed(1)} out of 5 by ${n.toLocaleString("en-US")} Amazon buyers.`];
   if (low !== null) parts.push(`${low}% of ratings are 1 or 2 stars.`);
@@ -134,6 +157,7 @@ export async function buildBuyerInsight(
   opts: { geminiAllowed: boolean; now: Date; env?: Record<string, string | undefined>; fetchImpl?: typeof fetch; gen?: typeof generateJsonText },
 ): Promise<BuyerInsight | null> {
   if (p.rating === null && p.reviews.length === 0) return null;
+  p = { ...p, histogram: validHistogram(p.histogram, p.rating) };
   if (p.reviews.length >= 2) {
     try {
       const out = await (opts.gen ?? generateJsonText)(buildInsightPrompt(p, p.reviews), { geminiAllowed: opts.geminiAllowed, env: opts.env, fetchImpl: opts.fetchImpl });
@@ -192,7 +216,7 @@ export function snapshotData(s: ExternalSnapshot) {
     externalUrl: s.url.slice(0, 500),
     externalRating: s.rating,
     externalRatingCount: s.ratingCount,
-    externalHistogram: s.histogram ?? undefined,
+    externalHistogram: validHistogram(s.histogram, s.rating) ?? undefined,
     externalInsight: s.insight ? (s.insight as unknown as object) : undefined,
     externalFetchedAt: new Date(s.fetchedAt),
   };
@@ -201,13 +225,18 @@ export function snapshotData(s: ExternalSnapshot) {
 /** Public DTO (product page, API, app). Null when the product has no imported rating. */
 export function publicExternal(p: { externalSource: string | null; externalUrl: string | null; externalRating: unknown; externalRatingCount: number | null; externalHistogram: unknown; externalInsight: unknown; externalFetchedAt: Date | null }) {
   if (!p.externalSource || !p.externalFetchedAt) return null;
+  const rating = p.externalRating === null || p.externalRating === undefined ? null : Number(p.externalRating);
+  const histogram = validHistogram(p.externalHistogram, rating);
+  let insight = (p.externalInsight as BuyerInsight | null) ?? null;
+  // QA C3: a verdict built from a broken histogram (stored before validation existed) is rebuilt from the rating alone.
+  if (insight && p.externalHistogram && !histogram) insight = ruleInsight({ rating, reviewCount: p.externalRatingCount, histogram: null }, new Date(insight.generatedAt));
   return {
     source: p.externalSource,
     url: p.externalUrl,
-    rating: p.externalRating === null || p.externalRating === undefined ? null : Number(p.externalRating),
+    rating,
     ratingCount: p.externalRatingCount,
-    histogram: (p.externalHistogram as ExternalSnapshot["histogram"]) ?? null,
-    insight: (p.externalInsight as BuyerInsight | null) ?? null,
+    histogram,
+    insight,
     fetchedAt: p.externalFetchedAt.toISOString(),
   };
 }

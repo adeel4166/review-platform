@@ -71,13 +71,26 @@ describe("products", () => {
     expect(arg.where).toMatchObject({ status: "ACTIVE", category: { slug: "books" } });
     expect(arg).toMatchObject({ skip: 40, take: 20 });
   });
+  it("QA: multi-word search needs every word in name, brand or category; verified=1 keeps verified businesses", async () => {
+    const { db, m } = fakeDb();
+    m.product.findMany.mockResolvedValue([]);
+    m.product.count.mockResolvedValue(0);
+    await listProducts(db, { page: 1, pageSize: 20, q: "hp laptop", verified: "1" });
+    const where = m.product.findMany.mock.calls[0]![0].where;
+    expect(where.seller).toEqual({ status: "VERIFIED" });
+    expect(where.AND).toHaveLength(2);
+    expect(where.AND[0].OR).toContainEqual({ brandName: { contains: "hp" } });
+    expect(where.AND[1].OR).toContainEqual({ category: { name: { contains: "laptop" } } });
+  });
   it.each(["%", "_", "100%_off", "\\%", "' OR 1=1 --"])("SEC-V3-06: search q=%j stays inside ACTIVE products as a bound value and does not error", async (q) => {
     const { db, m } = fakeDb();
     m.product.findMany.mockResolvedValue([]);
     m.product.count.mockResolvedValue(0);
     await expect(listProducts(db, { page: 1, pageSize: 20, q })).resolves.toMatchObject({ total: 0, items: [] });
     for (const arg of [m.product.findMany.mock.calls[0]![0], m.product.count.mock.calls[0]![0]]) {
-      expect(arg.where).toEqual({ status: "ACTIVE", name: { contains: q } }); // wildcard chars only widen the name match; status filter is never dropped, no raw SQL
+      expect(arg.where.status).toBe("ACTIVE"); // status filter is never dropped, no raw SQL
+      // QA: LIKE wildcards are escaped, so "%" or "_" match themselves instead of every product.
+      for (const c of JSON.stringify(arg.where.AND).match(/(?<!\\\\)[%_]/g) ?? []) expect(c).toBe("never an unescaped wildcard");
     }
   });
   it("404s on unknown product", async () => {

@@ -25,6 +25,7 @@ export * from "./reports";
 export * from "./proofs";
 export * from "./clock";
 export * from "./moderation/config";
+export * from "./moderation/default-config";
 export * from "./moderation/classify";
 export * from "./moderation/transitions";
 export * from "./moderation/transition";

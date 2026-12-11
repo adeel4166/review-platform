@@ -7,6 +7,7 @@ import { StepUpFields, stepUp } from "../account/StepUpFields";
 import { field, primaryBtn, secondaryBtn } from "../seller/ui";
 import { dateText } from "./format";
 import { QueueEmpty, QueueLoading } from "../admin/QueueStates";
+import { ModerationConfigBanner } from "../admin/ModerationConfigBanner";
 
 export interface PendingApproval { id: string; kind: string; requestedById: string; targetKey: string; expiresAt: string; createdAt: string }
 export function approvalErrorKey(e: unknown): MessageKey {
@@ -41,6 +42,7 @@ export function StaffApprovals({ staffId }: { staffId: string }) {
     <section aria-labelledby="ap4-h">
       <h1 id="ap4-h" className="text-2xl font-semibold">{t("ap4.h1")}</h1>
       <p className="mt-2 max-w-reading text-text-muted">{t("ap4.intro")}</p>
+      <ModerationConfigBanner />
       <p role={msg?.ok === false ? "alert" : "status"} className="mt-2 min-h-[1.5rem]">{msg?.text ?? ""}</p>
       <form onSubmit={requestActivation} className="mt-3 flex flex-wrap items-end gap-2" noValidate>
         <div><label htmlFor="ap4-version" className="font-medium">{t("ap4.version")}</label><input id="ap4-version" value={version} maxLength={32} onChange={(e) => setVersion(e.target.value)} className={field} /></div>

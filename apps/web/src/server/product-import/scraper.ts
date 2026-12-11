@@ -1,6 +1,7 @@
 import { load, type CheerioAPI } from "cheerio";
 import { MARKETPLACES, fullSizeImage, isAmazonImageUrl, productUrl, type MarketplaceCode } from "./amazon";
 import { ImportError, type AmazonProductData, type ImportSource } from "./types";
+import { validHistogram } from "./insight";
 
 const MAX_IMAGES = 8;
 const MAX_SPECS = 30;
@@ -53,16 +54,21 @@ export function splitDescription(text: string, specs: Record<string, string>): s
 export function parseHistogram($: CheerioAPI): Record<"1" | "2" | "3" | "4" | "5", number> | null {
   const out: Partial<Record<"1" | "2" | "3" | "4" | "5", number>> = {};
   $("#histogramTable [aria-label], #cm_cr_dp_d_rating_histogram [aria-label]").each((_, el) => {
-    const m = /(\d{1,3})\s*(?:%|percent)[^\d]*(\d)\s*star/i.exec($(el).attr("aria-label") ?? "");
+    // "73 percent of reviews have 5 stars" and "5 stars represent 73% of rating" (both Amazon layouts).
+    const label = $(el).attr("aria-label") ?? "";
+    const m = /(\d{1,3})\s*(?:%|percent)[^\d]*?([1-5])\s*star/i.exec(label);
+    const r = m ? null : /\b([1-5])\s*stars?\b[^\d%]*?(\d{1,3})\s*(?:%|percent)/i.exec(label);
     if (m) out[m[2] as "1"] ??= Math.min(100, Number(m[1]));
+    else if (r) out[r[1] as "1"] ??= Math.min(100, Number(r[2]));
   });
   if (Object.keys(out).length < 5) {
     $("#histogramTable tr, #histogramTable li").each((_, el) => {
-      const m = /([1-5])\s*star[^\d]*?(\d{1,3})\s*%/i.exec(clean($(el).text()));
+      if ($(el).find("tr, li").length) return; // a wrapper row holds every star: read the inner rows only
+      const m = /^\s*([1-5])\s*stars?\b[^\d%]*?(\d{1,3})\s*%/i.exec(clean($(el).text()));
       if (m) out[m[1] as "1"] ??= Math.min(100, Number(m[2]));
     });
   }
-  return Object.keys(out).length === 5 ? (out as Record<"1" | "2" | "3" | "4" | "5", number>) : null;
+  return Object.keys(out).length === 5 ? validHistogram(out, null) : null;
 }
 
 /** Reviews printed on the product page (max 15). Used only as AI input for the buyer verdict. Exported for tests. */

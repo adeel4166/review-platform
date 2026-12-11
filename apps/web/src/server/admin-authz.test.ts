@@ -25,6 +25,8 @@ const ADMIN_ROUTES: AdminRoute[] = [
   { file: "approvals/[id]/cancel/route.ts", method: "POST", withId: true },
   { file: "users/[id]/2fa-reset-requests/route.ts", method: "POST", withId: true },
   { file: "config/moderation/[version]/activation-requests/route.ts", method: "POST", withId: true },
+  { file: "config/moderation/bootstrap/route.ts", method: "GET", withId: false },
+  { file: "config/moderation/bootstrap/route.ts", method: "POST", withId: false },
   { file: "proofs/[id]/files/[fileId]/original-access/route.ts", method: "POST", withId: true },
   { file: "break-glass/[accessId]/content/route.ts", method: "GET", withId: true },
   { file: "moderation/route.ts", method: "GET", withId: false },

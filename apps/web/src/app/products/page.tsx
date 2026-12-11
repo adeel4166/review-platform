@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Search, SlidersHorizontal } from "lucide-react";
+import { Search, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import { db } from "@/server/db";
 import { getImageResolver } from "@/server/storage";
 import { listProducts, listSponsored } from "@/server/products";
@@ -37,14 +37,14 @@ export default async function ProductsPage({ searchParams }: { searchParams: SP 
   const sort = q.sort ?? "new";
   const qsFor = (over: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
-    const merged = { q: q.q, category: q.category, sort: q.sort, ...over };
+    const merged = { q: q.q, category: q.category, sort: q.sort, verified: q.verified ? "1" : undefined, ...over };
     for (const [k, v] of Object.entries(merged)) if (v && !(k === "sort" && v === "new")) p.set(k, v);
     const s = p.toString();
     return `/products${s ? `?${s}` : ""}`;
   };
   const href = (p: number) => qsFor({ page: p > 1 ? String(p) : undefined });
   const activeCat = cats.find((c) => c.slug === q.category);
-  const heading = activeCat?.name ?? (q.q ? `“${q.q}”` : t("pages.products.shopAll"));
+  const heading = activeCat?.name ?? (q.q ? `“${q.q}”` : q.verified ? t("products.verifiedOnly") : t("pages.products.shopAll"));
   const sortHrefs = Object.fromEntries(SORTS.map((s) => [s.value, qsFor({ sort: s.value })]));
 
   return (
@@ -62,6 +62,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: SP 
           <form role="search" action="/products" className="relative w-full lg:max-w-sm">
             {q.category && <input type="hidden" name="category" value={q.category} />}
             {q.sort && <input type="hidden" name="sort" value={q.sort} />}
+            {q.verified && <input type="hidden" name="verified" value="1" />}
             <label htmlFor="q" className="sr-only">{t("products.search.label")}</label>
             <Search aria-hidden="true" className="pointer-events-none absolute start-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-text-muted" strokeWidth={1.8} />
             <input id="q" name="q" type="search" defaultValue={q.q ?? ""} maxLength={100} placeholder={t("products.search.label")}
@@ -74,6 +75,12 @@ export default async function ProductsPage({ searchParams }: { searchParams: SP 
               <nav aria-label={t("products.filters")} className="min-w-0 flex-1">
                 <h2 className="sr-only">{t("products.category.label")}</h2>
                 <ul className="apx-strip apx-fade-end flex gap-2 overflow-x-auto pe-6">
+                  <li className="shrink-0">
+                    <Link href={qsFor({ verified: q.verified ? "" : "1", page: undefined })} aria-pressed={q.verified ? "true" : "false"} title={t("products.verifiedHint")}
+                      className={`inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-[0.85rem] font-semibold transition-colors ${q.verified ? "bg-primary text-on-primary" : "bg-surface text-text-muted shadow-xs hover:text-text"}`}>
+                      <ShieldCheck aria-hidden="true" className="h-4 w-4" strokeWidth={2} />{t("feed.verified")}
+                    </Link>
+                  </li>
                   {[{ slug: "", name: t("products.category.all") }, ...cats].map((c) => {
                     const on = (q.category ?? "") === c.slug;
                     return (
@@ -96,7 +103,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: SP 
       {items.length === 0 ? (
         <div className="mt-6">
           <EmptyState title={t("products.empty")} description={t("products.emptyHint")}
-            action={(q.q || q.category) ? <Link href="/products" className="apx-btn apx-btn-pill">{t("products.filter.clear")}</Link> : undefined} />
+            action={(q.q || q.category || q.verified) ? <Link href="/products" className="apx-btn apx-btn-pill">{t("products.filter.clear")}</Link> : undefined} />
         </div>
       ) : (
         <form action="/compare" method="get" className="mt-4">

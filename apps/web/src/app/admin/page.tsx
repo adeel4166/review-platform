@@ -2,6 +2,8 @@ import Link from "next/link";
 import { db } from "@/server/db";
 import { getAdminDashboard } from "@/server/admin/dashboard";
 import { pageStaff } from "@/server/page-auth";
+import { moderationConfigState } from "@/server/approvals";
+import { m6db } from "@/server/m6-routes";
 import { Card, Page, Stat, fmtAge, fmtNum, fmtUsd } from "@/components/admin/console/ui";
 
 export const dynamic = "force-dynamic";
@@ -10,10 +12,16 @@ export const metadata = { title: "Admin dashboard" };
 /** Admin home: what is waiting (and for how long), growth, integrity and revenue at a glance. */
 export default async function AdminDashboardPage() {
   await pageStaff("/admin");
-  const d = await getAdminDashboard(db);
+  const [d, cfg] = await Promise.all([getAdminDashboard(db), moderationConfigState(m6db).catch(() => null)]);
   const max = Math.max(1, ...d.signups.map((s) => s.count));
   return (
     <Page title="Dashboard" intro="Live numbers from the database. Queues are sorted by how much is waiting; the age is the oldest item.">
+      {cfg && !cfg.activeVersion && (
+        <Link href="/admin/approvals" role="alert" className="block rounded-xl border border-danger/40 bg-danger-bg p-4 text-sm hover:opacity-90">
+          <span className="font-semibold text-danger">AI moderation is off: no active moderation config.</span>{" "}
+          <span className="text-text">Every review and post waits for a human. {cfg.canBootstrap ? "Activate the default config" : "Request an activation"} on the Approvals page →</span>
+        </Link>
+      )}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Waiting in queues" value={fmtNum(d.waiting)} tone={d.waiting ? "warning" : "success"} hint="All moderation queues" />
         <Stat label="Active users" value={fmtNum(d.users.active)} hint={`+${fmtNum(d.users.new24h)} today · +${fmtNum(d.users.new7d)} this week`} href="/admin/users" />

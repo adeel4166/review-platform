@@ -1,3 +1,4 @@
+import { everyWord, searchTerms } from "./search-terms";
 import { summaryEnabled, systemClock, type ImageUrlResolver } from "@rp/core";
 import type { Db } from "./db";
 import { loadProductImages } from "./product-images";
@@ -19,7 +20,10 @@ export async function listProducts(db: Db, q: z.infer<typeof productListQuery>, 
   const where = {
     status: "ACTIVE" as const,
     ...(q.category ? { category: { slug: q.category } } : {}),
-    ...(q.q ? { name: { contains: q.q } } : {}),
+    // QA: every word must match the name, brand or category ("hp laptop", "devenum"); LIKE wildcards escaped.
+    ...(q.q ? everyWord(searchTerms(q.q).words, (w) => [{ name: { contains: w } }, { brandName: { contains: w } }, { category: { name: { contains: w } } }, { seller: { name: { contains: w } } }]) : {}),
+    // QA C5: the "Verified" chip shows only products listed by a verified business.
+    ...(q.verified ? { seller: { status: "VERIFIED" as const } } : {}),
   };
   const [items, total] = await Promise.all([
     db.product.findMany({

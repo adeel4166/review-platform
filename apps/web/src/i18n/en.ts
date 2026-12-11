@@ -192,6 +192,7 @@ export const en = {
   "mod.err.forbidden": "You do not have permission to do this.",
   "mod.err.coi": "You cannot decide on your own content (conflict of interest).",
   "mod.coi.banner": "This is your own review. Decision controls are hidden; another moderator must decide.",
+  "mod.coi.team": "No other moderator yet? Add one under Team.",
   "mod.item.holdExpires": "Hold expires in {left}",
   "mod.item.holdExpired": "Hold expired: the author will be told it was not reviewed in time",
   "mod.shortcuts.toggle": "Keyboard shortcuts",

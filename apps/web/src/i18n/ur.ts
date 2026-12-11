@@ -2074,6 +2074,8 @@ export const ur: Messages = {
   "feed.comment.post": "پوسٹ",
   "feed.explore": "دریافت کریں",
   "feed.verified": "تصدیق شدہ",
+  "products.verifiedOnly": "تصدیق شدہ کاروبار",
+  "products.verifiedHint": "صرف وہ پراڈکٹس جو ہمارے تصدیق شدہ کاروبار نے لسٹ کیں",
   "feed.highlights": "نمایاں",
   "feed.quickCreate": "فوری پوسٹ",
   "feed.quickCreate.prompt": "تصویر، ریل یا پروڈکٹ ریویو شیئر کریں…",

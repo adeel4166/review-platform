@@ -1,6 +1,6 @@
 import { load } from "cheerio";
 import { describe, expect, it } from "vitest";
-import { buildBuyerInsight, parseInsight, publicExternal, ruleInsight, ruleScore, signSnapshot, verifySnapshot, type ExternalSnapshot } from "./insight";
+import { buildBuyerInsight, parseInsight, publicExternal, ruleInsight, ruleScore, signSnapshot, validHistogram, verifySnapshot, type ExternalSnapshot } from "./insight";
 import { parseHistogram, parseReviews, splitDescription } from "./scraper";
 import { composeDescription, tidyBullet } from "./service";
 import { isValidGtin, listingQuality, normalizeGtin } from "../product-listing";
@@ -89,5 +89,33 @@ describe("listing helpers", () => {
   });
   it("scores listing quality", () => {
     expect(listingQuality({ name: "HP OmniBook 5 Laptop", description: "x".repeat(250), photos: 4, specs: 10, price: true, buyLink: true, category: true, gtin: true }).score).toBe(100);
+  });
+});
+
+describe("histogram validation (QA C3)", () => {
+  it("rejects the broken MSI histogram (246% in total) and its verdict", () => {
+    const broken = { "5": 73, "4": 11, "3": 73, "2": 16, "1": 73 };
+    expect(validHistogram(broken, 4.4)).toBeNull();
+    const r = ruleInsight({ rating: 4.4, reviewCount: 120, histogram: broken }, new Date("2026-12-11T00:00:00Z"));
+    expect(r?.verdict).toBe("BUY");
+    expect(r?.summary).not.toContain("1 or 2 stars");
+  });
+  it("rejects a histogram whose average does not match the rating", () => {
+    expect(validHistogram({ "5": 10, "4": 10, "3": 10, "2": 10, "1": 60 }, 4.5)).toBeNull();
+    expect(validHistogram({ "5": 70, "4": 15, "3": 5, "2": 3, "1": 7 }, 4.4)).toEqual({ "5": 70, "4": 15, "3": 5, "2": 3, "1": 7 });
+  });
+  it("a stored broken histogram is hidden and the verdict rebuilt from the rating", () => {
+    const out = publicExternal({
+      externalSource: "amazon.com", externalUrl: "https://www.amazon.com/dp/B0GVPSK8M7", externalRating: 4.4, externalRatingCount: 120,
+      externalHistogram: { "5": 73, "4": 11, "3": 73, "2": 16, "1": 73 },
+      externalInsight: { verdict: "AVOID", score: 7.3, summary: "89% of ratings are 1 or 2 stars.", pros: [], cons: [], whoFor: null, confidence: "LOW", reviewsRead: 0, provider: "RULES", generatedAt: "2026-12-10T00:00:00.000Z" },
+      externalFetchedAt: new Date("2026-12-10T00:00:00Z"),
+    });
+    expect(out?.histogram).toBeNull();
+    expect(out?.insight?.verdict).toBe("BUY");
+  });
+  it("parses the newer aria-label wording", () => {
+    const html = [5, 4, 3, 2, 1].map((s, i) => `<a aria-label="${s} stars represent ${[60, 20, 10, 5, 5][i]}% of rating"></a>`).join("");
+    expect(parseHistogram(load(`<div id="histogramTable">${html}</div>`))).toEqual({ "5": 60, "4": 20, "3": 10, "2": 5, "1": 5 });
   });
 });
