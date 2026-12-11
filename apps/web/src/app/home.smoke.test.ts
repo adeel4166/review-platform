@@ -6,6 +6,9 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 vi.mock("next/font/google", () => ({ Karla: () => ({ variable: "karla-var", className: "karla" }) }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-nonce": "test-nonce" }), cookies: async () => ({ getAll: () => [] }) }));
 
+// The layout seeds the client session from the server; the real auth module pulls in next-auth, which needs next/server (absent in a unit run).
+vi.mock("@/server/auth", () => ({ auth: async () => null }));
+
 import RootLayout from "./layout";
 import Home from "./page";
 
