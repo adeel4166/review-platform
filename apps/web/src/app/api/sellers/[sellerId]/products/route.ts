@@ -185,7 +185,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ sellerI
             purpose: "PRODUCT_IMAGE",
             kind: "IMAGE",
             status: "READY",
-            bucket: "PUBLIC",
+            // PRIVATE, not PUBLIC: the DB CHECK chk_media_public_bucket (MED-037) only admits virus-scanned assets to PUBLIC, and
+            // this direct-to-Cloudinary path is never scanned. The gallery is served from product_images.publishedAt + publicId,
+            // not from the bucket, so the photo still shows.
+            bucket: "PRIVATE",
             declaredMime: uploaded.declaredMime,
             detectedMime: `image/${uploaded.format}`,
             sizeBytes: uploaded.bytes,
