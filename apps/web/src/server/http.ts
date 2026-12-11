@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { isCrossOrigin } from "./origin";
+import { randomBytes } from "node:crypto";
 import { reportError } from "@rp/core";
 
 export class HttpError extends Error {
@@ -41,6 +42,52 @@ export function friendlyValidationMessage(e: ZodError): string {
   return field ? `Please check the "${field.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase()}" field.` : "Please check the form and try again.";
 }
 
+/** Error name, Prisma code/meta and the meaningful lines of the message (Prisma puts the cause at the end). No request data. */
+export function describeError(e: unknown): Record<string, unknown> {
+  if (!(e instanceof Error)) return { name: "unknown" };
+  const lines = e.message.split("\n").map((l) => l.trim()).filter(Boolean);
+  const x = e as { code?: unknown; meta?: unknown };
+  return {
+    name: e.name,
+    code: x.code ?? null,
+    meta: x.meta ? JSON.stringify(x.meta).slice(0, 300) : null,
+    first: lines[0]?.slice(0, 200) ?? "",
+    last: lines.length > 1 ? lines[lines.length - 1]!.slice(0, 300) : null,
+  };
+}
+
+/** Database errors with a clear cause become readable responses instead of a bare 500. Exported for tests. */
+export function prismaHttpError(e: unknown): { status: number; code: string; message: string } | null {
+  const code = (e as { code?: unknown } | null)?.code;
+  if (typeof code !== "string" || !/^P\d{4}$/.test(code)) {
+    // MySQL check-constraint and similar raw errors arrive without a Prisma code.
+    if (e instanceof Error && /Check constraint '([^']+)' is violated/i.test(e.message)) {
+      return { status: 400, code: "constraint_failed", message: "Some details are not allowed. Please check the form and try again." };
+    }
+    return null;
+  }
+  switch (code) {
+    case "P2021":
+    case "P2022":
+      return { status: 503, code: "db_outdated", message: "The server database needs an update (migration). Please try again later or contact support." };
+    case "P2000":
+      return { status: 400, code: "value_too_long", message: "One of the fields is too long. Please shorten it and try again." };
+    case "P2002":
+      return { status: 409, code: "conflict", message: "This already exists. Please change it and try again." };
+    case "P2003":
+    case "P2025":
+      return { status: 409, code: "not_found_related", message: "Something this depends on no longer exists. Please refresh and try again." };
+    case "P2011":
+    case "P2012":
+      return { status: 400, code: "missing_field", message: "A required field is missing. Please check the form." };
+    case "P2024":
+    case "P2028":
+      return { status: 503, code: "busy", message: "The server is busy. Please try again in a minute." };
+    default:
+      return null;
+  }
+}
+
 /** Wraps a route handler: maps validation/HTTP errors to JSON responses, hides internals on 500. */
 export async function handle(fn: () => Promise<Response>): Promise<Response> {
   try {
@@ -53,9 +100,12 @@ export async function handle(fn: () => Promise<Response>): Promise<Response> {
         400,
       );
     }
-    // Name, DB error code and the first line of the message (trimmed) so a 500 can be diagnosed from the server log.
-    console.error("unhandled route error", e instanceof Error ? JSON.stringify({ name: e.name, code: (e as { code?: unknown }).code ?? null, message: e.message.split("\n").find((l) => l.trim())?.slice(0, 200) ?? "" }) : "unknown");
+    const known = prismaHttpError(e);
+    // Short reference shown to the user and written to the log, so one failing request can be found with `grep <ref>`.
+    const ref = randomBytes(4).toString("hex");
+    console.error("unhandled route error", JSON.stringify({ ref, ...describeError(e) }));
+    if (known) return json({ error: { code: known.code, message: `${known.message} (ref ${ref})`, ref } }, known.status);
     void reportError(e, { source: "web.route" }); // no-op unless SENTRY_DSN is set
-    return json({ error: { code: "internal_error", message: "Internal server error" } }, 500);
+    return json({ error: { code: "internal_error", message: `Internal server error (ref ${ref})`, ref } }, 500);
   }
 }

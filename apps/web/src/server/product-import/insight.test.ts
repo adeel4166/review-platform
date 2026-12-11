@@ -1,6 +1,6 @@
 import { load } from "cheerio";
 import { describe, expect, it } from "vitest";
-import { buildBuyerInsight, parseInsight, publicExternal, ruleInsight, signSnapshot, verifySnapshot, type ExternalSnapshot } from "./insight";
+import { buildBuyerInsight, parseInsight, publicExternal, ruleInsight, ruleScore, signSnapshot, verifySnapshot, type ExternalSnapshot } from "./insight";
 import { parseHistogram, parseReviews, splitDescription } from "./scraper";
 import { composeDescription, tidyBullet } from "./service";
 import { isValidGtin, listingQuality, normalizeGtin } from "../product-listing";
@@ -60,6 +60,9 @@ describe("buyer insight", () => {
     const r = await buildBuyerInsight(product, { geminiAllowed: true, now, gen: (async () => null) as never });
     expect(r?.provider).toBe("RULES");
     expect(ruleInsight({ rating: 3.2, reviewCount: 100, histogram: null }, now)?.verdict).toBe("AVOID");
+    // A perfect rating from few buyers is not 10/10.
+    expect(ruleScore(5, 11)).toBeLessThan(8.5);
+    expect(ruleScore(4.7, 5000)).toBeGreaterThan(8.5);
   });
 });
 

@@ -97,6 +97,16 @@ export function parseInsight(text: string | null | undefined): Omit<BuyerInsight
   }
 }
 
+/**
+ * 1–10 score from the star average, pulled toward a neutral 3.5 stars while there are few ratings (a 5.0 from 11 buyers is
+ * not a 10/10). Exported for tests.
+ */
+export function ruleScore(rating: number, count: number): number {
+  const PRIOR = 20;
+  const adjusted = (rating * count + 3.5 * PRIOR) / (count + PRIOR);
+  return Math.round(Math.max(1, Math.min(10, (adjusted - 1) * 2.25 + 1)) * 10) / 10;
+}
+
 /** Deterministic verdict from the rating numbers when no AI provider answers (still shown, labelled as rating-based). */
 export function ruleInsight(p: Pick<AmazonProductData, "rating" | "reviewCount" | "histogram">, now: Date): BuyerInsight | null {
   if (p.rating === null) return null;
@@ -108,7 +118,7 @@ export function ruleInsight(p: Pick<AmazonProductData, "rating" | "reviewCount" 
   if (n < 20) parts.push("There are few ratings yet, so this picture can still change.");
   return {
     verdict,
-    score: Math.round(Math.max(1, Math.min(10, (p.rating - 1) * 2.25 + 1)) * 10) / 10,
+    score: ruleScore(p.rating, n),
     summary: parts.join(" "),
     pros: [], cons: [], whoFor: null,
     confidence: confidenceCap(p.reviewCount, 0),
