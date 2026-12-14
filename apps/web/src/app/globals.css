@@ -234,6 +234,9 @@
   /* Bottom-sheet slide (mobile menu). */
   @keyframes apx-sheet-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
   .apx-sheet[data-state="open"] { animation: apx-sheet-in var(--motion-slow) var(--motion-ease-enter); }
+  /* Rating histogram bars fill once. */
+  @keyframes apx-bar-in { from { width: 0; } }
+  @media (prefers-reduced-motion: no-preference) { .apx-bar-fill { animation: apx-bar-in 0.6s ease-out; } }
   /* Engagement colours. */
   .apx-like { color: var(--apx-like); }
   .apx-share { color: var(--apx-share); }
