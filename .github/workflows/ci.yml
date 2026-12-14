@@ -137,7 +137,10 @@ jobs:
       - name: Start worker (AI moderation, outbox relay)
         run: nohup pnpm --filter @rp/worker start > worker.log 2>&1 &
       - name: Install Playwright browser
-        run: pnpm --filter @rp/web exec playwright install --with-deps chromium
+        # The runner image ships Microsoft's apt source, which can answer 403 and fail `apt-get update`; Chromium needs nothing from it.
+        run: |
+          grep -rl "packages.microsoft.com" /etc/apt/sources.list.d | xargs -r sudo rm -f
+          pnpm --filter @rp/web exec playwright install --with-deps chromium
       - name: E2E gate (review flow, chromium; visual specs run in their own step below)
         env:
           E2E_SKIP_VISUAL: "1"
@@ -354,7 +357,10 @@ jobs:
       - name: Start worker
         run: nohup pnpm --filter @rp/worker start > worker.log 2>&1 &
       - name: Install Playwright browser
-        run: pnpm --filter @rp/web exec playwright install --with-deps chromium
+        # The runner image ships Microsoft's apt source, which can answer 403 and fail `apt-get update`; Chromium needs nothing from it.
+        run: |
+          grep -rl "packages.microsoft.com" /etc/apt/sources.list.d | xargs -r sudo rm -f
+          pnpm --filter @rp/web exec playwright install --with-deps chromium
       - name: Generate baselines (--update-snapshots)
         run: pnpm --filter @rp/web exec playwright test --project=chromium v3-08-visual --update-snapshots
       - uses: actions/upload-artifact@v4

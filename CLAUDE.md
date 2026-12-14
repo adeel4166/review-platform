@@ -24,7 +24,7 @@ User se Roman Urdu mein baat karein. Jawab chhote rakhein.
 - **Naya public GET route** `two-factor-gate.test.ts` ki `PUBLIC` list mein add karein (warna AZ-009 fail).
 - **Test tip:** vitest mock mein `vi.fn<(a: unknown) => Promise<T>>(async () => x)` likhein, taake `mock.calls[0]` typecheck ho aur lint ka unused-arg error na aaye.
 - **Test tip 2:** jis helper ki import chain `auth`/`db` tak jaye, uske test mein `vi.mock("@/server/auth", ...)` aur `vi.mock("@/server/db", () => ({ db: {} }))` lagayein (billing/paddle.test jaisa), warna "next/server" module error aata hai.
-- **CI (12 Dec):** `home.smoke.test` ab `@/server/auth` mock karta hai (layout session seed karta hai); asli failure tha, noise nahi. gitleaks: `.gitleaks.toml` mein Paddle price-id allowlist. **14 Dec (push baqi):** product page bundle 180.6 → 160.9 KB (`OwnerToolsLazy`, histogram bar CSS se, motion hata). Baqi: lighthouse LCP ~3.8s (limit 2.5), e2e 30 min timeout.
+- **CI (12 Dec):** `home.smoke.test` ab `@/server/auth` mock karta hai (layout session seed karta hai); asli failure tha, noise nahi. gitleaks: `.gitleaks.toml` mein Paddle price-id allowlist. **14 Dec (push baqi):** product page bundle 180.6 → 160.9 KB (`OwnerToolsLazy`, histogram bar CSS se, motion hata). Baqi: lighthouse LCP ~3.8s (limit 2.5), e2e 30 min timeout. CI Playwright install se pehle Microsoft apt source hataya jata hai (403 fix, push baqi).
 - **Known noise (Windows):** `m4-gate`/`m6-gate` ke 10 failures (path bug); `pnpm typecheck` script `/dev/null` par fail. Direct `tsc -p .` chalayein.
 
 ## Token bachane ke qaide
