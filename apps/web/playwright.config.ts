@@ -7,6 +7,9 @@ const baseURL = `http://localhost:${PORT}`;
 
 export default defineConfig({
   testDir: "./e2e",
+  globalSetup: "./e2e/global-setup.ts",
+  // Stops before the 30 min CI job limit, so the run still prints why each test failed.
+  globalTimeout: process.env.CI ? 22 * 60_000 : 0,
   // CI runs the visual specs in a dedicated step (baselines may not exist yet): E2E_SKIP_VISUAL=1 leaves them out of the main gate.
   testIgnore: process.env.E2E_SKIP_VISUAL ? /v3-08-visual\.spec\.ts/ : undefined,
   // Tests share one database. Every test creates its own users and reviews, so ordering does not matter.

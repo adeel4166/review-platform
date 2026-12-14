@@ -23,12 +23,13 @@ test.describe("sign up and login", () => {
     expect(session?.user ?? null).toBeNull();
   });
 
-  test("E2E-AUTH-003 a duplicate email is refused at registration", async ({ request }) => {
+  test("E2E-AUTH-003 a duplicate email gets the same answer and keeps the original password", async ({ context, request }) => {
     const user = await registerUser(request);
     const again = await request.post("/api/auth/register", {
-      data: { email: user.email, password: user.password, handle: `${user.handle}x`, displayName: "Dup", acceptTerms: true },
+      data: { email: user.email, password: "another-password-456", handle: `${user.handle}x`, displayName: "Dup", acceptTerms: true },
     });
-    expect(again.status()).toBe(409);
+    expect(again.status()).toBe(202); // SEC-05: registration never reveals whether an email has an account
+    await signInInContext(context, user.email, user.password);
   });
 
   test("E2E-AUTH-004 an anonymous visitor to the moderation dashboard is sent to login", async ({ page }) => {
@@ -60,6 +61,8 @@ test.describe("login and register pages (SEC-13)", () => {
     await page.getByLabel("Password", { exact: true }).fill(user.password);
     await page.getByLabel(/I am 16 or older/).check(); // Sprint 1: Terms + minimum age are required to sign up
     await page.getByRole("button", { name: "Create account" }).click();
+    await expect(page).toHaveURL(/\/welcome\?next=%2Fproducts$/); // a new account finishes its profile first
+    await page.getByRole("button", { name: "Continue" }).click();
     await expect(page).toHaveURL(/\/products$/);
 
     await context.clearCookies();

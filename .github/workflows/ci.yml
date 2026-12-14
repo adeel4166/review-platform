@@ -62,6 +62,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
+      mailpit: # mail sink the specs read confirmation and invitation links from; the worker sends to :1025 by default
+        image: axllent/mailpit:v1.21
+        ports: ["1025:1025", "8025:8025"]
       mysql:
         image: mysql:8.0
         env:

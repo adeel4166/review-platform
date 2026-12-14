@@ -27,6 +27,9 @@ Environment variables the tests read:
 
 Use throwaway values only. Never point the suite at a database with real data.
 
+`global-setup.ts` enrols 2FA for the seeded admin and saves that session in `e2e/.auth/` (git-ignored). If the file is
+missing but the admin already has 2FA, re-seed a fresh database.
+
 ## Run locally
 
 ```bash

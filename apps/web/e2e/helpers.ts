@@ -1,5 +1,7 @@
 import { createHmac, randomBytes } from "node:crypto";
-import { expect, type Browser, type BrowserContext, type APIRequestContext, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { expect, request as playwrightRequest, test, type Browser, type BrowserContext, type APIRequestContext, type Page } from "@playwright/test";
 
 /** Seeded admin (packages/db/prisma/seed.ts). The password must match SEED_ADMIN_PASSWORD used when seeding. */
 export const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL ?? "admin@example.com";
@@ -40,30 +42,56 @@ export function newUser(tag = uniqueTag()): TestUser {
   return { email: `e2e-${tag}@example.com`, password: USER_PASSWORD, handle: `e2e_${tag}`, displayName: `E2E ${tag}` };
 }
 
-/** Creates an account through the public registration API (there is no registration page yet). */
+/** The seeded admin's 2FA-verified session, written by `global-setup.ts`. Holds cookies: git-ignored, never uploaded. */
+export const ADMIN_STATE = join(process.cwd(), "e2e", ".auth", "admin.json");
+
+/** Signs in through Auth.js' credentials endpoint, the same one the /login form posts to. */
+export async function apiSignIn(api: APIRequestContext, email: string, password: string): Promise<void> {
+  const csrf = await api.get("/api/auth/csrf");
+  expect(csrf.ok()).toBeTruthy();
+  const { csrfToken } = (await csrf.json()) as { csrfToken: string };
+  const res = await api.post("/api/auth/callback/credentials", {
+    form: { csrfToken, email, password, json: "true" },
+  });
+  expect(res.ok(), "credentials sign-in request").toBeTruthy();
+  const session = await api.get("/api/auth/session");
+  const body = (await session.json()) as { user?: { id?: string; role?: string } };
+  expect(body.user?.id, "session has a user after sign-in").toBeTruthy();
+}
+
+/** Finishes the /welcome setup for the signed-in account; until then every page redirects there. */
+export async function completeProfile(api: APIRequestContext): Promise<void> {
+  const current = await api.get("/api/me/onboarding");
+  expect(current.ok(), "read onboarding state").toBeTruthy();
+  const { handle, displayName, profileComplete } = (await current.json()) as { handle: string; displayName: string; profileComplete: boolean };
+  if (profileComplete) return;
+  const res = await api.post("/api/me/onboarding", { data: { displayName, handle, bio: null } });
+  expect(res.ok(), `onboarding ${res.status()} ${await res.text()}`).toBeTruthy();
+  await api.get("/api/auth/session"); // re-issues the cookie with the profile marked complete
+}
+
+/** Creates an account through the public registration API, with its profile setup already finished. */
 export async function registerUser(request: APIRequestContext, user: TestUser = newUser()): Promise<TestUser> {
   const res = await request.post("/api/auth/register", {
     data: { email: user.email, password: user.password, handle: user.handle, displayName: user.displayName, acceptTerms: true },
   });
   expect(res.status(), await res.text()).toBe(202); // generic register response (SEC-05)
+  // In a separate cookie jar, so the caller's context stays signed out.
+  const api = await playwrightRequest.newContext({ baseURL: test.info().project.use.baseURL });
+  await apiSignIn(api, user.email, user.password);
+  await completeProfile(api);
+  await api.dispose();
   return user;
 }
 
-/**
- * Signs in through Auth.js' credentials endpoint and leaves the session cookie in the context's cookie jar.
- * The /login page does not exist yet, so this goes through the same endpoint the form would post to.
- */
+/** Leaves a session cookie for the account in the context's cookie jar. The seeded admin reuses the 2FA-verified session. */
 export async function signInInContext(context: BrowserContext, email: string, password: string): Promise<void> {
-  const csrf = await context.request.get("/api/auth/csrf");
-  expect(csrf.ok()).toBeTruthy();
-  const { csrfToken } = (await csrf.json()) as { csrfToken: string };
-  const res = await context.request.post("/api/auth/callback/credentials", {
-    form: { csrfToken, email, password, json: "true" },
-  });
-  expect(res.ok(), "credentials sign-in request").toBeTruthy();
-  const session = await context.request.get("/api/auth/session");
-  const body = (await session.json()) as { user?: { id?: string; role?: string } };
-  expect(body.user?.id, "session has a user after sign-in").toBeTruthy();
+  if (email === ADMIN_EMAIL) {
+    const { cookies } = JSON.parse(readFileSync(ADMIN_STATE, "utf8")) as Awaited<ReturnType<BrowserContext["storageState"]>>;
+    await context.addCookies(cookies);
+    return;
+  }
+  await apiSignIn(context.request, email, password);
 }
 
 /** A fresh browser context signed in as the given user, so each actor has an isolated cookie jar. */
