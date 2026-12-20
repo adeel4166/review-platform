@@ -13,8 +13,12 @@ const productSelect = {
   id: true, slug: true, name: true, brandName: true, description: true, specs: true,
   ratingAverage: true, ratingCount: true, reviewCount: true, ratingHistogram: true, verifiedRatingAverage: true, verifiedRatingCount: true, createdAt: true,
   priceLabel: true, purchaseUrl: true,
+  externalRating: true, externalRatingCount: true,
   category: { select: { id: true, slug: true, name: true } },
 } as const;
+
+/** The Amazon rating saved at import, shown on cards (labelled) until the product has its own reviews. */
+const amazonRating = (rating: unknown, count: number | null) => (rating === null || rating === undefined ? null : { rating: Number(rating), count: count ?? 0 });
 
 /** Only ACTIVE products are public. */
 export async function listProducts(db: Db, q: z.infer<typeof productListQuery>, images: ImageUrlResolver = {}) {
@@ -38,7 +42,7 @@ export async function listProducts(db: Db, q: z.infer<typeof productListQuery>, 
   ]);
   // One batched lookup for every card: `primaryImage` is null until an image is approved and published (the UI shows its placeholder).
   const imgs = await loadProductImages(db, items.map((i) => i.id), images);
-  return { items: items.map(({ purchaseUrl, ...i }) => ({ ...i, priceLabel: publicPrice({ priceLabel: i.priceLabel, purchaseUrl }), store: storeName(purchaseUrl), primaryImage: imgs.get(i.id)?.primaryImage ?? null, gallery: imgs.get(i.id)?.gallery ?? [] })), page: q.page, pageSize: q.pageSize, total };
+  return { items: items.map(({ purchaseUrl, externalRating, externalRatingCount, ...i }) => ({ ...i, amazon: amazonRating(externalRating, externalRatingCount), priceLabel: publicPrice({ priceLabel: i.priceLabel, purchaseUrl }), store: storeName(purchaseUrl), primaryImage: imgs.get(i.id)?.primaryImage ?? null, gallery: imgs.get(i.id)?.gallery ?? [] })), page: q.page, pageSize: q.pageSize, total };
 }
 
 /** Accepts either the product id or its slug. `external` = Amazon rating + AI buyer verdict (server-set, read-only). */
@@ -74,5 +78,5 @@ export function sponsoredProductsWhere(now = systemClock.now(), categorySlug?: s
 export async function listSponsored(db: Db, categorySlug: string | undefined, images: ImageUrlResolver = {}) {
   const items = await db.product.findMany({ where: sponsoredProductsWhere(undefined, categorySlug), select: productSelect, orderBy: { sponsoredUntil: "desc" }, take: 2 });
   const imgs = await loadProductImages(db, items.map((i) => i.id), images);
-  return items.map(({ purchaseUrl, ...i }) => ({ ...i, priceLabel: publicPrice({ priceLabel: i.priceLabel, purchaseUrl }), store: storeName(purchaseUrl), primaryImage: imgs.get(i.id)?.primaryImage ?? null, gallery: imgs.get(i.id)?.gallery ?? [] }));
+  return items.map(({ purchaseUrl, externalRating, externalRatingCount, ...i }) => ({ ...i, amazon: amazonRating(externalRating, externalRatingCount), priceLabel: publicPrice({ priceLabel: i.priceLabel, purchaseUrl }), store: storeName(purchaseUrl), primaryImage: imgs.get(i.id)?.primaryImage ?? null, gallery: imgs.get(i.id)?.gallery ?? [] }));
 }

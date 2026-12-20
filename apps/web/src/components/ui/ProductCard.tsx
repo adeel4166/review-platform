@@ -19,6 +19,8 @@ export interface ProductCardData {
   priceLabel?: string | null;
   /** Store the buy link goes to (Amazon, eBay, Walmart). */
   store?: string | null;
+  /** Amazon's rating from the import; never mixed with reviews written here. */
+  amazon?: { rating: number; count: number } | null;
 }
 
 /** Fixed-aspect box, so no layout shift. Letter fallback only when there is no published image. */
@@ -93,7 +95,9 @@ export function ProductCard({ product: p, extra, priority = false, rank, t = enT
         <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-xs sm:text-sm">
           {p.ratingCount > 0 ? (
             <><Stars value={avg} className="text-[0.8rem]" /><span aria-hidden="true" className="font-semibold tabular-nums text-text">{avg.toFixed(1)}</span><span className="text-text-muted">({p.reviewCount})</span></>
-          ) : <span className="text-text-muted">{t("products.noRatings")}</span>}
+          ) : p.amazon ? (
+            <><Stars value={p.amazon.rating} className="text-[0.8rem]" /><span className="font-semibold tabular-nums text-text">{p.amazon.rating.toFixed(1)}</span><span className="text-text-muted">{t("product.onAmazon", { count: p.amazon.count.toLocaleString("en-US") })}</span></>
+          ) : <span className="text-text-muted">{t("product.beFirst")}</span>}
         </p>
         <p className="mt-auto pt-2 text-base font-bold tabular-nums text-text">
           {p.priceLabel || <span className="text-xs font-semibold text-text-muted">{t("product.priceAtStore")}</span>}

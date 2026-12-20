@@ -52,8 +52,9 @@ export async function fetchItem(asin: string, env: Record<string, string | undef
 const running = new Map<string, Promise<ItemResult>>();
 
 /** `allow` is asked only before money is spent. An old copy beats an empty page. */
-export async function getStoreProduct(db: Db, asin: string, opts: { allow: () => Promise<unknown>; fetcher?: typeof fetchItem }): Promise<ItemResult> {
-  const where = { store_queryKey: { store: "az-item2", queryKey: asin } };
+export async function getStoreProduct(db: Db, asin: string, opts: { allow: () => Promise<unknown>; fetcher?: typeof fetchItem; store?: "az-item2" | "wm-item" }): Promise<ItemResult> {
+  const store = opts.store ?? "az-item2";
+  const where = { store_queryKey: { store, queryKey: asin } };
   const cached = await db.storeSearch.findUnique({ where });
   const old = cached ? { item: cached.results as unknown as StoreProduct, fetchedAt: cached.fetchedAt } : null;
   if (old && systemClock.now().getTime() - old.fetchedAt.getTime() < ITEM_CACHE_MS) {
@@ -82,7 +83,7 @@ export async function getStoreProduct(db: Db, asin: string, opts: { allow: () =>
       }
       const fetchedAt = systemClock.now();
       const results = item as unknown as object;
-      await db.storeSearch.upsert({ where, create: { store: "az-item2", queryKey: asin, results, fetchedAt }, update: { results, fetchedAt } });
+      await db.storeSearch.upsert({ where, create: { store, queryKey: asin, results, fetchedAt }, update: { results, fetchedAt } });
       await bump(db, "fetches", 1);
       return { item, fetchedAt };
     })().finally(() => running.delete(asin));

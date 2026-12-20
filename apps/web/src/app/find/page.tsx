@@ -6,6 +6,7 @@ import { listProducts } from "@/server/products";
 import { StoreResults } from "@/components/find/StoreResults";
 import { ProductCard } from "@/components/ui/ProductCard";
 import { PhotoSearch } from "@/components/find/PhotoSearch";
+import { CompareBar } from "@/components/find/ComparePick";
 import { getT } from "@/i18n/server";
 
 export const dynamic = "force-dynamic";
@@ -77,6 +78,7 @@ export default async function FindPage({ searchParams }: { searchParams: Params 
           </section>
         </>
       )}
+      <CompareBar labels={{ go: t("find.pick.go"), clear: t("find.pick.clear"), more: t("find.pick.more") }} />
     </main>
   );
 }

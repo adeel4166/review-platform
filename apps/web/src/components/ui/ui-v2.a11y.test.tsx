@@ -51,7 +51,8 @@ describe("UI v2 components", () => {
     expect(html).toContain("Rated 4.3 out of 5");
   });
   it("unrated product shows text instead of stars", () => {
-    expect(renderToStaticMarkup(createElement(ProductCard, { product: { ...product, ratingCount: 0 } }))).toContain("No ratings yet");
+    expect(renderToStaticMarkup(createElement(ProductCard, { product: { ...product, ratingCount: 0 } }))).toContain("Be the first to review");
+    expect(renderToStaticMarkup(createElement(ProductCard, { product: { ...product, ratingCount: 0, amazon: { rating: 4.4, count: 1200 } } }))).toContain("(1,200) on Amazon");
   });
   it("parseHistogram tolerates junk", () => {
     expect(parseHistogram(null)[5]).toBe(0);

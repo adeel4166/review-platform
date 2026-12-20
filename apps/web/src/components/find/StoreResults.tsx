@@ -8,6 +8,7 @@ import { hashIp, ipOf, limitStoreSearch } from "@/server/ratelimit";
 import { filterItems, searchStore, SORTS, type Sort, type Store } from "@/server/find/store-search";
 import { getT } from "@/i18n/server";
 import { StoreBadge } from "@/components/ui/StoreBadge";
+import { CompareButton } from "@/components/find/ComparePick";
 import { systemClock } from "@rp/core";
 import type { MessageKey } from "@/i18n/en";
 
@@ -26,10 +27,11 @@ export async function StoreResults({ q, sort, minStars, maxPrice, store = "amazo
   const order: Sort = (SORTS as readonly string[]).includes(sort ?? "") ? (sort as Sort) : "best";
   const items = filterItems(result.items, { sort: order, minStars, maxPrice });
   const tags = await effectiveAffiliateTags(db).catch(() => new Map<string, string>());
-  // Only Amazon products have a page inside the platform; Walmart cards link straight to the store.
+  // Every card opens a page inside the platform.
   const inside = store === "amazon";
   const name = inside ? "Amazon" : "Walmart";
   const hours = result.fetchedAt ? Math.floor((systemClock.now().getTime() - result.fetchedAt.getTime()) / 3600_000) : 0;
+  const detail = (id: string) => (inside ? `/find/${id}` : `/find/walmart/${id}?q=${encodeURIComponent(q)}`);
   const cards = items.map((i) => ({ ...i, buy: inside ? withAffiliateTag(`https://www.amazon.com/dp/${i.asin}`, tags) : i.url! }));
 
   return (
@@ -61,12 +63,13 @@ export async function StoreResults({ q, sort, minStars, maxPrice, store = "amazo
               <span className="sr-only">{name}</span>
               {i.bestSeller && <span className="rounded-full bg-warning-bg px-2 py-0.5 text-warning">{t("find.results.best")}</span>}
             </span>
-            <h3 className="mt-1 line-clamp-3 text-sm text-text">{inside ? <Link href={`/find/${i.asin}`} prefetch={false} className="hover:text-link">{i.title}</Link> : i.title}</h3>
+            <h3 className="mt-1 line-clamp-3 text-sm text-text"><Link href={detail(i.asin)} prefetch={false} className="hover:text-link">{i.title}</Link></h3>
             {i.stars !== null && <p className="mt-1 text-sm"><span className="text-star" aria-hidden="true">★</span> {i.stars.toFixed(1)}{i.reviews !== null && <span className="text-text-muted"> ({i.reviews.toLocaleString("en-US")})</span>}</p>}
             {i.priceLabel && <p className="mt-0.5 text-base font-bold text-text">{i.priceLabel}</p>}
             {i.bought && <p className="text-xs text-text-muted">{i.bought}</p>}
             <span className="mt-auto flex flex-wrap gap-2 pt-3">
-              {inside && <Link href={`/find/${i.asin}`} prefetch={false} className="apx-btn apx-btn-pill inline-flex min-h-10 items-center px-4 text-sm">{t("find.results.details")}</Link>}
+              <Link href={detail(i.asin)} prefetch={false} className="apx-btn apx-btn-pill inline-flex min-h-10 items-center px-4 text-sm">{t("find.results.details")}</Link>
+              <CompareButton pick={{ store, id: i.asin, q }} labels={{ add: t("find.pick.add"), added: t("find.pick.added") }} />
               <a href={i.buy} target="_blank" rel="sponsored nofollow noopener noreferrer" className="apx-btn-soft inline-flex min-h-10 items-center gap-1.5 px-4 text-sm">
                 {inside ? t("find.results.buy") : t("find.results.buyAt", { store: name })}<ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
               </a>
