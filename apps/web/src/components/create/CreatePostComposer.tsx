@@ -11,6 +11,7 @@ import { Avatar } from "../ui/Avatar";
 
 interface ProductOption {
   id: string;
+  slug: string;
   name: string;
   brandName: string | null;
   category: { name: string };
@@ -652,7 +653,20 @@ export function CreatePostComposer({
                       </p>
                     ) : productMode === "existing" && products.length > 0 ? (
                       <>
-                      <select id="cp-product" value={productId} onChange={(e) => setProductId(e.target.value)} className={inputCls} aria-label={t("create.catalog.title")} {...invalid("cp-product")}>
+                      {/* One way to review a catalog product: its own review page (photos, pros/cons, disclosures). */}
+                      <p className="text-[11px] text-text-muted">{t("create.catalog.hint")}</p>
+                      <select
+                        id="cp-product"
+                        value={productId}
+                        onChange={(e) => {
+                          setProductId(e.target.value);
+                          const p = products.find((x) => x.id === e.target.value);
+                          if (p) router.push(`/products/${p.slug}/review`);
+                        }}
+                        className={inputCls}
+                        aria-label={t("create.catalog.title")}
+                        {...invalid("cp-product")}
+                      >
                         <option value="" disabled>{t("create.catalog.choose")}</option>
                         {products.map((p) => (
                           <option key={p.id} value={p.id}>
@@ -677,6 +691,7 @@ export function CreatePostComposer({
                   </div>
                 )}
 
+                {reviewSource === "external" && (<>
                 {/* Star Rating */}
                 <div>
                   <span id="cp-rating-label" className="block text-xs font-semibold text-text-muted">{t("create.rating")}</span>
@@ -709,6 +724,7 @@ export function CreatePostComposer({
                   <textarea id="cp-body" rows={4} value={body} onChange={(e) => setBody(e.target.value)} placeholder={t("create.body.placeholder")} maxLength={10000} className={inputCls} {...invalid("cp-body")} />
                   {errFor("cp-body")}
                 </div>
+                </>)}
               </div>
             )}
           </div>
@@ -722,13 +738,13 @@ export function CreatePostComposer({
               </p>
             )}
             {Object.keys(fieldErrors).length > 0 && <p role="alert" className="mb-3 text-xs font-medium text-danger">{t("create.err.fixFields")}</p>}
-            <button
+            {!(mode === "REVIEW" && reviewSource === "catalog") && <button
               type="submit"
               disabled={busy}
               className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-primary px-5 text-sm font-semibold text-on-primary shadow-xs transition-colors hover:bg-primary-hover disabled:opacity-60"
             >
               {busy ? t("create.uploading") : mode === "PHOTO" ? t("create.sharePhoto") : mode === "REEL" ? t("create.shareReel") : t("create.publishReview")}
-            </button>
+            </button>}
           </div>
         </div>
       </div>

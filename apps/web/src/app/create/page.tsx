@@ -25,7 +25,7 @@ export default async function CreatePostPage({ searchParams }: { searchParams: P
         where: { status: "ACTIVE" },
         orderBy: { createdAt: "desc" },
         take: 100,
-        select: { id: true, name: true, brandName: true, category: { select: { name: true } } },
+        select: { id: true, slug: true, name: true, brandName: true, category: { select: { name: true } } },
       })
       .catch(() => []),
     db.user.findUnique({ where: { id: user.id }, select: { handle: true, displayName: true, avatarKey: true } }).catch(() => null),

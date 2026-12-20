@@ -41,6 +41,11 @@ const SOCIAL_PREF_TYPES = new Set(["POST_LIKED", "POST_COMMENTED", "NEW_FOLLOWER
 const REVIEW_PREF_TYPES = new Set(["REVIEW_PUBLISHED", "REVIEW_VOTED_HELPFUL", "SELLER_REPLIED", "FOLLOWED_PRODUCT_REVIEWED"]);
 const SELLER_ONLY_TYPES = new Set(["CLAIM_VERIFIED", "CLAIM_REJECTED", "SELLER_NEW_REVIEW"]);
 
+type Filter = "all" | "unread" | "social" | "shop";
+/** Shop side: reviews, seller replies, questions and business alerts. Everything else that is not Social is account/safety. */
+const SHOP_TYPES = new Set([...REVIEW_PREF_TYPES, ...SELLER_ONLY_TYPES, "QUESTION_ASKED", "QUESTION_ANSWERED", "PROOF_VERIFIED", "PROOF_REJECTED"]);
+const isShopType = (type: string) => SHOP_TYPES.has(type);
+
 export const groupPrefs = (rows: Pref[]) => {
   const m = new Map<string, Pref[]>();
   for (const r of rows) m.set(r.type, [...(m.get(r.type) ?? []), r]);
@@ -122,7 +127,7 @@ function notifIcon(type: string) {
 export function NotificationCenter({ isSellerOrStaff = false }: { isSellerOrStaff?: boolean }) {
   const t = useT();
   const [tab, setTab] = useState<"activity" | "settings">("activity");
-  const [filter, setFilter] = useState<"all" | "unread">("all");
+  const [filter, setFilter] = useState<Filter>("all");
   const [prefs, setPrefs] = useState<Pref[] | null>(null);
   const [items, setItems] = useState<Notif[] | null>(null);
   const [unread, setUnread] = useState(0);
@@ -171,7 +176,8 @@ export function NotificationCenter({ isSellerOrStaff = false }: { isSellerOrStaf
     await api("/api/me/notifications/read", { method: "POST", body: JSON.stringify({ all: true }) }).catch(() => undefined);
   }
 
-  const visibleItems = (items ?? []).filter((n) => (filter === "unread" ? !n.readAt : true));
+  const visibleItems = (items ?? []).filter((n) =>
+    filter === "unread" ? !n.readAt : filter === "social" ? SOCIAL_PREF_TYPES.has(n.type) : filter === "shop" ? isShopType(n.type) : true);
   const relevantPrefs = (prefs ?? []).filter((p) => {
     if (!isSellerOrStaff && SELLER_ONLY_TYPES.has(p.type)) return false;
     return SOCIAL_PREF_TYPES.has(p.type) || REVIEW_PREF_TYPES.has(p.type) || (isSellerOrStaff && SELLER_ONLY_TYPES.has(p.type));
@@ -222,21 +228,23 @@ export function NotificationCenter({ isSellerOrStaff = false }: { isSellerOrStaf
       {tab === "activity" ? (
         <section aria-label={t("notif.center.activity")}>
           {/* Filter Pills: All / Unread */}
-          <div className="mb-5 flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setFilter("all")}
-              className={`rounded-full border px-3.5 py-1 text-[0.85rem] font-semibold transition-colors ${filter === "all" ? "border-primary bg-primary text-on-primary shadow-glow" : "border-surface bg-surface text-text-muted hover:border-primary hover:bg-primary hover:text-on-primary"}`}
-            >
-              {t("notif.center.filter.all")}
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilter("unread")}
-              className={`rounded-full border px-3.5 py-1 text-[0.85rem] font-semibold transition-colors ${filter === "unread" ? "border-primary bg-primary text-on-primary shadow-glow" : "border-surface bg-surface text-text-muted hover:border-primary hover:bg-primary hover:text-on-primary"}`}
-            >
-              {t("notif.center.unread")} {unread > 0 ? `(${unread})` : ""}
-            </button>
+          <div className="mb-5 flex flex-wrap items-center gap-2">
+            {([
+              ["all", t("notif.center.filter.all")],
+              ["unread", `${t("notif.center.unread")}${unread > 0 ? ` (${unread})` : ""}`],
+              ["social", t("mode.social")],
+              ["shop", t("mode.shop")],
+            ] as [Filter, string][]).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={filter === key}
+                onClick={() => setFilter(key)}
+                className={`rounded-full border px-3.5 py-1 text-[0.85rem] font-semibold transition-colors ${filter === key ? "border-primary bg-primary text-on-primary shadow-glow" : "border-surface bg-surface text-text-muted hover:border-primary hover:bg-primary hover:text-on-primary"}`}
+              >
+                {label}
+              </button>
+            ))}
           </div>
 
           {!items ? (

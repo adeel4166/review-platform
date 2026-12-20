@@ -258,6 +258,7 @@ export const en = {
   "studio.recent.title": "Latest reviews",
   "studio.recent.empty": "No reviews yet. Send review requests to get your first ones.",
   "studio.recent.all": "See all reviews",
+  "create.catalog.hint": "Pick a product to open its review page, the one place to review catalog products.",
   "mode.label": "Switch between Social and Shop",
   "mode.social": "Social",
   "mode.shop": "Shop",
