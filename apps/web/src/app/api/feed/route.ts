@@ -19,7 +19,11 @@ export async function GET(req: Request) {
     const filter = rawFilter as FeedFilter;
     const beforeMs = Number(sp.get("before"));
     const before = Number.isFinite(beforeMs) && beforeMs > 0 ? beforeMs : undefined;
-    const viewerId = (await requireUser()).id;
+    // Guests may read the feed (published items only, as on the web `/`). A pending second factor is still refused.
+    const viewerId = await requireUser().then((a) => a.id, (e: unknown) => {
+      if (e instanceof HttpError && e.code === "unauthenticated") return null;
+      throw e;
+    });
     if (filter === "following" && !viewerId) throw new HttpError(401, "unauthenticated", "Sign in required");
     return json(feedToJson(await loadFeed(db, { viewerId, filter, before }), viewerId), 200, { "Cache-Control": "private, no-store" });
   });

@@ -14,7 +14,7 @@ Flutter models inhi shapes se banenge. Sab additive hain; web ka behaviour nahi 
 
 | Endpoint | Auth | Source |
 |---|---|---|
-| `GET /api/feed?filter=all\|following\|media\|reviews&before=<ms>` | zaroori (login wall, 11 Dec 2026) | `server/feed.ts` |
+| `GET /api/feed?filter=all\|following\|media\|reviews&before=<ms>` | optional: guest ko bhi (published hi); `following` ke liye zaroori | `server/feed.ts` |
 | `GET /api/posts/[id]` | zaroori | `server/post-detail.ts` |
 | `GET /api/me/bookmarks` | zaroori | `server/my-library.ts` |
 | `GET /api/me/submissions` | zaroori | `server/my-library.ts` |
