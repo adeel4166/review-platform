@@ -203,7 +203,7 @@ export async function buildBuyerInsight(
   if (!base || (!bullets.length && !p.description)) return base;
   try {
     const user = JSON.stringify({ product: p.title.slice(0, 200), features: bullets.slice(0, 8), description: (p.description ?? "").slice(0, 1500), specs: Object.entries(p.specs ?? {}).slice(0, 20), price: p.priceLabel });
-    const out = await (opts.gen ?? generateJsonText)({ system: DETAILS_SYSTEM, user }, { geminiAllowed: opts.geminiAllowed, env: opts.env, fetchImpl: opts.fetchImpl });
+    const out = await (opts.gen ?? generateJsonText)({ system: DETAILS_SYSTEM, user }, { geminiAllowed: opts.geminiAllowed, env: { ...(opts.env ?? process.env), GEMINI_MODEL: "gemini-flash-lite-latest" /* short task; the page waits for it */ }, fetchImpl: opts.fetchImpl });
     const details = parseDetails(out?.text);
     return details ? { ...base, details } : base;
   } catch (e) {
