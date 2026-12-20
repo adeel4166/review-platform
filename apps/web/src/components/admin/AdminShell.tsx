@@ -32,15 +32,26 @@ const isCurrent = (pathname: string, href: string) => (href === "/admin" ? pathn
 
 /** Staff shell: rail ≥lg, horizontally scrolling segmented list below. Navigation only; every page and API enforces roles itself. */
 export function AdminShellView({ pathname, children, badges }: { pathname: string; children: ReactNode; badges?: Readonly<Record<string, number>> }) {
+  const title = STAFF_LINKS.find(([href]) => isCurrent(pathname, href))?.[1];
+  const waiting = Object.values(badges ?? {}).reduce((s, n) => s + n, 0);
   return (
     <div className="bg-bg-subtle">
-      <div className="border-b border-border bg-surface">
-        <div className="mx-auto flex max-w-[90rem] items-center gap-3 px-4 py-2">
+      {/* Admin top bar: where you are, find a user, what is waiting, and the way back to the public site. */}
+      <header className="sticky top-0 z-30 border-b border-border bg-surface">
+        <div className="mx-auto flex h-14 max-w-[90rem] items-center gap-3 px-4">
           <Badge variant="staff">{t("staff.badge")}</Badge>
-          <p className="min-w-0 truncate text-sm text-text-muted">{t("staff.server.note")}</p>
-          <Link href="/" className="ms-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border px-3 text-xs font-semibold text-text hover:bg-bg-subtle">← {t("studio.exit")}</Link>
+          <p className="min-w-0 truncate text-sm font-semibold text-text" title={t("staff.server.note")}>{title ? t(title) : "Admin"}</p>
+          <form role="search" action="/admin/users" className="ms-auto hidden w-72 md:block">
+            <label htmlFor="admin-q" className="sr-only">Search users</label>
+            <input id="admin-q" name="q" type="search" maxLength={100} placeholder="Search users: email, @username, name"
+              className="h-9 w-full rounded-md border border-border bg-bg px-3 text-sm text-text placeholder:text-text-muted focus:ring-2 focus:ring-primary" />
+          </form>
+          {waiting > 0 && (
+            <Link href="/admin" className="ms-auto inline-flex h-8 shrink-0 items-center rounded-full bg-warning-bg px-3 text-xs font-bold tabular-nums text-warning md:ms-0">{waiting} waiting</Link>
+          )}
+          <Link href="/" className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border px-3 text-xs font-semibold text-text hover:bg-bg-subtle ${waiting > 0 ? "" : "ms-auto md:ms-0"}`}>← {t("studio.exit")}</Link>
         </div>
-      </div>
+      </header>
       <div className="mx-auto flex max-w-[90rem] flex-col lg:flex-row">
         <nav aria-label={t("staff.nav.label")} className="border-b border-border bg-surface lg:min-h-[calc(100vh-8rem)] lg:w-60 lg:shrink-0 lg:border-b-0 lg:border-r">
           <div className="flex gap-1 overflow-x-auto px-2 py-1 lg:flex-col lg:gap-3 lg:overflow-visible lg:px-3 lg:py-4">

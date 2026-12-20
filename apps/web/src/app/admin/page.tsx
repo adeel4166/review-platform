@@ -4,6 +4,7 @@ import { getAdminDashboard } from "@/server/admin/dashboard";
 import { pageStaff } from "@/server/page-auth";
 import { moderationConfigState } from "@/server/approvals";
 import { m6db } from "@/server/m6-routes";
+import { TrendCard } from "@/components/admin/console/TrendCard";
 import { Card, Page, Stat, fmtAge, fmtNum, fmtUsd } from "@/components/admin/console/ui";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +14,6 @@ export const metadata = { title: "Admin dashboard" };
 export default async function AdminDashboardPage() {
   await pageStaff("/admin");
   const [d, cfg] = await Promise.all([getAdminDashboard(db), moderationConfigState(m6db).catch(() => null)]);
-  const max = Math.max(1, ...d.signups.map((s) => s.count));
   return (
     <Page title="Dashboard" intro="Live numbers from the database. Queues are sorted by how much is waiting; the age is the oldest item.">
       {cfg && !cfg.activeVersion && (
@@ -29,8 +29,13 @@ export default async function AdminDashboardPage() {
         <Stat label="Blocked/removed reviews (30 d)" value={`${d.integrity.rejectRate}%`} hint={`${fmtNum(d.integrity.rejected30)} of ${fmtNum(d.integrity.submitted30)}`} href="/admin/fraud" tone={d.integrity.rejectRate > 15 ? "danger" : undefined} />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-3">
-        <Card title="Queues" className="xl:col-span-2">
+      <div className="grid gap-4 md:grid-cols-3">
+        <TrendCard title="Sign-ups" data={d.signups} />
+        <TrendCard title="Reviews" data={d.reviewsDaily} />
+        <TrendCard title="Posts & reels" data={d.postsDaily} />
+      </div>
+
+        <Card title="Queues">
           <ul className="divide-y divide-border">
             {[...d.queues].sort((a, b) => b.count - a.count).map((q) => (
               <li key={q.key}>
@@ -45,15 +50,6 @@ export default async function AdminDashboardPage() {
             ))}
           </ul>
         </Card>
-        <Card title="Sign-ups, last 14 days">
-          <div className="flex h-32 items-end gap-1" role="img" aria-label={`Sign-ups per day: ${d.signups.map((s) => `${s.day} ${s.count}`).join(", ")}`}>
-            {d.signups.map((s) => (
-              <div key={s.day} title={`${s.day}: ${s.count}`} className="flex-1 rounded-t bg-primary/70" style={{ height: `${Math.max(4, (s.count / max) * 100)}%` }} />
-            ))}
-          </div>
-          <div className="mt-1 flex justify-between text-[11px] text-text-muted"><span>{d.signups[0]?.day.slice(5)}</span><span>{d.signups.at(-1)?.day.slice(5)}</span></div>
-        </Card>
-      </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Reviews (7 d)" value={fmtNum(d.content.reviews7d)} href="/admin/moderation" />
