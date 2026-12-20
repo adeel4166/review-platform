@@ -1,3 +1,4 @@
+import { decidesOwn } from "./coi";
 import { assertAuditMetadataClean, checkReplyPolicy, type ReplySoftFlag, systemClock } from "@rp/core";
 import type { Prisma } from "@rp/db";
 import type { z } from "zod";
@@ -170,9 +171,9 @@ export async function removeReply(db: Db, actor: Actor, replyId: string, input: 
   return db.$transaction(async (tx) => {
     const reply = await tx.sellerReply.findUnique({ where: { id: replyId }, select: { id: true, sellerId: true, reviewId: true, version: true, authorId: true } });
     if (!reply) throw notFound();
-    if (reply.authorId === actor.id) throw new HttpError(403, "self_moderation_forbidden", "You cannot moderate your own reply");
+    if (reply.authorId === actor.id && !decidesOwn(actor)) throw new HttpError(403, "self_moderation_forbidden", "You cannot moderate your own reply");
     const member = await tx.sellerMember.findUnique({ where: { sellerId_userId: { sellerId: reply.sellerId, userId: actor.id } }, select: { userId: true } });
-    if (member) throw new HttpError(403, "CONFLICT_OF_INTEREST", "You are a member of this seller");
+    if (member && !decidesOwn(actor)) throw new HttpError(403, "CONFLICT_OF_INTEREST", "You are a member of this seller");
     const r = await tx.sellerReply.updateMany({ where: { id: replyId, status: "PUBLISHED" }, data: { status: "REMOVED" } });
     if (r.count !== 1) throw new HttpError(409, "illegal_transition", "Only published replies can be removed");
     await audit(tx, { id: actor.id, type: "STAFF" }, "seller_reply.removed", replyId, { sellerId: reply.sellerId, reviewId: reply.reviewId, version: reply.version, reasonCode: input.reasonCode });

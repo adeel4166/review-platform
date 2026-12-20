@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { FakeModerationDb } from "@rp/core";
 import { HttpError } from "./http";
 
-const sessionState = vi.hoisted(() => ({ role: null as null | "user" | "admin" }));
+const sessionState = vi.hoisted(() => ({ role: null as null | "user" | "admin" | "super_admin" }));
 vi.mock("@/server/session", async () => {
   const { HttpError } = await import("@/server/http");
   const requireUser = async () => {
@@ -13,7 +13,7 @@ vi.mock("@/server/session", async () => {
     requireUser,
     requireAdmin: async () => {
       const a = await requireUser();
-      if (a.role !== "admin") throw new HttpError(403, "forbidden", "Admin access required");
+      if (a.role !== "admin" && a.role !== "super_admin") throw new HttpError(403, "forbidden", "Admin access required");
       return a;
     },
   };
@@ -48,6 +48,18 @@ describe("admin access control", () => {
   });
 });
 
+describe("platform owner", () => {
+  it("super admin may decide their own review, and the audit log says so", async () => {
+    sessionState.role = "super_admin";
+    const f = new FakeModerationDb();
+    const r = f.addReview({ status: "HIDDEN", authorId: "a1" });
+    const c = f.addCase(r.id as string, "NEEDS_HUMAN");
+    fake.db = f;
+    expect((await approveRoute(post(), ctx(c.id))).status).toBe(200);
+    expect(c.state).toBe("APPROVED");
+    expect(JSON.stringify(f)).toContain('"selfDecision":true');
+  });
+});
 describe("separation of duties", () => {
   it.each(["approve", "reject"] as const)("admin cannot %s a case for their own review (403)", async (act) => {
     sessionState.role = "admin"; // actor id is "a1"

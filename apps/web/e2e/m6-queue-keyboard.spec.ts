@@ -12,13 +12,14 @@ test.describe("M6 staff queue keyboard path", () => {
     await expect(p.getByRole("status").filter({ hasText: /Item 1 of/ })).toBeVisible();
     await p.keyboard.press("Enter"); // opens the focused item (native button)
     await expect(p.getByRole("button", { name: "Approve" })).toBeVisible();
-    await p.getByLabel("Keyboard shortcuts").uncheck();
+    await p.getByText("Keyboard shortcuts", { exact: true }).click(); // opens the collapsed section
+    await p.getByLabel("Single-key shortcuts on").uncheck();
     await p.getByRole("button", { name: "Approve" }).focus();
     await p.keyboard.press("a");
-    await expect(p.getByRole("status").filter({ hasText: "Case approved." })).toHaveCount(0); // off switch honoured
-    await p.getByLabel("Keyboard shortcuts").check();
+    await expect(p.getByRole("status").filter({ hasText: "Approved." })).toHaveCount(0); // off switch honoured
+    await p.getByLabel("Single-key shortcuts on").check();
     await p.locator("body").click({ position: { x: 1, y: 1 } });
     await p.keyboard.press("a");
-    await expect(p.getByRole("status").filter({ hasText: "Case approved." })).toBeVisible();
+    await expect(p.getByRole("status").filter({ hasText: "Approved." })).toBeVisible();
   });
 });

@@ -48,7 +48,7 @@ export interface ModerationDb extends ModerationTx {
 export type Actor =
   | { type: "AI"; id?: null; provider: string }
   | { type: "SYSTEM"; id?: null }
-  | { type: "STAFF"; id: string };
+  | { type: "STAFF"; id: string; allowSelf?: boolean /* platform owner may decide their own content */ };
 
 export interface TransitionInput {
   caseId: string;
@@ -120,11 +120,13 @@ export async function transitionCase(db: ModerationDb, input: TransitionInput): 
 
     const isReply = c.subjectType === "SELLER_REPLY";
     if (isReply && (!c.sellerReplyId || !tx.sellerReply)) throw new CaseNotFoundError();
+    let selfDecision = false;
     if (input.actor.type === "STAFF") {
       const own = isReply
         ? await tx.sellerReply!.findUnique({ where: { id: c.sellerReplyId }, select: { id: true, authorId: true } })
         : await tx.review.findUnique({ where: { id: c.reviewId }, select: { id: true, authorId: true } });
-      if (own?.authorId && own.authorId === input.actor.id) throw new SelfDecisionError();
+      selfDecision = !!own?.authorId && own.authorId === input.actor.id;
+      if (selfDecision && !input.actor.allowSelf) throw new SelfDecisionError();
     }
 
     // Revision path (R2-R6): an EDIT case on a PUBLISHED review never changes the review status; the live text stays until approval.
@@ -197,7 +199,7 @@ export async function transitionCase(db: ModerationDb, input: TransitionInput): 
     // V3-06: approval (new publication or approved revision) changes the AI summary input. Ids only; the worker debounces.
     if (input.to === "APPROVED" && !isReply) await tx.outboxEvent?.create({ data: { type: "review.summary_requested", aggregateId: c.reviewId as string, payload: { reviewId: c.reviewId } } });
 
-    const metadata = { caseId: c.id, version: c.version, from: c.state, to: input.to, reason: input.reason ?? null, ...input.meta };
+    const metadata = { caseId: c.id, version: c.version, from: c.state, to: input.to, reason: input.reason ?? null, ...(selfDecision ? { selfDecision: true } : {}), ...input.meta };
     assertAuditMetadataClean(metadata);
     await tx.auditLog.create({
       data: {

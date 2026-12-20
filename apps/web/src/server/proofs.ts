@@ -1,3 +1,4 @@
+import { decidesOwn } from "./coi";
 import type { z } from "zod";
 import {
   FRAUD_REASONS, assertNoAutoVerify, MEDIA_GET_TTL_SECONDS, MEDIA_MAX_BYTES, MEDIA_PUT_TTL_SECONDS, PROOF_CONSENT_VERSION, PROOF_MAX_FILES, PROOF_SLA_HOURS,
@@ -211,6 +212,7 @@ export async function listProofQueue(db: Db, actor: Actor, page = 1, pageSize = 
 }
 
 async function assertNoCoi(tx: Db, actor: Actor, review: { authorId: string; product: { sellerId: string | null } | null }) {
+  if (decidesOwn(actor)) return;
   if (review.authorId === actor.id) throw new HttpError(403, "CONFLICT_OF_INTEREST", "You cannot act on your own review");
   const sellerId = review.product?.sellerId;
   if (sellerId) {

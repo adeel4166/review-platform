@@ -12,7 +12,7 @@ export default async function AdminModerationPage() {
   if (session.user.role !== "admin" && session.user.role !== "super_admin") redirect("/"); // non-admins never see the dashboard; APIs also enforce requireAdmin
   return (
     <main className="px-4 py-6 md:px-6">
-      <ModerationDashboard viewerId={session.user.id} />
+      <ModerationDashboard viewerId={session.user.id} selfAllowed={session.user.role === "super_admin"} />
     </main>
   );
 }

@@ -1,3 +1,4 @@
+import { decidesOwn } from "./coi";
 import type { z } from "zod";
 import { isNewAccount, openReportKey, reportWeightFor, systemClock } from "@rp/core";
 import type { Db } from "./db";
@@ -83,8 +84,8 @@ async function loadReportCase(tx: Db, actor: Actor, caseId: string): Promise<Cas
     if (!r) throw notFound();
     authorId = r.authorId; sellerId = r.sellerId;
   }
-  if (authorId === actor.id) throw new HttpError(403, "CONFLICT_OF_INTEREST", "You cannot moderate your own content");
-  if (sellerId) {
+  if (authorId === actor.id && !decidesOwn(actor)) throw new HttpError(403, "CONFLICT_OF_INTEREST", "You cannot moderate your own content");
+  if (sellerId && !decidesOwn(actor)) {
     const m = await tx.sellerMember.findUnique({ where: { sellerId_userId: { sellerId, userId: actor.id } }, select: { userId: true } });
     if (m) throw new HttpError(403, "CONFLICT_OF_INTEREST", "You are a member of this seller");
   }

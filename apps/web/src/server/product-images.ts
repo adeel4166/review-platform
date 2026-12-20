@@ -1,3 +1,4 @@
+import { decidesOwn } from "./coi";
 import {
   MEDIA_ALLOWED_MIME,
   MEDIA_MAX_BYTES,
@@ -153,7 +154,7 @@ export async function decideProductImage(db: Db, actor: Actor, imageId: string, 
   return db.$transaction(async (tx) => {
     const img = await tx.productImage.findUnique({ where: { id: imageId }, select: { id: true, productId: true, mediaAssetId: true, mediaAsset: { select: { ownerId: true, status: true, bucket: true } } } });
     if (!img) throw new HttpError(404, "not_found", "Image not found");
-    if (img.mediaAsset.ownerId === actor.id) throw new HttpError(403, "self_approval", "You cannot decide on your own upload");
+    if (img.mediaAsset.ownerId === actor.id && !decidesOwn(actor)) throw new HttpError(403, "self_approval", "You cannot decide on your own upload");
     if (decision === "reject") {
       await tx.productImage.delete({ where: { id: imageId } });
       await tx.outboxEvent.create({ data: { type: "media.demote_requested", aggregateId: img.mediaAssetId, payload: { assetId: img.mediaAssetId, reason: "PRODUCT_IMAGE_REJECTED" } } });

@@ -58,7 +58,7 @@ describe("admin components (SSR markup)", () => {
   });
   it("QueueList shows score, media count and an accessible open button; empty state otherwise", () => {
     const html = renderToStaticMarkup(createElement(QueueList, { items: [item("1")], onOpen: () => {} }));
-    expect(html).toContain("AI score 0.62");
+    expect(html).toContain("AI risk 0.62");
     expect(html).toContain("2 media");
     expect(renderToStaticMarkup(createElement(QueueList, { items: [], onOpen: () => {} }))).toContain("No cases match");
   });

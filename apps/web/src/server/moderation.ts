@@ -3,6 +3,7 @@ import {
   type ModerationDb, type ModerationState,
 } from "@rp/core";
 import { MEDIA_GET_TTL_SECONDS } from "@rp/core";
+import { decidesOwn } from "./coi";
 import type { Db } from "./db";
 import type { Storage } from "./media";
 import { HttpError } from "./http";
@@ -61,7 +62,7 @@ export async function decideCase(db: Db, actor: Actor, caseId: string, to: "APPR
   const pre = await db.moderationCase.findUnique({ where: { id: caseId }, select: { trigger: true } });
   if (pre && pre.trigger === "USER_REPORT") throw new HttpError(409, "invalid_transition", "Report cases use dismiss-reports or remove");
   try {
-    const c = await transitionCase(db as unknown as ModerationDb, { caseId, to, actor: { type: "STAFF", id: actor.id }, reason });
+    const c = await transitionCase(db as unknown as ModerationDb, { caseId, to, actor: { type: "STAFF", id: actor.id, allowSelf: decidesOwn(actor) }, reason });
     return { id: c.id, state: c.state };
   } catch (e) {
     if (e instanceof CaseNotFoundError) throw new HttpError(404, "not_found", "Moderation case not found");

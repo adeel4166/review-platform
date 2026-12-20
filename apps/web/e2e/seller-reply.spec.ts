@@ -63,11 +63,11 @@ test.describe("seller replies (M3b-07)", () => {
     const adminCtx = await signedInContext(browser, baseURL, ADMIN_EMAIL, ADMIN_PASSWORD);
     const admin = await adminCtx.newPage();
     await admin.goto("/admin/moderation");
-    await admin.getByLabel("Type").selectOption("SELLER_REPLY");
+    await admin.getByRole("button", { name: "Seller replies" }).click();
     const item = admin.getByRole("listitem").filter({ hasText: UNSURE_BODY.slice(0, 30) });
     await expect(async () => {
-      await admin.getByLabel("Type").selectOption("REVIEW");
-      await admin.getByLabel("Type").selectOption("SELLER_REPLY");
+      await admin.getByRole("button", { name: "Reviews", exact: true }).click();
+      await admin.getByRole("button", { name: "Seller replies" }).click();
       await expect(item).toBeVisible({ timeout: 3_000 });
     }).toPass({ timeout: 90_000, intervals: [2_000, 3_000, 5_000] });
     await item.getByRole("button", { name: /^Review case/ }).click();

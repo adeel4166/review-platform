@@ -23,7 +23,7 @@ const item: QueueItem = {
 
 describe("admin shell a11y", () => {
   const shell = (path: string, child: ReactElement) => createElement(AdminShellView, { pathname: path, children: createElement("main", null, createElement("h1", null, "Queue"), child) });
-  it("shell with rail, Staff badge, queue table has no violations", async () => {
+  it("shell with rail, Staff badge, queue list has no violations", async () => {
     expect(await check(shell("/admin/moderation", createElement(QueueList, { items: [item], selectedId: "c1", onOpen: () => undefined })))).toHaveNoViolations();
   });
   it("links every staff queue and marks only the current one", () => {
@@ -41,10 +41,10 @@ describe("admin shell a11y", () => {
     for (const q of ["/admin", "/admin/users", "/admin/sellers", "/admin/fraud", "/admin/audit", "/admin/team", "/admin/billing", "/admin/categories", "/admin/products", "/admin/announcements", "/admin/settings", "/admin/transparency"]) expect(hrefs).toContain(q);
     expect(new Set(hrefs).size).toBe(hrefs.length);
   });
-  it("queue table has caption, column headers and a keyboard-reachable button per row", () => {
+  it("queue list is labelled and has a keyboard-reachable button per item", () => {
     const html = renderToStaticMarkup(createElement(QueueList, { items: [item], onOpen: () => undefined }));
-    expect(html).toContain("<caption");
-    expect(html).toContain('scope="col"');
+    expect(html).toContain("aria-label=");
+    expect(html).toContain("<li");
     expect(html).toMatch(/<button[^>]*>Bad/);
   });
   it("loading, empty and error states", async () => {

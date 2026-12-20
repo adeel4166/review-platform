@@ -8,10 +8,10 @@ import { Stars } from "../Stars";
 import { VerifiedBadge } from "../VerifiedBadge";
 import { DecisionPanel } from "./DecisionPanel";
 
-export function CaseDetailView({ detail, onDecided, onConflict, viewerId }: { viewerId?: string; detail: Detail; onDecided: (r: Extract<DecisionResult, { ok: true }>) => void; onConflict?: () => void }) {
+export function CaseDetailView({ detail, onDecided, onConflict, viewerId, selfAllowed }: { viewerId?: string; selfAllowed?: boolean; detail: Detail; onDecided: (r: Extract<DecisionResult, { ok: true }>) => void; onConflict?: () => void }) {
   const reasons = reasonList(detail.aiReasons);
   const own = !!viewerId && detail.review?.authorId === viewerId;
-  const open = detail.state === "NEEDS_HUMAN" && !own;
+  const open = detail.state === "NEEDS_HUMAN" && (!own || selfAllowed);
   return (
     <section aria-labelledby={`detail-${detail.id}`} className="rounded-lg border border-border bg-surface p-4">
       <h2 id={`detail-${detail.id}`} className="text-lg font-semibold">{t("mod.detail.heading")}</h2>
@@ -32,11 +32,14 @@ export function CaseDetailView({ detail, onDecided, onConflict, viewerId }: { vi
         </>
       )}
 
-      <h3 className="mt-4 font-semibold">{t("mod.detail.ai")}</h3>
-      <p className="text-sm">{t("mod.item.score", { score: formatScore(detail.aiScore) })} · {t("mod.detail.confidence", { value: formatScore(detail.aiConfidence) })}
-        {detail.aiProvider ? ` · ${t("mod.detail.provider", { name: detail.aiProvider })}` : ""}</p>
-      <h4 className="mt-2 text-sm font-medium">{t("mod.detail.reasons")}</h4>
-      {reasons.length ? <ul className="list-disc pl-5 text-sm">{reasons.map((r, i) => <li key={i}>{r}</li>)}</ul> : <p className="text-sm text-text-muted">{t("mod.detail.noReasons")}</p>}
+      <div className="mt-4 rounded-md bg-bg-subtle p-3 text-sm">
+        <h3 className="font-semibold">{t("mod.detail.reasons")}</h3>
+        {reasons.length ? <ul className="mt-1 list-disc pl-5">{reasons.map((r, i) => <li key={i}>{r}</li>)}</ul> : <p className="mt-1 text-text-muted">{t("mod.detail.noReasons")}</p>}
+        {detail.aiScore !== null && (
+          <p className="mt-1 text-xs text-text-muted">{t("mod.item.score", { score: formatScore(detail.aiScore) })} · {t("mod.detail.confidence", { value: formatScore(detail.aiConfidence) })}
+            {detail.aiProvider ? ` · ${t("mod.detail.provider", { name: detail.aiProvider })}` : ""}</p>
+        )}
+      </div>
 
       {detail.review && <h3 className="mt-4 font-semibold">{t("mod.detail.media")}</h3>}
       {detail.review && (detail.review.media.length === 0 ? <p className="text-sm text-text-muted">{t("mod.detail.noMedia")}</p> : (
@@ -55,14 +58,15 @@ export function CaseDetailView({ detail, onDecided, onConflict, viewerId }: { vi
       ))}
 
       {detail.decisionReason && <p className="mt-4 text-sm">{t("mod.detail.decided", { reason: detail.decisionReason })}</p>}
-      {own && <p role="note" data-testid="coi-banner" className="mt-4 rounded-md border border-border-strong p-3">{t("mod.coi.banner")} <a href="/admin/team" className="font-semibold text-link underline">{t("mod.coi.team")}</a></p>}
+      {own && selfAllowed && <p role="note" className="mt-4 rounded-md border border-border-strong p-3 text-sm">{t("mod.coi.owner")}</p>}
+      {own && !selfAllowed && <p role="note" data-testid="coi-banner" className="mt-4 rounded-md border border-border-strong p-3">{t("mod.coi.banner")} <a href="/admin/team" className="font-semibold text-link underline">{t("mod.coi.team")}</a></p>}
       {open && <DecisionPanel caseId={detail.id} onDecided={onDecided} onConflict={onConflict} />}
     </section>
   );
 }
 
 /** Loads one case (with signed media URLs) and renders it. */
-export function CaseDetailLoader({ id, onDecided, onConflict, onClose, viewerId }: { viewerId?: string; id: string; onDecided: (r: Extract<DecisionResult, { ok: true }>) => void; onConflict: () => void; onClose: () => void }) {
+export function CaseDetailLoader({ id, onDecided, onConflict, onClose, viewerId, selfAllowed }: { viewerId?: string; selfAllowed?: boolean; id: string; onDecided: (r: Extract<DecisionResult, { ok: true }>) => void; onConflict: () => void; onClose: () => void }) {
   const [detail, setDetail] = useState<Detail | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -73,8 +77,8 @@ export function CaseDetailLoader({ id, onDecided, onConflict, onClose, viewerId 
   }, [id]);
   return (
     <div>
-      <button type="button" onClick={onClose} className="mb-2 min-h-target text-link underline">{t("mod.close")}</button>
-      {failed ? <p role="alert">{t("mod.loadError")}</p> : !detail ? <p role="status">{t("mod.loading")}</p> : <CaseDetailView viewerId={viewerId} detail={detail} onDecided={onDecided} onConflict={onConflict} />}
+      <button type="button" onClick={onClose} className="mb-2 min-h-target text-link underline lg:hidden">{t("mod.close")}</button>
+      {failed ? <p role="alert">{t("mod.loadError")}</p> : !detail ? <p role="status">{t("mod.loading")}</p> : <CaseDetailView viewerId={viewerId} selfAllowed={selfAllowed} detail={detail} onDecided={onDecided} onConflict={onConflict} />}
     </div>
   );
 }

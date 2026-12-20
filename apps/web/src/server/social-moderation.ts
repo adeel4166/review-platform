@@ -1,3 +1,4 @@
+import { decidesOwn } from "./coi";
 import { z } from "zod";
 import { REPORT_REASONS, cloudinaryDeliveryUrl, createModerationProvider, decideVerdict, isNewAccount, reportWeightFor, systemClock } from "@rp/core";
 import { siteSettings } from "./admin/settings";
@@ -285,7 +286,7 @@ export async function decideSocial(db: Db, actor: Actor, input: z.infer<typeof s
     ? await db.socialPost.findFirst({ where: { id: input.id, status: { in: ["PENDING", "PUBLISHED", "HIDDEN"] } }, select: { id: true, authorId: true, status: true, kind: true, caption: true } })
     : await db.socialPostComment.findFirst({ where: { id: input.id, status: { in: ["PUBLISHED", "HIDDEN"] } }, select: { id: true, authorId: true, status: true, postId: true, body: true } });
   if (!row) throw new HttpError(404, "not_found", "This content was already decided or deleted");
-  if (row.authorId === actor.id) throw new HttpError(403, "CONFLICT_OF_INTEREST", "Another moderator has to decide your own content");
+  if (row.authorId === actor.id && !decidesOwn(actor)) throw new HttpError(403, "CONFLICT_OF_INTEREST", "Another moderator has to decide your own content");
   const to = keep ? "PUBLISHED" : "REMOVED";
 
   await db.$transaction(async (t) => {
@@ -333,7 +334,7 @@ async function decideQa(db: Db, actor: Actor, input: z.infer<typeof socialDecisi
     ? await db.productQuestion.findFirst({ where: { id: input.id, status: { in: live } }, select: { id: true, authorId: true, status: true, body: true, product: { select: { id: true, slug: true, name: true, sellerId: true } } } })
     : await db.productAnswer.findFirst({ where: { id: input.id, status: { in: live } }, select: { id: true, authorId: true, status: true, body: true, questionId: true, question: { select: { authorId: true, product: { select: { slug: true, name: true } } } } } });
   if (!row) throw new HttpError(404, "not_found", "This content was already decided or deleted");
-  if (row.authorId === actor.id) throw new HttpError(403, "CONFLICT_OF_INTEREST", "Another moderator has to decide your own content");
+  if (row.authorId === actor.id && !decidesOwn(actor)) throw new HttpError(403, "CONFLICT_OF_INTEREST", "Another moderator has to decide your own content");
   const to = keep ? "PUBLISHED" : "REMOVED";
   const target = isQ ? { questionId: row.id } : { answerId: row.id };
   await db.$transaction(async (t) => {
