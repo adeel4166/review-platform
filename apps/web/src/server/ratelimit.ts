@@ -141,6 +141,9 @@ export const limitPhotoSearch = (ipHash: string) => enforce([
   closed({ key: "photofind:all:d", rule: rule(500, DAY) }),
 ]);
 
+/** Admin trending refresh (scraping credits): 30 list pages per hour per admin. */
+export const limitTrendingRefresh = (userId: string) => enforce([closed({ key: `trending:u:h:${userId}`, rule: rule(30, HOUR) })]);
+
 /** Proof creations: 5 per user per day. */
 export const limitProofCreate = (userId: string) => enforce([{ key: `proof:u:d:${userId}`, rule: rule(5, DAY) }]);
 

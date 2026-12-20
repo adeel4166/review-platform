@@ -53,11 +53,12 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * Admin bulk import: paste ASINs or Amazon links, check each product's details, edit what is wrong, then publish the good ones
  * under one seller. Works one product per request (two at a time), so a long list never hits a request timeout.
  */
-export function BulkImport({ sellers }: { sellers: { id: string; name: string; status: string }[] }) {
+export function BulkImport({ sellers, initialText = "" }: { sellers: { id: string; name: string; status: string }[]; initialText?: string }) {
   const [sellerId, setSellerId] = useState(sellers[0]?.id ?? "");
   const [marketplace, setMarketplace] = useState<MarketplaceCode>("US");
-  const [text, setText] = useState("");
-  const [rows, setRows] = useState<Row[]>([]);
+  const [text, setText] = useState(initialText);
+  // Products picked on the Trending page arrive already listed: the admin only has to press "Fetch".
+  const [rows, setRows] = useState<Row[]>(() => parseBulkList(initialText, "US").entries.map((e) => ({ key: e.key, input: e.input, state: "queued", selected: false, name: "", category: "" })));
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState<"fetch" | "publish" | null>(null);
   const stop = useRef(false);

@@ -231,6 +231,7 @@ export const en = {
   "staff.nav.enforcement": "Enforcement",
   "staff.nav.productImport": "Product import",
   "staff.nav.bulkImport": "Bulk import",
+  "staff.nav.trending": "Trending",
   "staff.nav.affiliate": "Affiliate tags",
   "studio.brand": "Seller Studio",
   "studio.switch": "All businesses",

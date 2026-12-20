@@ -255,6 +255,7 @@ export const de: Messages = {
   "staff.nav.enforcement": "Durchsetzung",
   "staff.nav.productImport": "Produktimport",
   "staff.nav.bulkImport": "Massenimport",
+  "staff.nav.trending": "Trends",
   "staff.nav.affiliate": "Affiliate-Tags",
   "studio.brand": "Verkäuferbereich",
   "studio.switch": "Alle Unternehmen",

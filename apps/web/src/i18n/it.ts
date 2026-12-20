@@ -255,6 +255,7 @@ export const it: Messages = {
   "staff.nav.enforcement": "Sanzioni",
   "staff.nav.productImport": "Importazione prodotti",
   "staff.nav.bulkImport": "Importazione di massa",
+  "staff.nav.trending": "Tendenze",
   "staff.nav.affiliate": "Tag di affiliazione",
   "studio.brand": "Area venditore",
   "studio.switch": "Tutte le attività",

@@ -2168,6 +2168,26 @@ model SiteSetting {
   @@map("site_settings")
 }
 
+/// Amazon best-seller / movers lists, admin-only: a shortlist for bulk import. Never shown to shoppers.
+model TrendingProduct {
+  id            String   @id @default(cuid())
+  marketplace   String   @db.VarChar(8)
+  listType      String   @db.VarChar(16)
+  categoryKey   String   @db.VarChar(64)
+  externalId    String   @db.VarChar(16)
+  title         String   @db.VarChar(300)
+  price         String?  @db.VarChar(40)
+  rating        Float?
+  imageUrl      String?  @db.VarChar(500)
+  rankPosition  Int
+  previousRank  Int?
+  firstSeenAt   DateTime @default(now()) @db.DateTime(3)
+  lastScrapedAt DateTime @db.DateTime(3)
+
+  @@unique([marketplace, listType, categoryKey, externalId])
+  @@map("trending_products")
+}
+
 /// Admin broadcast: fanned out as SYSTEM_ANNOUNCEMENT notifications (in-app + push by the worker).
 model Announcement {
   id          String   @id @default(cuid())
