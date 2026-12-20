@@ -11,7 +11,7 @@ export default async function VerifyEmailPage({ searchParams }: { searchParams: 
   const t = await getT();
   const raw = (await searchParams).token;
   return (
-    <main className="mx-auto my-8 max-w-md rounded-xl border border-border bg-surface p-6 shadow-lg md:my-16 md:p-8">
+    <main className="mx-auto my-8 max-w-md rounded-[26px] bg-surface p-6 shadow-lg md:my-16 md:p-8">
       <h1 className="text-2xl font-bold leading-tight md:text-3xl">{t("verify.title")}</h1>
       <VerifyEmailForm token={typeof raw === "string" ? raw : ""} />
     </main>

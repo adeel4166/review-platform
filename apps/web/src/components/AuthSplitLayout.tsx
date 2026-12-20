@@ -27,11 +27,11 @@ export async function AuthSplitLayout({
 }) {
   const t = await getT();
   return (
-    <section className="grid min-h-dvh w-full overflow-hidden lg:grid-cols-2">
+    <section className="grid min-h-dvh w-full gap-0 bg-bg lg:grid-cols-2 lg:p-3">
       {/* Left visual panel */}
-      <div className="relative hidden min-h-[600px] overflow-hidden bg-bg-inverse lg:flex lg:flex-col lg:justify-between">
+      <div className="relative hidden min-h-[600px] overflow-hidden rounded-[30px] bg-bg-inverse lg:flex lg:flex-col lg:justify-between">
         <img src={imageSrc} alt={imageAlt} className="absolute inset-0 h-full w-full object-cover object-center" />
-        <div aria-hidden="true" className="absolute inset-0 bg-[rgb(35_37_38/0.6)]" />
+        <div aria-hidden="true" className="absolute inset-0 bg-[rgb(10_14_24/0.3)]" />
 
         <div className="relative z-10 p-10">
           <Link href="/" aria-label={t("brand.home", { name: t("app.name") })} className="inline-flex">
@@ -39,19 +39,21 @@ export async function AuthSplitLayout({
           </Link>
         </div>
 
-        <div className="relative z-10 px-10 pb-14 xl:px-14">
-          <p className="max-w-[90%] text-[clamp(1.8rem,3.2vw,2.8rem)] font-bold leading-[1.15] text-white">
-            <span className="font-extrabold text-[#8fb6ff]">{accentLine}</span>
-            <span className="block">{headlineLines[0]}</span>
-            <span className="block">{headlineLines[1]}</span>
-          </p>
-          {subline && <p className="mt-4 max-w-md text-[0.95rem] leading-relaxed text-white/80">{subline}</p>}
+        <div className="relative z-10 p-5">
+          <div className="liquid liquid-dark rounded-[30px] p-6 xl:p-7">
+            <p className="text-[clamp(1.6rem,2.6vw,2.2rem)] font-bold leading-[1.15] text-white">
+              <span className="font-extrabold text-[#8fb6ff]">{accentLine}</span>
+              <span className="block">{headlineLines[0]}</span>
+              <span className="block">{headlineLines[1]}</span>
+            </p>
+            {subline && <p className="mt-3 max-w-md text-[0.95rem] leading-relaxed text-white/80">{subline}</p>}
+          </div>
         </div>
       </div>
 
       {/* Right form panel */}
-      <div className="flex flex-col justify-center bg-surface px-5 py-10 sm:px-10 lg:px-12 lg:py-16">
-        <div className="relative mb-8 h-40 overflow-hidden rounded-lg bg-bg-inverse lg:hidden">
+      <div className="flex flex-col justify-center bg-bg px-5 py-10 sm:px-10 lg:px-12 lg:py-16">
+        <div className="relative mb-8 h-40 overflow-hidden rounded-[26px] bg-bg-inverse lg:hidden">
           <img src={imageSrc} alt={imageAlt} className="h-full w-full object-cover object-center" />
           <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-bg-inverse/85 via-bg-inverse/30 to-transparent" />
           <Link href="/" aria-label={t("brand.home", { name: t("app.name") })} className="absolute start-4 top-4 inline-flex">

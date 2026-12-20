@@ -15,7 +15,7 @@ export default async function BusinessPricingPage() {
     t("pages.pricing.free.f1"), t("pages.pricing.free.f2"), t("pages.pricing.free.f3"), t("pages.pricing.free.f4"), t("pages.pricing.free.f5"),
     t("pages.pricing.pro.f2"), t("pages.pricing.pro.f3"), t("pages.pricing.pro.f4"), t("pages.pricing.pro.f5"),
   ];
-  const col = "rounded-xl border border-border bg-surface p-6";
+  const col = "rounded-[26px] bg-surface shadow-sm p-6";
   return (
     <main className="mx-auto max-w-[920px] px-4 py-8 md:px-6 md:py-12">
       <h1 className="text-3xl font-bold tracking-tight text-text">{t("pages.pricing.title")}</h1>

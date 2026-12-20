@@ -162,7 +162,7 @@ export default async function SearchPage({
                   <li key={u.id}>
                     <Link
                       href={`/u/${u.handle}`}
-                      className="flex items-center gap-3 rounded-xl border border-border bg-surface p-3.5 transition-all hover:border-primary hover:shadow-xs"
+                      className="flex items-center gap-3 rounded-[26px] bg-surface shadow-sm p-3.5 transition-all hover:shadow-md"
                     >
                       <Avatar name={u.displayName} src={resolveThumb(cloud, u.avatarKey, false)} size="md" />
                       <div className="min-w-0 flex-1">
@@ -232,7 +232,7 @@ export default async function SearchPage({
                   <li key={p.id}>
                     <Link
                       href={`/products/${p.slug}`}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface p-3.5 transition-all hover:border-primary hover:shadow-xs"
+                      className="flex items-center justify-between gap-3 rounded-[26px] bg-surface shadow-sm p-3.5 transition-all hover:shadow-md"
                     >
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold text-text">{p.name}</p>
@@ -261,7 +261,7 @@ export default async function SearchPage({
                   <li key={r.id}>
                     <Link
                       href={`/products/${r.product.slug}#rv-${r.id}`}
-                      className="block rounded-xl border border-border bg-surface p-3.5 transition-all hover:border-primary hover:shadow-xs"
+                      className="block rounded-[26px] bg-surface shadow-sm p-3.5 transition-all hover:shadow-md"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="truncate text-xs font-semibold text-text-muted">@{r.author.handle} · {r.product.name}</span>

@@ -7,7 +7,7 @@ import { AlertCircle, Eye, EyeOff } from "lucide-react";
 import { useT } from "@/i18n/client";
 
 const MIN_PASSWORD = 10;
-const field = "mt-2 block h-12 w-full rounded-md border border-transparent bg-bg px-4 text-[0.9rem] text-text transition-shadow placeholder:text-text-muted/80 focus:outline-hidden focus:ring-2 focus:ring-primary motion-reduce:transition-none";
+const field = "mt-2 block h-12 w-full rounded-[18px] border border-transparent bg-surface px-4 text-[0.9rem] text-text transition-shadow placeholder:text-text-muted/80 focus:outline-hidden focus:ring-2 focus:ring-primary motion-reduce:transition-none";
 const button = "inline-flex h-12 w-full items-center justify-center rounded-md bg-primary px-4 text-[0.95rem] font-bold text-on-primary transition-[background-color,box-shadow,transform] hover:-translate-y-px hover:bg-primary-hover hover:shadow-glow focus-visible:ring-2 focus-visible:ring-focus outline-hidden motion-reduce:transition-none motion-reduce:hover:translate-y-0";
 
 type Errors = Partial<Record<"email" | "password" | "displayName" | "handle" | "terms", string>>;

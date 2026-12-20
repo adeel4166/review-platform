@@ -16,7 +16,7 @@ export function CaseDetailView({ detail, onDecided, onConflict, viewerId, selfAl
   const own = !!viewerId && detail.review?.authorId === viewerId;
   const open = detail.state === "NEEDS_HUMAN" && (!own || selfAllowed);
   return (
-    <section aria-labelledby={`detail-${detail.id}`} className="rounded-lg border border-border bg-surface p-4">
+    <section aria-labelledby={`detail-${detail.id}`} className="rounded-[26px] bg-surface shadow-sm p-4">
       <h2 id={`detail-${detail.id}`} className="text-lg font-semibold">{detail.state === "NEEDS_HUMAN" ? t("mod.detail.heading") : t(`mod.state.${detail.state}` as MessageKey)}</h2>
       {detail.review ? (
         <>

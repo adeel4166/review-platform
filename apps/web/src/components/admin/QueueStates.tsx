@@ -13,7 +13,7 @@ export function QueueLoading({ label }: { label: string }) {
   );
 }
 export function QueueEmpty({ message }: { message: string }) {
-  return <EmptyState title={t("staff.queue.clear.title")} description={message} level={2} />;
+  return <EmptyState title={t("staff.queue.clear.title")} description={message} level={2} done />;
 }
 export function QueueError({ children }: { children: ReactNode }) {
   return <div role="alert" className="rounded-lg bg-danger-bg p-3 text-danger">{children}</div>;

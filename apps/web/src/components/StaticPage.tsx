@@ -6,7 +6,7 @@ export async function StaticPage({ title, intro, updated, children }: { title: s
   const t = await getT();
   return (
     <main className="mx-auto max-w-reading px-4 py-6 md:px-6 md:py-10">
-      <article className="rounded-xl border border-border bg-surface p-6 md:p-8">
+      <article className="rounded-[26px] bg-surface shadow-sm p-6 md:p-8">
         <h1 className="text-2xl font-bold leading-tight text-text md:text-3xl">{title}</h1>
         {updated && <p className="mt-1 text-xs text-text-muted">{t("staticPage.updated", { date: updated })}</p>}
         {intro && <p className="mt-3 text-text-muted">{intro}</p>}

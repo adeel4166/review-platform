@@ -15,7 +15,7 @@ interface Slot { assetId: string; uploadUrl: string; headers: Record<string, str
 type Incentive = "NONE" | "FREE_PRODUCT" | "DISCOUNT" | "PAYMENT" | "OTHER";
 
 const input = "block w-full rounded-xl border border-border bg-bg px-4 py-3 text-[0.95rem] text-text transition-colors placeholder:text-text-muted/70 hover:border-border-strong focus:border-primary focus:bg-surface focus:outline-hidden focus:ring-4 focus:ring-primary/15 aria-[invalid=true]:border-danger";
-const card = "rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-6";
+const card = "rounded-[26px] bg-surface shadow-sm p-5 sm:p-6";
 const step = "flex items-center gap-3 text-[1.05rem] font-bold text-text";
 const stepNo = "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-subtle text-sm font-bold text-on-primary-subtle";
 

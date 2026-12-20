@@ -182,7 +182,7 @@ export function BulkImport({ sellers, initialText = "" }: { sellers: { id: strin
       {rows.length > 0 && (
         <section className="space-y-3">
           {/* Stays in view while scrolling a long list. */}
-          <div className="sticky top-16 z-10 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface p-3 shadow-sm">
+          <div className="sticky top-16 z-10 flex flex-wrap items-center justify-between gap-3 rounded-[26px] bg-surface shadow-sm p-3">
             <p className="text-sm text-text">
               {rows.length} total · <b>{count("ready")}</b> ready · <b>{count("published")}</b> published · <b>{count("failed") + count("publish_failed")}</b> failed
             </p>

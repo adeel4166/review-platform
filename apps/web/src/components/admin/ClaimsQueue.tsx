@@ -88,7 +88,7 @@ export function ClaimsQueue() {
         )}
         {items?.length === 0 && <EmptyState title={t("staff.queue.clear.title")} description={t("admin.claims.empty")} level={2} />}
         {items && items.length > 0 && (
-          <div className="overflow-x-auto rounded-lg border border-border bg-surface" role="region" aria-label={t("admin.claims.caption")} tabIndex={0}>
+          <div className="overflow-x-auto rounded-[26px] bg-surface shadow-sm" role="region" aria-label={t("admin.claims.caption")} tabIndex={0}>
             <table className="w-full text-left text-sm">
               <caption className="sr-only">{t("admin.claims.caption")}</caption>
               <thead><tr>

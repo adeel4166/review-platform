@@ -79,7 +79,7 @@ export function PaddlePlanButtons({ sellerId, enabled }: { sellerId: string; ena
     <div className="space-y-3">
       <div className="grid gap-4 sm:grid-cols-2">
         {(["MONTHLY", "YEARLY"] as const).map((p) => (
-          <section key={p} className={`rounded-xl border border-border bg-surface p-5 ${p === "YEARLY" ? "ring-2 ring-primary" : ""}`}>
+          <section key={p} className={`rounded-[26px] bg-surface shadow-sm p-5 ${p === "YEARLY" ? "ring-2 ring-primary" : ""}`}>
             <h3 className="text-base font-bold text-text">{t(p === "MONTHLY" ? "billing.monthly" : "billing.yearly")}</h3>
             <p className="mt-1 text-2xl font-bold text-text">{t(p === "MONTHLY" ? "billing.monthly.price" : "billing.yearly.price")}</p>
             {p === "YEARLY" && <p className="text-xs font-semibold text-success">{t("billing.yearly.save")}</p>}

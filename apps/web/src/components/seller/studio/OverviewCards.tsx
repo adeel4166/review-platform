@@ -4,7 +4,7 @@ import { getT } from "@/i18n/server";
 import type { MessageKey } from "@/i18n/en";
 import { attentionCounts, buildChecklist, type ChecklistFacts, type StepKey } from "@/server/seller-checklist";
 
-const card = "rounded-lg bg-surface p-5 shadow-sm";
+const card = "rounded-[26px] bg-surface p-5 shadow-sm";
 
 /** Where each setup step is done. */
 const hrefFor = (id: string, k: StepKey): string => ({

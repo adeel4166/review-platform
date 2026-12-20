@@ -22,7 +22,7 @@ export interface BuyerVerdictData {
   fetchedAt: string;
 }
 
-const tone = { BUY: "bg-success-bg text-success", CONSIDER: "bg-warning-bg text-warning", AVOID: "bg-danger-bg text-danger" } as const;
+const tone = { BUY: "text-success", CONSIDER: "text-warning", AVOID: "text-danger" } as const;
 
 /**
  * "What Amazon buyers say": the marketplace rating snapshot and the AI buyer verdict built from those reviews at import.
@@ -34,14 +34,14 @@ export function BuyerVerdictCard({ data }: { data: BuyerVerdictData | null | und
   const i = data.insight;
   const date = data.fetchedAt.slice(0, 10);
   return (
-    <section aria-labelledby="bv-h" data-testid="buyer-verdict" className="mt-6 rounded-lg bg-surface p-4 shadow-sm first:mt-0 md:p-6">
+    <section aria-labelledby="bv-h" data-testid="buyer-verdict" className="mt-6 rounded-[26px] bg-surface p-5 shadow-sm first:mt-0 md:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="bv-h" className="text-xl font-semibold">{t("bv.title", { source: data.source })}</h2>
+        <h2 id="bv-h" className="text-base font-semibold text-text-muted">{t("bv.title", { source: data.source })}</h2>
       </div>
       {i && (
         <div className="mt-3 flex items-center gap-4">
           <VerdictDial score={i.score} className="h-20 w-20 text-2xl" />
-          <span className={`rounded-full px-4 py-1.5 text-base font-bold ${tone[i.verdict]}`}>{t(`bv.verdict.${i.verdict}` as MessageKey)} · {i.score}/10</span>
+          <span className={`text-[1.65rem] font-bold leading-tight tracking-tight ${tone[i.verdict]}`}>{t(`bv.verdict.${i.verdict}` as MessageKey)} · {i.score}/10</span>
         </div>
       )}
 
@@ -81,7 +81,7 @@ export function BuyerVerdictCard({ data }: { data: BuyerVerdictData | null | und
             </div>
           )}
           {i.details && (
-            <div className="rounded-md border border-border p-3">
+            <div className="rounded-[18px] bg-bg p-4">
               <p className="text-xs font-semibold text-text-muted">{t("bv.details.note")}</p>
               <div className="mt-2 grid gap-4 sm:grid-cols-2">
                 {i.details.good.length > 0 && (

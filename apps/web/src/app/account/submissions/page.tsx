@@ -51,7 +51,7 @@ export default async function SubmissionsPage({ searchParams }: { searchParams: 
           <p>{t("pages.submissions.media.sent", { kind: t(`pages.submissions.media.kind.${sentKind}`).toLowerCase() })}</p>
         </div>
       )}
-      <section aria-labelledby="my-reviews-h" className="mb-6 rounded-xl border border-border bg-surface p-5 sm:p-6">
+      <section aria-labelledby="my-reviews-h" className="mb-6 rounded-[26px] bg-surface shadow-sm p-5 sm:p-6">
         <h1 id="my-reviews-h" className="text-xl font-bold tracking-tight text-text">{t("pages.submissions.myReviews")}</h1>
         {reviews.length === 0 ? (
           <p className="mt-4 text-sm text-text-muted">{t("pages.submissions.empty")} <Link href="/products" className="font-semibold text-link hover:underline">{t("pages.submissions.findProduct")}</Link></p>
@@ -95,7 +95,7 @@ export default async function SubmissionsPage({ searchParams }: { searchParams: 
         )}
       </section>
 
-      <div className="rounded-xl border border-border bg-surface p-5 sm:p-6">
+      <div className="rounded-[26px] bg-surface shadow-sm p-5 sm:p-6">
         <h2 className="text-lg font-bold tracking-tight text-text">{t("submissions.h1")}</h2>
         <p className="mt-1 text-xs text-text-muted">{t("pages.submissions.decisionsIntro")}</p>
         {items.length === 0 ? (

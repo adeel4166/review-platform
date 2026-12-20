@@ -52,7 +52,7 @@ export function StaffApprovals({ staffId }: { staffId: string }) {
       {!items ? <QueueLoading label={t("mod.loading")} /> : items.length === 0 ? <QueueEmpty message={t("ap4.empty")} /> : (
         <ul className="mt-2 space-y-3">
           {items.map((r) => (
-            <li key={r.id} className="rounded-lg border border-border bg-surface p-3" data-testid="approval-row">
+            <li key={r.id} className="rounded-[26px] bg-surface shadow-sm p-3" data-testid="approval-row">
               <p className="font-semibold">{t(`ap4.kind.${r.kind}` as MessageKey)}</p>
               <p className="text-sm text-text-muted">{t("ap4.target", { target: r.targetKey, date: dateText(r.expiresAt) })}</p>
               {r.requestedById === staffId ? <p>{t("ap4.yours")}</p> : (

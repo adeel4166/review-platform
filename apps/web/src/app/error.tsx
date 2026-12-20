@@ -10,7 +10,7 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
   useEffect(() => { h.current?.focus(); }, []);
   return (
     <main className="mx-auto max-w-2xl px-4 py-12">
-      <div role="alert" className="rounded-lg border border-border bg-surface p-6">
+      <div role="alert" className="rounded-[26px] bg-surface shadow-sm p-6">
         <h1 ref={h} tabIndex={-1} className="text-2xl font-semibold">{t("state.error.title")}</h1>
         <p className="mt-2 text-text-muted">{t("state.error.body")}</p>
         {error.digest && <p className="mt-2 text-xs text-text-muted">{t("pages.error.reference")} <span className="font-mono">{error.digest}</span></p>}

@@ -104,7 +104,7 @@ export function ModerationDashboard({ viewerId, selfAllowed }: { viewerId?: stri
           </div>
           <details className="mt-2 text-sm">
             <summary className="cursor-pointer py-2 font-semibold text-link">{t("mod.filter.more")}</summary>
-            <form className="grid gap-3 rounded-lg border border-border bg-surface p-3 sm:grid-cols-3" onSubmit={(e) => e.preventDefault()}>
+            <form className="grid gap-3 rounded-[26px] bg-surface shadow-sm p-3 sm:grid-cols-3" onSubmit={(e) => e.preventDefault()}>
               <div>
                 <label htmlFor="f-min" className="font-medium">{t("mod.filter.minScore")}</label>
                 <input id="f-min" inputMode="decimal" className={input} value={filters.minScore} onChange={(e) => set({ minScore: e.target.value })} />

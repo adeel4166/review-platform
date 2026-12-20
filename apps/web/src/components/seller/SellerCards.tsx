@@ -24,7 +24,7 @@ export async function SellerPicker({ sellers }: { sellers: SellerPick[] }) {
     <>
       <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {sellers.map((x) => (
-          <li key={x.id} className="rounded-lg border border-border bg-surface p-4">
+          <li key={x.id} className="rounded-[26px] bg-surface shadow-sm p-4">
             <div className="flex items-center gap-3">
               <Avatar name={x.name} />
               <div className="min-w-0">
@@ -43,7 +43,7 @@ export async function SellerPicker({ sellers }: { sellers: SellerPick[] }) {
 
 export function SectionCard({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
-    <section aria-labelledby={id} className="mt-6 rounded-lg border border-border bg-surface p-4 sm:p-5">
+    <section aria-labelledby={id} className="mt-6 rounded-[26px] bg-surface shadow-sm p-4 sm:p-5">
       <h2 id={id} className="text-lg font-semibold">{title}</h2>
       {children}
     </section>

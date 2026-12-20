@@ -38,7 +38,7 @@ export default async function OwnProfilePage() {
 
       <div className="grid gap-6 md:grid-cols-[260px_1fr] md:items-start">
         {/* Instagram-style Settings Menu */}
-        <aside aria-label={t("pages.profile.settingsLabel")} className="overflow-hidden rounded-xl border border-border bg-surface">
+        <aside aria-label={t("pages.profile.settingsLabel")} className="overflow-hidden rounded-[26px] bg-surface shadow-sm">
           <div className="flex items-center gap-3 border-b border-border px-4 py-3.5">
             <Avatar name={p.displayName} size="sm" />
             <div className="min-w-0">
@@ -98,7 +98,7 @@ export default async function OwnProfilePage() {
         </aside>
 
         {/* Edit Profile Card */}
-        <section className="rounded-xl border border-border bg-surface p-6">
+        <section className="rounded-[26px] bg-surface shadow-sm p-6">
           <h1 className="text-xl font-bold tracking-tight text-text">{t("profile.edit.h1")}</h1>
           <ProfileEditor initial={p} />
         </section>

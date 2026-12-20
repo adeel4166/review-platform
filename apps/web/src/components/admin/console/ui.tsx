@@ -14,7 +14,7 @@ export function Page({ title, intro, actions, children }: { title: string; intro
     <main className="space-y-5 px-4 py-6 md:px-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-xl font-bold tracking-tight text-text">{title}</h1>
+          <h1 className="text-[1.75rem] font-bold tracking-tight text-text">{title}</h1>
           {intro && <p className="mt-1 max-w-3xl text-sm text-text-muted">{intro}</p>}
         </div>
         {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -26,10 +26,10 @@ export function Page({ title, intro, actions, children }: { title: string; intro
 
 export function Card({ title, actions, children, className = "" }: { title?: string; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-lg bg-surface p-4 shadow-sm md:p-5 ${className}`}>
+    <section className={`rounded-[26px] bg-surface p-5 shadow-sm md:p-6 ${className}`}>
       {(title || actions) && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          {title && <h2 className="text-sm font-bold uppercase tracking-wide text-text-muted">{title}</h2>}
+          {title && <h2 className="text-base font-bold text-text">{title}</h2>}
           {actions}
         </div>
       )}
@@ -42,12 +42,12 @@ export function Stat({ label, value, hint, href, tone }: { label: string; value:
   const color = tone === "danger" ? "text-danger" : tone === "success" ? "text-success" : tone === "warning" ? "text-warning" : "text-text";
   const body = (
     <>
-      <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">{label}</p>
-      <p className={`mt-1 text-2xl font-bold tabular-nums ${color}`}>{value}</p>
+      <p className="text-sm text-text-muted">{label}</p>
+      <p className={`mt-1 text-[2rem] font-bold leading-tight tabular-nums ${color}`}>{value}</p>
       {hint && <p className="mt-0.5 text-xs text-text-muted">{hint}</p>}
     </>
   );
-  const cls = "block rounded-lg bg-surface p-4 shadow-sm";
+  const cls = "block rounded-[26px] bg-surface p-5 shadow-sm";
   return href ? <Link href={href} className={`${cls} transition-colors hover:bg-bg-subtle`}>{body}</Link> : <div className={cls}>{body}</div>;
 }
 
@@ -63,10 +63,10 @@ export function Pill({ children, tone }: { children: string; tone?: string }) {
 /** Plain table with sticky header; `head` are column titles. Rows are passed as <tr> children. */
 export function Table({ head, children, empty }: { head: string[]; children: ReactNode; empty?: boolean }) {
   return (
-    <div className="overflow-x-auto rounded-lg bg-surface shadow-sm">
+    <div className="overflow-x-auto rounded-[26px] bg-surface p-2 shadow-sm">
       <table className="w-full min-w-[640px] text-left text-sm">
-        <thead className="border-b border-border bg-bg-subtle text-xs uppercase tracking-wide text-text-muted">
-          <tr>{head.map((h) => <th key={h} scope="col" className="px-3 py-2 font-semibold">{h}</th>)}</tr>
+        <thead className="text-sm text-text-muted">
+          <tr>{head.map((h) => <th key={h} scope="col" className="px-4 py-3 font-semibold">{h}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-border">{children}</tbody>
       </table>
@@ -74,19 +74,19 @@ export function Table({ head, children, empty }: { head: string[]; children: Rea
     </div>
   );
 }
-export const td = "px-3 py-2 align-top";
+export const td = "px-4 py-3 align-top";
 
 /** GET filter bar: inputs keep their values via defaultValue; submitting resets to page 1. */
 export function Filters({ action, children }: { action: string; children: ReactNode }) {
   return (
-    <form action={action} method="get" className="flex flex-wrap items-end gap-2 rounded-lg bg-surface p-3 shadow-sm">
+    <form action={action} method="get" className="flex flex-wrap items-end gap-2 rounded-[26px] bg-surface p-4 shadow-sm">
       {children}
       <button type="submit" className="inline-flex h-9 items-center rounded-full bg-primary px-4 text-xs font-semibold text-on-primary">Apply</button>
       <Link href={action} className="inline-flex h-9 items-center rounded-full px-3 text-xs font-semibold text-link">Reset</Link>
     </form>
   );
 }
-export const input = "h-9 rounded-md border border-border bg-bg px-3 text-sm text-text focus:outline-hidden focus:ring-2 focus:ring-primary";
+export const input = "h-10 rounded-full border border-border bg-bg px-4 text-sm text-text focus:outline-hidden focus:ring-2 focus:ring-primary";
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="flex flex-col gap-1 text-xs font-semibold text-text-muted">{label}{children}</label>;
 }
@@ -112,10 +112,10 @@ export function Pager({ path, params, page, pageSize, total }: { path: string; p
 /** Tabs as links (?tab=…) so each view is shareable and works without JS. */
 export function Tabs({ path, current, tabs }: { path: string; current: string; tabs: [string, string, number?][] }) {
   return (
-    <nav aria-label="Sections" className="flex flex-wrap gap-1 rounded-lg bg-surface p-1 shadow-sm">
+    <nav aria-label="Sections" className="flex flex-wrap gap-1 rounded-full bg-surface p-1 shadow-sm">
       {tabs.map(([key, label, count]) => (
         <Link key={key} href={`${path}?tab=${key}`} aria-current={current === key ? "page" : undefined}
-          className={`inline-flex h-9 items-center gap-2 rounded-md px-3 text-sm ${current === key ? "bg-primary-subtle font-semibold text-text" : "text-text-muted hover:bg-bg-subtle"}`}>
+          className={`inline-flex h-9 items-center gap-2 rounded-full px-4 text-sm ${current === key ? "bg-[var(--liquid-on)] font-semibold text-text shadow-sm" : "text-text-muted hover:bg-bg-subtle"}`}>
           {label}{count !== undefined && <span className="rounded-full bg-bg-subtle px-1.5 text-[11px] tabular-nums">{count}</span>}
         </Link>
       ))}

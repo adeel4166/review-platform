@@ -22,7 +22,7 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
     <main className="mx-auto max-w-[560px] px-4 py-6 md:py-10">
       <h1 className="text-2xl font-bold tracking-tight text-text">{t("welcome.title")}</h1>
       <p className="mt-1 text-sm text-text-muted">{t("welcome.intro")}</p>
-      <section aria-label={t("welcome.photos")} className="mt-6 overflow-hidden rounded-xl border border-border bg-surface">
+      <section aria-label={t("welcome.photos")} className="mt-6 overflow-hidden rounded-[26px] bg-surface shadow-sm">
         <ProfileCoverBanner initialUrl={o.coverUrl} isOwn />
         <div className="-mt-10 flex justify-center pb-3">
           <ProfileAvatarUploader name={o.displayName} initialUrl={o.avatarUrl} isOwn />
