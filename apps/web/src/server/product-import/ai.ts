@@ -80,10 +80,10 @@ class ProviderError extends Error {
   }
 }
 
-async function callGemini(key: string, model: string, prompt: { system: string; user: string }, fetchImpl: typeof fetch): Promise<string | null> {
+async function callGemini(key: string, model: string, prompt: { system: string; user: string }, fetchImpl: typeof fetch, timeoutMs: number): Promise<string | null> {
   const res = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method: "POST",
-    signal: AbortSignal.timeout(25_000),
+    signal: AbortSignal.timeout(timeoutMs),
     headers: { "Content-Type": "application/json", "x-goog-api-key": key }, // header, never the URL: keys stay out of logs
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: prompt.system }] },
@@ -94,6 +94,19 @@ async function callGemini(key: string, model: string, prompt: { system: string; 
   if (!res.ok) throw new ProviderError(res.status);
   const body = (await res.json().catch(() => null)) as { candidates?: { content?: { parts?: { text?: string }[] } }[] } | null;
   return body?.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? null;
+}
+
+/** Google often answers "high demand" or very slowly for one model: a busy or slow call is tried once more on the light model. */
+const GEMINI_BACKUP_MODEL = "gemini-flash-lite-latest";
+async function callGeminiWithBackup(key: string, env: Record<string, string | undefined>, prompt: { system: string; user: string }, fetchImpl: typeof fetch): Promise<string | null> {
+  const first = env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+  try {
+    return await callGemini(key, first, prompt, fetchImpl, 20_000);
+  } catch (e) {
+    const status = e instanceof ProviderError ? e.status : 0;
+    if (first === GEMINI_BACKUP_MODEL || (status && status !== 429 && status !== 404 && status < 500)) throw e;
+    return callGemini(key, GEMINI_BACKUP_MODEL, prompt, fetchImpl, 15_000);
+  }
 }
 
 async function callGroq(key: string, model: string, prompt: { system: string; user: string }, fetchImpl: typeof fetch): Promise<string | null> {
@@ -133,7 +146,7 @@ export async function generateListing(p: AmazonProductData, opts: AiOptions): Pr
   const geminiKey = env.GEMINI_API_KEY?.trim();
   if (geminiKey && opts.geminiAllowed) {
     try {
-      const listing = parseAiListing(await callGemini(geminiKey, env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL, prompt, fetchImpl));
+      const listing = parseAiListing(await callGeminiWithBackup(geminiKey, env, prompt, fetchImpl));
       if (listing) return { provider: "GEMINI", listing };
     } catch (e) {
       console.warn("product-import: gemini unavailable, falling back to groq", e instanceof ProviderError ? e.status : e instanceof Error ? e.name : "error");
@@ -165,7 +178,7 @@ export async function generateJsonText(prompt: { system: string; user: string },
   const geminiKey = env.GEMINI_API_KEY?.trim();
   if (geminiKey && opts.geminiAllowed) {
     try {
-      const text = await callGemini(geminiKey, env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL, prompt, fetchImpl);
+      const text = await callGeminiWithBackup(geminiKey, env, prompt, fetchImpl);
       if (text) return { provider: "GEMINI", text };
     } catch (e) {
       console.warn("ai: gemini unavailable, falling back to groq", e instanceof ProviderError ? e.status : e instanceof Error ? e.name : "error");

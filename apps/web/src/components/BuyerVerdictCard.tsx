@@ -13,6 +13,8 @@ export interface BuyerVerdictData {
   insight: {
     verdict: "BUY" | "CONSIDER" | "AVOID"; score: number; summary: string; pros: string[]; cons: string[]; whoFor: string | null;
     confidence: "LOW" | "MEDIUM" | "HIGH"; reviewsRead: number; provider: "GEMINI" | "GROQ" | "RULES"; generatedAt: string;
+    /** Set when this platform's own reviews are blended into the score. */
+    platformReviews?: number;
   } | null;
   fetchedAt: string;
 }
@@ -71,7 +73,8 @@ export function BuyerVerdictCard({ data }: { data: BuyerVerdictData | null | und
             </div>
           )}
           {i.whoFor && <p className="text-sm"><span className="font-semibold">{t("bv.whoFor")}</span> {i.whoFor}</p>}
-          <p className="text-xs text-text-muted">{t(`bv.confidence.${i.confidence}` as MessageKey)}</p>
+          <p className="text-xs text-text-muted">{t(`bv.confidence.${i.confidence}` as MessageKey)}{i.confidence === "LOW" && ` ${t("bv.lowData")}`}</p>
+          {!!i.platformReviews && <p className="text-xs font-semibold text-text">{t("bv.blended", { count: i.platformReviews })}</p>}
         </div>
       )}
 

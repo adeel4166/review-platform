@@ -4,7 +4,7 @@ import type { Db } from "./db";
 import { loadProductImages } from "./product-images";
 import { HttpError } from "./http";
 import { publicPrice } from "./pricing";
-import { publicExternal } from "./product-import/insight";
+import { publicExternal, withPlatformReviews } from "./product-import/insight";
 import type { z } from "zod";
 import type { productListQuery } from "./validation";
 
@@ -49,7 +49,10 @@ export async function getProduct(db: Db, idOrSlug: string, images: ImageUrlResol
   if (!p) throw new HttpError(404, "not_found", "Product not found");
   const imgs = (await loadProductImages(db, [p.id], images)).get(p.id);
   const { purchaseUrl, externalSource, externalUrl, externalRating, externalRatingCount, externalHistogram, externalInsight, externalFetchedAt, ...rest } = p;
-  const external = publicExternal({ externalSource, externalUrl, externalRating, externalRatingCount, externalHistogram, externalInsight, externalFetchedAt });
+  const external = withPlatformReviews(
+    publicExternal({ externalSource, externalUrl, externalRating, externalRatingCount, externalHistogram, externalInsight, externalFetchedAt }),
+    p.ratingAverage === null ? null : Number(p.ratingAverage), p.ratingCount,
+  );
   return { ...rest, external, priceLabel: publicPrice({ priceLabel: p.priceLabel, purchaseUrl }), primaryImage: imgs?.primaryImage ?? null, gallery: imgs?.gallery ?? [], aiSummary: await loadAiSummary(db, p.id) };
 }
 

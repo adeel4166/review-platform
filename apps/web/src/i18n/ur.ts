@@ -2350,6 +2350,8 @@ export const ur: Messages = {
   "bv.footerAi": "{source} کے {count} ریویوز کا AI تجزیہ، {date} کو لیا گیا۔",
   "bv.footerRules": "{source} کی ریٹنگز پر مبنی، {date} کو لی گئیں۔",
   "bv.notSeller": "یہ پلیٹ فارم نے لکھا ہے، بیچنے والے نے نہیں۔",
+  "bv.lowData": "ابھی ڈیٹا کم ہے۔",
+  "bv.blended": "اسکور میں اس پلیٹ فارم کے {count} ریویوز شامل ہیں۔",
   "bv.sellerNote": "یہ ریٹنگ اور فیصلہ Amazon ریویوز سے ہے اور آپ کے پروڈکٹ صفحے پر دکھایا جائے گا۔ آپ اسے بدل نہیں سکتے۔",
   "sellerProducts.form.gtin": "بارکوڈ (GTIN / EAN / UPC، اختیاری)",
   "sellerProducts.form.mpn": "ماڈل نمبر (اختیاری)",

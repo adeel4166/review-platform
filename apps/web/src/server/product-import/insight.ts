@@ -222,6 +222,20 @@ export function snapshotData(s: ExternalSnapshot) {
   };
 }
 
+/**
+ * One buying score: the marketplace verdict blended with this platform's own published reviews. Their weight grows with their
+ * number (1 review ≈ 9%, 10 = 50%, 40 = 80%), so our buyers take over as they arrive. The verdict only changes when the
+ * score really moves (half a point or more).
+ */
+export function withPlatformReviews<T extends { insight: BuyerInsight | null }>(external: T | null, ratingAverage: number | null, ratingCount: number) {
+  const i = external?.insight;
+  if (!external || !i || ratingCount < 1 || ratingAverage === null || !(ratingAverage >= 1 && ratingAverage <= 5)) return external;
+  const weight = ratingCount / (ratingCount + 10);
+  const score = Math.round(((1 - weight) * i.score + weight * ((ratingAverage - 1) * 2.25 + 1)) * 10) / 10;
+  const verdict: Verdict = Math.abs(score - i.score) < 0.5 ? i.verdict : score >= 7.5 ? "BUY" : score < 5.5 ? "AVOID" : "CONSIDER";
+  return { ...external, insight: { ...i, score, verdict, platformReviews: ratingCount } };
+}
+
 /** Public DTO (product page, API, app). Null when the product has no imported rating. */
 export function publicExternal(p: { externalSource: string | null; externalUrl: string | null; externalRating: unknown; externalRatingCount: number | null; externalHistogram: unknown; externalInsight: unknown; externalFetchedAt: Date | null }) {
   if (!p.externalSource || !p.externalFetchedAt) return null;

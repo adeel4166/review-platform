@@ -1514,6 +1514,8 @@ export const en = {
   "bv.footerAi": "AI analysis of {count} {source} reviews, fetched {date}.",
   "bv.footerRules": "Based on {source} ratings, fetched {date}.",
   "bv.notSeller": "Written by the platform, not by the seller.",
+  "bv.lowData": "Little data so far, so treat this as a first impression.",
+  "bv.blended": "Score includes {count} review(s) from this platform.",
   "bv.sellerNote": "This rating and verdict come from Amazon reviews and are shown on your product page. You can't edit them.",
   "sellerProducts.form.gtin": "Barcode (GTIN / EAN / UPC, optional)",
   "sellerProducts.form.mpn": "Model number (optional)",

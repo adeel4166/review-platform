@@ -86,6 +86,7 @@ const ADMIN_ROUTES: AdminRoute[] = [
   { file: "affiliate-tags/route.ts", method: "PUT", withId: false },
   { file: "affiliate-tags/route.ts", method: "DELETE", withId: false },
   { file: "product-import/bulk/route.ts", method: "POST", withId: false },
+  { file: "products/[id]/insight/route.ts", method: "POST", withId: true },
   { file: "trending/route.ts", method: "GET", withId: false },
   { file: "trending/route.ts", method: "POST", withId: false },
   { file: "trending/categories/route.ts", method: "POST", withId: false },

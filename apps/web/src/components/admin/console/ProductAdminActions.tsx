@@ -11,6 +11,10 @@ export function ProductAdminActions({ product, categories }: { product: P; categ
   const [mode, setMode] = useState<"none" | "edit" | "merge" | "delete">("none");
   const [f, setF] = useState({ name: product.name, brandName: product.brandName ?? "", categoryId: product.categoryId, status: product.status, purchaseUrl: product.purchaseUrl ?? "", priceLabel: product.priceLabel ?? "", reason: "" });
   const [target, setTarget] = useState("");
+  async function recheck() {
+    const r = await run<{ verdict: string; score: number; provider: string; reviewsRead: number }>(`/api/admin/products/${product.id}/insight`, "POST", {});
+    if (r) setOk(r.provider === "RULES" ? `${r.verdict} ${r.score}/10 from the rating only (AI did not answer).` : `${r.verdict} ${r.score}/10, ${r.reviewsRead} review(s) read.`);
+  }
   async function save() {
     const body = {
       ...(f.name.trim() !== product.name ? { name: f.name.trim() } : {}),
@@ -38,6 +42,7 @@ export function ProductAdminActions({ product, categories }: { product: P; categ
       {dialog}
       {mode === "none" && (
         <div className="flex flex-wrap gap-2">
+          {product.purchaseUrl?.includes("amazon.") && <button type="button" disabled={busy} onClick={recheck} className={btnGhost}>{busy ? "Checking…" : "Check again"}</button>}
           <button type="button" onClick={() => setMode("edit")} className={btnGhost}>Edit</button>
           <button type="button" onClick={() => setMode("merge")} className={btnGhost}>Merge</button>
           <button type="button" onClick={() => setMode("delete")} className={btnGhost}>Delete</button>

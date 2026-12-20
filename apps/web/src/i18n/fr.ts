@@ -256,6 +256,8 @@ export const fr: Messages = {
   "staff.nav.productImport": "Import de produits",
   "staff.nav.bulkImport": "Import en masse",
   "staff.nav.trending": "Tendances",
+  "bv.lowData": "Peu de données pour l'instant : c'est une première impression.",
+  "bv.blended": "La note inclut {count} avis de cette plateforme.",
   "staff.nav.affiliate": "Tags d'affiliation",
   "studio.brand": "Espace vendeur",
   "studio.switch": "Toutes les entreprises",
