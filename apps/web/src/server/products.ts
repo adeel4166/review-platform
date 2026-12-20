@@ -4,6 +4,7 @@ import type { Db } from "./db";
 import { loadProductImages } from "./product-images";
 import { HttpError } from "./http";
 import { publicPrice } from "./pricing";
+import { storeName } from "./store-name";
 import { publicExternal, withPlatformReviews } from "./product-import/insight";
 import type { z } from "zod";
 import type { productListQuery } from "./validation";
@@ -37,7 +38,7 @@ export async function listProducts(db: Db, q: z.infer<typeof productListQuery>, 
   ]);
   // One batched lookup for every card: `primaryImage` is null until an image is approved and published (the UI shows its placeholder).
   const imgs = await loadProductImages(db, items.map((i) => i.id), images);
-  return { items: items.map(({ purchaseUrl, ...i }) => ({ ...i, priceLabel: publicPrice({ priceLabel: i.priceLabel, purchaseUrl }), primaryImage: imgs.get(i.id)?.primaryImage ?? null, gallery: imgs.get(i.id)?.gallery ?? [] })), page: q.page, pageSize: q.pageSize, total };
+  return { items: items.map(({ purchaseUrl, ...i }) => ({ ...i, priceLabel: publicPrice({ priceLabel: i.priceLabel, purchaseUrl }), store: storeName(purchaseUrl), primaryImage: imgs.get(i.id)?.primaryImage ?? null, gallery: imgs.get(i.id)?.gallery ?? [] })), page: q.page, pageSize: q.pageSize, total };
 }
 
 /** Accepts either the product id or its slug. `external` = Amazon rating + AI buyer verdict (server-set, read-only). */
@@ -73,5 +74,5 @@ export function sponsoredProductsWhere(now = systemClock.now(), categorySlug?: s
 export async function listSponsored(db: Db, categorySlug: string | undefined, images: ImageUrlResolver = {}) {
   const items = await db.product.findMany({ where: sponsoredProductsWhere(undefined, categorySlug), select: productSelect, orderBy: { sponsoredUntil: "desc" }, take: 2 });
   const imgs = await loadProductImages(db, items.map((i) => i.id), images);
-  return items.map(({ purchaseUrl, ...i }) => ({ ...i, priceLabel: publicPrice({ priceLabel: i.priceLabel, purchaseUrl }), primaryImage: imgs.get(i.id)?.primaryImage ?? null, gallery: imgs.get(i.id)?.gallery ?? [] }));
+  return items.map(({ purchaseUrl, ...i }) => ({ ...i, priceLabel: publicPrice({ priceLabel: i.priceLabel, purchaseUrl }), store: storeName(purchaseUrl), primaryImage: imgs.get(i.id)?.primaryImage ?? null, gallery: imgs.get(i.id)?.gallery ?? [] }));
 }

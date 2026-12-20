@@ -5,6 +5,7 @@ import { t as enT } from "@/i18n/en";
 import type { T } from "@/i18n/format";
 import { Stars } from "../Stars";
 import { SafeImage } from "./SafeImage";
+import { StoreBadge } from "./StoreBadge";
 
 export interface ProductImageData { url: string; width: number; height: number; alt: string }
 export interface ProductCardData {
@@ -16,6 +17,8 @@ export interface ProductCardData {
   /** Optional extra photos; the second one is revealed on hover (storefront "image swap"). */
   gallery?: ProductImageData[];
   priceLabel?: string | null;
+  /** Store the buy link goes to (Amazon, eBay, Walmart). */
+  store?: string | null;
 }
 
 /** Fixed-aspect box, so no layout shift. Letter fallback only when there is no published image. */
@@ -71,6 +74,7 @@ export function ProductCard({ product: p, extra, priority = false, rank, t = enT
         )}
         <div className="pointer-events-none absolute start-2.5 top-2.5 z-10 flex flex-col items-start gap-1.5">
           {rank !== undefined && <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold tabular-nums text-on-primary shadow-glow"><span className="sr-only">{t("home.trending.rank")} </span>#{rank}</span>}
+          {p.store && <StoreBadge store={p.store} />}
           {showVerified && (
             <span className="inline-flex items-center gap-1 rounded-full bg-surface/95 px-2 py-0.5 text-[0.7rem] font-bold text-success shadow-xs" data-testid="verified-rating">
               <BadgeCheck aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />{t("product.verifiedRating.short", { rating: vAvg.toFixed(1) })}

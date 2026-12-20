@@ -12,6 +12,7 @@ import { withPlatformReviews } from "@/server/product-import/insight";
 import { getStoreProduct, isAsin } from "@/server/find/item";
 import { BuyerVerdictCard } from "@/components/BuyerVerdictCard";
 import { getT } from "@/i18n/server";
+import { StoreBadge } from "@/components/ui/StoreBadge";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata() {
@@ -74,6 +75,7 @@ async function Item({ asin }: { asin: string }) {
           )}
         </div>
         <div className="min-w-0">
+          <StoreBadge store="Amazon" className="mb-2" />
           {p.brand && <p className="text-sm font-semibold text-text-muted">{p.brand}</p>}
           <h1 className="break-words text-xl font-bold leading-snug text-text md:text-2xl">{p.title}</h1>
           {p.rating !== null && <p className="mt-2 text-sm"><span className="text-star" aria-hidden="true">★</span> {p.rating.toFixed(1)}{p.ratingCount !== null && <span className="text-text-muted"> ({p.ratingCount.toLocaleString("en-US")})</span>}</p>}

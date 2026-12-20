@@ -7,6 +7,7 @@ import { hasAffiliateTag, withAffiliateTag } from "@/server/pricing";
 import { hashIp, ipOf, limitStoreSearch } from "@/server/ratelimit";
 import { filterItems, searchAmazon, SORTS, type Sort } from "@/server/find/store-search";
 import { getT } from "@/i18n/server";
+import { StoreBadge } from "@/components/ui/StoreBadge";
 import { systemClock } from "@rp/core";
 import type { MessageKey } from "@/i18n/en";
 
@@ -48,11 +49,12 @@ export async function StoreResults({ q, sort, minStars, maxPrice }: { q: string;
         {cards.map((i) => (
           <li key={i.asin} className="flex flex-col rounded-lg bg-surface p-3 shadow-sm">
             {/* Remote store image (allowed by the CSP); we do not copy it. */}
-            <Link href={`/find/${i.asin}`} prefetch={false} tabIndex={-1} aria-hidden="true">
+            <Link href={`/find/${i.asin}`} prefetch={false} tabIndex={-1} aria-hidden="true" className="relative block">
+              <StoreBadge store="Amazon" className="absolute left-2 top-2" />
               {i.image ? <img src={i.image} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-40 w-full rounded-md bg-white object-contain" /> : <span className="block h-40 rounded-md bg-bg-subtle" />}
             </Link>
             <span className="mt-2 flex flex-wrap items-center gap-1.5 text-xs font-semibold text-text-muted">
-              Amazon
+              <span className="sr-only">Amazon</span>
               {i.bestSeller && <span className="rounded-full bg-warning-bg px-2 py-0.5 text-warning">{t("find.results.best")}</span>}
             </span>
             <h3 className="mt-1 line-clamp-3 text-sm text-text"><Link href={`/find/${i.asin}`} prefetch={false} className="hover:text-link">{i.title}</Link></h3>
