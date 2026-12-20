@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Scale, Search, ShieldCheck } from "lucide-react";
+import { Camera, Scale, Search, ShieldCheck } from "lucide-react";
 import { db } from "@/server/db";
 import { getImageResolver } from "@/server/storage";
 import { listProducts } from "@/server/products";
@@ -56,6 +56,7 @@ export default async function ShopHome() {
           </button>
         </form>
         <div className="mt-4 flex flex-wrap gap-2.5">
+          <Link href="/find" className="apx-btn-soft inline-flex min-h-10 items-center gap-1.5 px-4 text-sm"><Camera aria-hidden="true" className="h-4 w-4" />{t("shop.find")}</Link>
           <Link href="/products?verified=1" className="apx-btn-soft inline-flex min-h-10 items-center gap-1.5 px-4 text-sm"><ShieldCheck aria-hidden="true" className="h-4 w-4" />{t("feed.verified")}</Link>
           <Link href="/compare" className="apx-btn-soft inline-flex min-h-10 items-center gap-1.5 px-4 text-sm"><Scale aria-hidden="true" className="h-4 w-4" />{t("shop.compare")}</Link>
         </div>

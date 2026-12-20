@@ -43,6 +43,8 @@ const PUBLIC = new Set([
   "products/[id]/questions/route.ts:GET",
   // AI translation of a published review: public, rate-limited per IP (Sprint 2B).
   "reviews/[id]/translate/route.ts:POST",
+  // Price Finder photo search: open to guests, rate-limited per IP and site-wide, stores nothing.
+  "find/identify/route.ts:POST",
   // Mobile-app read APIs (T10-T14): the same public data the web pages show; the viewer id is optional (like/save state only).
   "products/[id]/context/route.ts:GET", "categories/route.ts:GET", "sellers/by-slug/[slug]/route.ts:GET",
 ]);

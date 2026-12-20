@@ -12,7 +12,7 @@ import { pageTitleFor } from "./nav";
 import { ModeSwitch } from "./ModeSwitch";
 
 /** Top-level destinations reachable from the bottom bar: no back arrow on phones. */
-const ROOTS = new Set(["/", "/shop", "/products", "/compare", "/search", "/create", "/bookmarks"]);
+const ROOTS = new Set(["/", "/shop", "/find", "/products","/compare", "/search", "/create", "/bookmarks"]);
 
 /**
  * Sticky content header.

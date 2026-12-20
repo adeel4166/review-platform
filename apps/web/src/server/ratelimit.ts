@@ -135,6 +135,12 @@ export const limitTranslate = (ipHash: string) => enforce([
   closed({ key: "translate:all:d", rule: rule(3000, DAY) }),
 ]);
 
+/** Price Finder photo search (AI cost, open to guests): 10/hour per ipHash and 500/day site-wide. Fails closed. */
+export const limitPhotoSearch = (ipHash: string) => enforce([
+  closed({ key: `photofind:ip:h:${ipHash}`, rule: rule(10, HOUR) }),
+  closed({ key: "photofind:all:d", rule: rule(500, DAY) }),
+]);
+
 /** Proof creations: 5 per user per day. */
 export const limitProofCreate = (userId: string) => enforce([{ key: `proof:u:d:${userId}`, rule: rule(5, DAY) }]);
 

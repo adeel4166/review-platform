@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 /** The two sides of the platform: Social (feed, posts, profiles) and Shop (products, sellers, compare). */
 export type Mode = "social" | "shop";
 
-const SHOP = /^\/(shop|products|compare|sellers)(\/|$)/;
+const SHOP = /^\/(shop|find|products|compare|sellers)(\/|$)/;
 const SOCIAL = /^\/(p|u|create)(\/|$)/;
 const KEY = "rp-mode";
 

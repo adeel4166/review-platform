@@ -6,6 +6,7 @@ import {
   FileText,
   House,
   Scale,
+  ScanSearch,
   Search,
   ShieldCheck,
   ShieldHalf,
@@ -44,6 +45,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { key: "shopHome", label: "shell.nav.shopHome", href: "/shop", icon: House, match: starts("/shop"), mode: "shop" },
   { key: "explore", label: "shell.nav.shop", href: "/products", icon: ShoppingBag, match: starts("/products"), mode: "shop" },
   { key: "compare", label: "shell.title.compare", href: "/compare", icon: Scale, match: starts("/compare"), mode: "shop" },
+  { key: "find", label: "shop.find", href: "/find", icon: ScanSearch, match: starts("/find"), mode: "shop" },
   // Shared: one page each, in both modes
   { key: "search", label: "shell.nav.search", href: "/search", icon: Search, match: starts("/search") },
   { key: "saved", label: "shell.nav.saved", href: "/bookmarks", icon: Bookmark, match: starts("/bookmarks"), auth: true },
