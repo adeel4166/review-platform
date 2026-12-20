@@ -13,7 +13,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
   const q = userSearchQuery.parse(sp);
   const r = await searchUsers(db, q);
   return (
-    <Page title="Users" intro="Search any account by email, @username, name or id. Open a user to see activity, linked accounts and to suspend or ban.">
+    <Page title="Users" intro="Search any account by email, @username, name or id. Press Open to see everything a user posted, edit their profile, delete content, suspend or ban.">
       <Filters action="/admin/users">
         <Field label="Search"><input name="q" defaultValue={q.q ?? ""} placeholder="email, @username, name, id" className={`${input} w-72`} /></Field>
         <Field label="Status">
@@ -21,7 +21,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
         </Field>
         <label className="flex h-9 items-center gap-2 text-sm"><input type="checkbox" name="staff" value="1" defaultChecked={!!q.staff} />Staff only</label>
       </Filters>
-      <Table head={["User", "Email", "Status", "Trust", "Joined", "Last login"]} empty={!r.items.length}>
+      <Table head={["User", "Email", "Status", "Trust", "Joined", "Last login", "Manage"]} empty={!r.items.length}>
         {r.items.map((u) => (
           <tr key={u.id}>
             <td className={td}>
@@ -33,6 +33,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
             <td className={td}>{u.trustBand}</td>
             <td className={td}>{fmtDate(u.createdAt)}</td>
             <td className={td}>{fmtDate(u.lastLoginAt)}</td>
+            <td className={td}><Link href={`/admin/users/${u.id}`} aria-label={`Open ${u.displayName}`} className="inline-flex h-8 items-center rounded-full border border-border px-3 text-xs font-semibold hover:bg-bg-subtle">Open →</Link></td>
           </tr>
         ))}
       </Table>

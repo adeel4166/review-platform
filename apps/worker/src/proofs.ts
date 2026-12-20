@@ -337,7 +337,8 @@ export async function sendProofNotice(d: { db: Db; mail: MailProvider }, event: 
     headline = PROOF_HEADLINES[event === "proof.expired" ? "EXPIRED" : payload.outcome ?? ""] ?? "";
     detail = p?.decisionReasonCode ? `Reason: ${p.decisionReasonCode.toLowerCase().replace(/_/g, " ")}.` : "";
   } else if (event === "review.removed") {
-    const e = payload.caseId ? await d.db.enforcementAction.findFirst({ where: { caseId: payload.caseId, type: "CONTENT_REMOVAL" }, select: { subjectUserId: true, publicReason: true, reasonCode: true } }) : null;
+    // A staff removal from the user/seller page may have no case: the action is then found by the review.
+    const e = await d.db.enforcementAction.findFirst({ where: { ...(payload.caseId ? { caseId: payload.caseId } : { subjectReviewId: entityId }), type: "CONTENT_REMOVAL" }, select: { subjectUserId: true, publicReason: true, reasonCode: true } });
     // RPT-005 (statement of reasons): the notice carries both the reason category and the staff's public reason.
     userId = e?.subjectUserId ?? null; headline = "Your review was removed";
     detail = [e?.reasonCode ? `Reason: ${e.reasonCode.toLowerCase().replace(/_/g, " ")}.` : "", e?.publicReason ?? ""].filter(Boolean).join(" ");
