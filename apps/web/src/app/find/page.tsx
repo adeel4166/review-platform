@@ -21,6 +21,7 @@ export default async function FindPage({ searchParams }: { searchParams: Params 
   const raw = await searchParams;
   const one = (k: string) => String((Array.isArray(raw[k]) ? raw[k][0] : raw[k]) ?? "").trim().slice(0, 100);
   const q = one("q"), type = one("type");
+  const store = one("store") === "walmart" ? "walmart" : "amazon";
   const t = await getT();
 
   const search = (term: string) =>
@@ -61,8 +62,17 @@ export default async function FindPage({ searchParams }: { searchParams: Params 
 
           <section aria-labelledby="find-stores" className="mt-8">
             <h2 id="find-stores" className="text-lg font-bold text-text">{t("find.results.title")}</h2>
-            <Suspense key={q} fallback={<p role="status" className="mt-2 text-sm text-text-muted">{t("find.results.loading")}</p>}>
-              <StoreResults q={q} sort={one("sort")} minStars={Number(one("stars")) || 0} maxPrice={Number(one("max")) || 0} />
+            {/* Plain links, no prefetch: a store is only fetched (and paid for) when the visitor picks it. */}
+            <nav aria-label={t("find.results.stores")} className="mt-3 flex gap-2">
+              {(["amazon", "walmart"] as const).map((s) => (
+                <a key={s} href={`/find?q=${encodeURIComponent(q)}${s === "walmart" ? "&store=walmart" : ""}`} rel="nofollow" aria-current={s === store ? "page" : undefined}
+                  className={`${s === store ? "apx-btn apx-btn-pill" : "apx-btn-soft"} inline-flex min-h-10 items-center px-4 text-sm`}>
+                  {s === "amazon" ? "Amazon" : "Walmart"}
+                </a>
+              ))}
+            </nav>
+            <Suspense key={`${store}:${q}`} fallback={<p role="status" className="mt-2 text-sm text-text-muted">{t("find.results.loading")}</p>}>
+              <StoreResults q={q} store={store} sort={one("sort")} minStars={Number(one("stars")) || 0} maxPrice={Number(one("max")) || 0} />
             </Suspense>
           </section>
         </>

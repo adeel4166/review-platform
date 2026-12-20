@@ -5,7 +5,7 @@ import { staffAudit } from "../admin/common";
 import type { Actor } from "../session";
 
 /**
- * Store results shown inside the platform (Amazon first). Built to spend as little as possible: no AI, one paid fetch per
+ * Store results shown inside the platform (Amazon first, Walmart only when asked). Built to spend as little as possible: no AI, one paid fetch per
  * distinct search per 24 hours, a daily credit limit, and filters that run on the cached list.
  */
 export const CACHE_MS = 24 * 3600_000;
@@ -23,6 +23,8 @@ export interface StoreItem {
   bestSeller: boolean;
   bought: string | null;
   position: number;
+  /** Product page on the store; Amazon links are built from the ASIN instead. For Walmart `asin` holds its item id. */
+  url?: string;
 }
 
 const WORDS: Record<string, string> = { case: "cover", cases: "cover", covers: "cover" };
@@ -69,6 +71,48 @@ export function parseSearch(body: unknown): StoreItem[] {
   });
 }
 
+const walmartRow = z.object({
+  id: z.string().min(1).max(40), name: z.string(), image: text, price: num, url: z.string(),
+  rating: z.object({ average_rating: num, number_of_reviews: num }).nullish().catch(null),
+});
+
+/** Walmart search answer (`items`). Rows without a name or a walmart.com link are dropped. */
+export function parseWalmart(body: unknown): StoreItem[] {
+  const rows = (body as { items?: unknown } | null)?.items;
+  if (!Array.isArray(rows)) return [];
+  const seen = new Set<string>();
+  return rows.flatMap((row, i) => {
+    const r = walmartRow.safeParse(row);
+    if (!r.success) return [];
+    const d = r.data;
+    const title = d.name.trim().slice(0, 300);
+    let url: URL;
+    try {
+      url = new URL(d.url, "https://www.walmart.com");
+    } catch {
+      return [];
+    }
+    if (!title || seen.has(d.id) || url.protocol !== "https:" || !/(^|\.)walmart\.com$/.test(url.hostname)) return [];
+    seen.add(d.id);
+    const price = d.price && d.price > 0 ? d.price : null;
+    const stars = d.rating?.average_rating;
+    const reviews = d.rating?.number_of_reviews;
+    return [{
+      asin: d.id,
+      title,
+      image: d.image?.startsWith("https://") ? d.image : null,
+      price,
+      priceLabel: price ? `$${price.toFixed(2)}` : null,
+      stars: stars && stars > 0 && stars <= 5 ? stars : null,
+      reviews: reviews && reviews > 0 ? Math.round(reviews) : null,
+      bestSeller: false,
+      bought: null,
+      position: i + 1,
+      url: `${url.origin}${url.pathname}`,
+    }];
+  });
+}
+
 export const settingsInput = z.object({ enabled: z.boolean(), dailyCredits: z.number().int().min(0).max(100_000) }).strict();
 const DEFAULTS = { enabled: true, dailyCredits: 500 };
 
@@ -92,23 +136,30 @@ export const bump = (db: Db, field: "credits" | "fetches" | "cacheHits", by: num
 
 export interface SearchResult { items: StoreItem[]; fetchedAt: Date | null; unavailable?: "off" | "limit" | "error" }
 
-export async function fetchAmazon(term: string, env: Record<string, string | undefined> = process.env, fetchImpl: typeof fetch = fetch): Promise<StoreItem[] | null> {
+export type Store = "amazon" | "walmart";
+const PARSERS: Record<Store, (body: unknown) => StoreItem[]> = { amazon: parseSearch, walmart: parseWalmart };
+
+async function fetchList(store: Store, term: string, env: Record<string, string | undefined>, fetchImpl: typeof fetch): Promise<StoreItem[] | null> {
   const key = env.SCRAPER_API_KEY?.trim();
   if (!key) return null;
-  const u = new URL("https://api.scraperapi.com/structured/amazon/search");
+  const u = new URL(`https://api.scraperapi.com/structured/${store}/search`);
   for (const [k, v] of Object.entries({ api_key: key, query: term, country_code: "us", tld: "com" })) u.searchParams.set(k, v);
   const res = await fetchImpl(u, { signal: AbortSignal.timeout(50_000) }).catch(() => null);
   if (!res?.ok) return null;
-  return parseSearch(await res.json().catch(() => null));
+  return PARSERS[store](await res.json().catch(() => null));
 }
+
+export const fetchAmazon = (term: string, env: Record<string, string | undefined> = process.env, fetchImpl: typeof fetch = fetch) => fetchList("amazon", term, env, fetchImpl);
+export const fetchWalmart = (term: string, env: Record<string, string | undefined> = process.env, fetchImpl: typeof fetch = fetch) => fetchList("walmart", term, env, fetchImpl);
 
 const running = new Map<string, Promise<SearchResult>>();
 
 /** `allow` is asked only before money is spent (per-visitor rate limit). An old cached list beats an empty page. */
-export async function searchAmazon(db: Db, query: string, opts: { allow: () => Promise<unknown>; fetchList?: typeof fetchAmazon }): Promise<SearchResult> {
+export async function searchStore(db: Db, store: Store, query: string, opts: { allow: () => Promise<unknown>; fetchList?: typeof fetchAmazon }): Promise<SearchResult> {
   const { key, term } = queryKey(query);
   if (key.length < 2) return { items: [], fetchedAt: null };
-  const where = { store_queryKey: { store: "amazon", queryKey: key } };
+  const where = { store_queryKey: { store, queryKey: key } };
+  const job_key = `${store}:${key}`;
   const cached = await db.storeSearch.findUnique({ where });
   const old = cached ? { items: cached.results as unknown as StoreItem[], fetchedAt: cached.fetchedAt } : null;
   if (old && systemClock.now().getTime() - old.fetchedAt.getTime() < CACHE_MS) {
@@ -120,7 +171,7 @@ export async function searchAmazon(db: Db, query: string, opts: { allow: () => P
   const settings = await getStoreSettings(db);
   if (!settings.enabled) return fail("off");
 
-  let job = running.get(key);
+  let job = running.get(job_key);
   if (!job) {
     job = (async (): Promise<SearchResult> => {
       try {
@@ -134,20 +185,39 @@ export async function searchAmazon(db: Db, query: string, opts: { allow: () => P
         await bump(db, "credits", -AMAZON_CREDITS);
         return fail("limit");
       }
-      const items = await (opts.fetchList ?? fetchAmazon)(term);
+      const items = await (opts.fetchList ?? (store === "walmart" ? fetchWalmart : fetchAmazon))(term);
       if (!items?.length) {
         await bump(db, "credits", -AMAZON_CREDITS); // a failed call is not billed
         return fail("error");
       }
       const fetchedAt = systemClock.now();
       const results = items as unknown as object[];
-      await db.storeSearch.upsert({ where, create: { store: "amazon", queryKey: key, results, fetchedAt }, update: { results, fetchedAt } });
+      await db.storeSearch.upsert({ where, create: { store, queryKey: key, results, fetchedAt }, update: { results, fetchedAt } });
       await bump(db, "fetches", 1);
       return { items, fetchedAt };
-    })().finally(() => running.delete(key));
-    running.set(key, job);
+    })().finally(() => running.delete(job_key));
+    running.set(job_key, job);
   }
   return job;
+}
+
+export const searchAmazon = (db: Db, query: string, opts: Parameters<typeof searchStore>[3]) => searchStore(db, "amazon", query, opts);
+
+const plain = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** What to search on the other store: brand + model number when the listing has one, else the first words of the title. */
+export function compareTerm(p: { brand: string | null; title: string; specs: [string, string][] }): { term: string; model: string | null } {
+  const model = p.specs.find(([k]) => /model\s*(number|no)|^item model/i.test(k))?.[1]?.trim() || null;
+  const usable = model && plain(model).length >= 4 ? model : null;
+  const words = p.title.split(/[,(|]| - /)[0]!.split(/\s+/).slice(0, 8).join(" ");
+  const brand = p.brand && !words.toLowerCase().includes(p.brand.toLowerCase()) ? `${p.brand} ` : "";
+  return { term: `${brand}${words}`, model: usable };
+}
+
+/** Titles carrying the model number come first and are marked; everything else is only "similar". */
+export function matchModel(items: StoreItem[], model: string | null): (StoreItem & { sameModel: boolean })[] {
+  const want = model ? plain(model) : "";
+  return items.map((i) => ({ ...i, sameModel: want !== "" && plain(i.title).includes(want) })).sort((a, b) => Number(b.sameModel) - Number(a.sameModel) || a.position - b.position);
 }
 
 export const SORTS = ["best", "rating", "reviews", "low", "high"] as const;

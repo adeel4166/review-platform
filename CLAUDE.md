@@ -4,6 +4,8 @@ User se Roman Urdu mein baat karein. Jawab chhote rakhein.
 
 ## Abhi kya chal raha hai (har task ke baad update karein)
 
+- **20 Dec 2026 (pushed, deploy baqi): Walmart tab + Compare.** `/find?store=walmart` (sirf click par fetch), `/find/[asin]?compare=walmart` (`components/find/WalmartCompare.tsx`, brand+title se search, model number mile to "Same model"). eBay chhora (ScraperAPI 500). CSP mein `i5.walmartimages.com`. Walmart ka andar wala product page nahi. Browser mein nahi dekha. **ScraperAPI Free plan: 1000 credits/mahina, ~510 baqi.**
+- **20 Dec 2026: eBay/Walmart/compare research (code nahi).** ScraperAPI `/structured/{walmart,ebay}/search` aur `/product`, 5 credits har call. Walmart: stars + review count + product par GTIN. eBay: na stars na GTIN (sirf seller rating, sold). eBay official Browse API ke liye EPN approval chahiye. Agla: VPS se asli jawab test, phir Walmart/eBay tabs + on-demand compare. VPS disk safai ho gayi (58G khaali).
 - **20 Dec 2026 (pushed, deploy baqi): Store badge.** Har product card (hamare catalog, `/find` results, `/find/[asin]`) par Amazon/eBay/Walmart badge (`components/ui/StoreBadge.tsx`, `server/store-name.ts`; `listProducts` mein additive `store`).
 - **20 Dec 2026: `ad4b624` VPS par LIVE** (verdict notes chal rahe; pehli dafa `/find/[asin]` ~50s). Fix (pushed c2eb54b, deploy baqi): notes ab `gemini-flash-lite-latest` se. VPS disk 82%.
 - **20 Dec 2026 (pushed ad4b624, deploy baqi): Verdict bina review text.** VPS probe: ScraperAPI ke kisi raste se Amazon reviews ka text nahi milta. Ab score star ratings se hi, aur AI product details se `insight.details` (good/check) likhta hai, card par saaf label (reviews se nahi). Import par bhi. Item cache key `az-item2`. App ye field abhi nahi dikhati. Live test nahi hua.

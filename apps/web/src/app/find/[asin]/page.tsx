@@ -12,6 +12,7 @@ import { withPlatformReviews } from "@/server/product-import/insight";
 import { getStoreProduct, isAsin } from "@/server/find/item";
 import { BuyerVerdictCard } from "@/components/BuyerVerdictCard";
 import { getT } from "@/i18n/server";
+import { WalmartCompare } from "@/components/find/WalmartCompare";
 import { StoreBadge } from "@/components/ui/StoreBadge";
 
 export const dynamic = "force-dynamic";
@@ -21,8 +22,9 @@ export async function generateMetadata() {
 }
 
 /** One store product inside the platform: photos, facts, buy-or-not verdict. Only "Buy" leaves the site. */
-export default async function StoreProductPage({ params }: { params: Promise<{ asin: string }> }) {
+export default async function StoreProductPage({ params, searchParams }: { params: Promise<{ asin: string }>; searchParams?: Promise<{ compare?: string }> }) {
   const { asin } = await params;
+  const compare = (await searchParams)?.compare === "walmart";
   if (!isAsin(asin)) notFound();
   const t = await getT();
   return (
@@ -31,13 +33,13 @@ export default async function StoreProductPage({ params }: { params: Promise<{ a
         <ArrowLeft aria-hidden="true" className="h-4 w-4" />{t("find.item.back")}
       </Link>
       <Suspense fallback={<p role="status" className="mt-4 text-sm text-text-muted">{t("find.item.loading")}</p>}>
-        <Item asin={asin} />
+        <Item asin={asin} compare={compare} />
       </Suspense>
     </main>
   );
 }
 
-async function Item({ asin }: { asin: string }) {
+async function Item({ asin, compare }: { asin: string; compare: boolean }) {
   const t = await getT();
   const request = new Request("http://internal/find", { headers: await headers() });
   const result = await getStoreProduct(db, asin, { allow: () => limitStoreSearch(hashIp(ipOf(request))) })
@@ -93,6 +95,18 @@ async function Item({ asin }: { asin: string }) {
       </section>
 
       <div className="mt-6"><BuyerVerdictCard data={verdict} /></div>
+
+      <section id="compare" aria-labelledby="item-compare" className="mt-6 rounded-lg bg-surface p-4 shadow-sm md:p-6">
+        <h2 id="item-compare" className="text-lg font-bold text-text">{t("find.compare.title")}</h2>
+        {compare ? (
+          <Suspense fallback={<p role="status" className="mt-2 text-sm text-text-muted">{t("find.results.loading")}</p>}>
+            <WalmartCompare product={p} />
+          </Suspense>
+        ) : (
+          // A plain link so nothing is fetched until the visitor asks.
+          <a href={`/find/${asin}?compare=walmart#compare`} rel="nofollow" className="apx-btn-soft mt-3 inline-flex min-h-11 items-center px-5 text-sm">{t("find.compare.button")}</a>
+        )}
+      </section>
 
       {(p.description || p.specs.length > 0) && (
         <section aria-labelledby="item-details" className="mt-6 rounded-lg bg-surface p-4 shadow-sm md:p-6">
