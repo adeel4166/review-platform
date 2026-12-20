@@ -1,5 +1,6 @@
 import type { Db } from "./db";
 import { hasAffiliateTag, isAmazonLink, publicPrice } from "./pricing";
+import { effectiveAffiliateTags } from "./admin/affiliate";
 
 /**
  * What the web product page loads next to `getProduct` (seller, buy link, price) plus whether the viewer may write a review.
@@ -26,7 +27,7 @@ export async function loadProductContext(db: Db, productId: string, viewerId: st
     seller: meta.seller ? { name: meta.seller.name, slug: meta.seller.slug } : null,
     storePlatform: meta.storePlatform,
     price: { label: publicPrice({ priceLabel: meta.priceLabel, purchaseUrl: meta.purchaseUrl }), updatedAt: meta.priceUpdatedAt?.toISOString() ?? null },
-    buy: meta.purchaseUrl ? { path: `/api/products/${meta.id}/go`, isAmazon: isAmazonLink(meta.purchaseUrl), affiliate: hasAffiliateTag(meta.purchaseUrl) } : null,
+    buy: meta.purchaseUrl ? { path: `/api/products/${meta.id}/go`, isAmazon: isAmazonLink(meta.purchaseUrl), affiliate: hasAffiliateTag(meta.purchaseUrl, await effectiveAffiliateTags(db)) } : null,
     viewer: { signedIn: !!viewerId, canReview: !!viewerId && !existing && !isInsider, existingReviewId: existing?.id ?? null, pendingReview: pending },
   };
 }

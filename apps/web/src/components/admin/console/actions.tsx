@@ -17,6 +17,8 @@ const MESSAGES: Record<string, string> = {
   product_merged: "This product was already merged.",
   target_not_active: "You can only merge into a live (ACTIVE) product.",
   merge_conflict: "Some reviews could not be moved. Remove them first.",
+  product_has_history: "This product has reviews or other history, so it cannot be deleted. Set its status to REMOVED instead.",
+  invalid_url: "That is not a safe public store address. Use the full link, e.g. https://www.amazon.com/dp/...",
   deleted: "This account was deleted.",
   invalid_credentials: "Wrong password or code.",
 };

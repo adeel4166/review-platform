@@ -28,18 +28,22 @@ export function affiliateTags(env: Record<string, string | undefined> = process.
  * The outbound buy URL we redirect to: an Amazon link without a tag gets our tag for that storefront; a seller's own tag is never
  * replaced, and other stores are untouched.
  */
-export function withAffiliateTag(url: string, env: Record<string, string | undefined> = process.env): string {
+/** Tags come from the environment (a plain record) or, already merged with the admin's own, as a domain -> tag map. */
+export type TagSource = Record<string, string | undefined> | ReadonlyMap<string, string>;
+const tagMap = (s: TagSource): ReadonlyMap<string, string> => (s instanceof Map ? s : affiliateTags(s as Record<string, string | undefined>));
+
+export function withAffiliateTag(url: string, source: TagSource = process.env): string {
   const u = hostOf(url);
   if (!u || marketplaceForHost(u.hostname) === null || u.searchParams.get("tag")) return url;
-  const tag = affiliateTags(env).get(u.hostname.toLowerCase().replace(/^(www|smile|m)\./, ""));
+  const tag = tagMap(source).get(u.hostname.toLowerCase().replace(/^(www|smile|m)\./, ""));
   if (!tag) return url;
   u.searchParams.set("tag", tag);
   return u.toString();
 }
 
 /** True when the buy link (after our own tag is added) carries an Associates tag, i.e. a purchase can earn a commission (FTC 16 CFR 255 / CMA disclosure needed). */
-export function hasAffiliateTag(url: string | null | undefined, env: Record<string, string | undefined> = process.env): boolean {
-  const u = hostOf(url ? withAffiliateTag(url, env) : url);
+export function hasAffiliateTag(url: string | null | undefined, source: TagSource = process.env): boolean {
+  const u = hostOf(url ? withAffiliateTag(url, source) : url);
   return !!u && marketplaceForHost(u.hostname) !== null && !!u.searchParams.get("tag");
 }
 

@@ -258,6 +258,8 @@ export const ur: Messages = {
   "staff.nav.approvals": "منظوریاں",
   "staff.nav.enforcement": "کارروائی",
   "staff.nav.productImport": "پروڈکٹ امپورٹ",
+  "staff.nav.bulkImport": "بلک امپورٹ",
+  "staff.nav.affiliate": "ایفیلیئٹ ٹیگز",
   "staff.nav.productApprovals": "پروڈکٹ منظوریاں",
   "staff.nav.businessPlans": "بزنس پلانز",
   "staff.nav.social": "پوسٹس اور رپورٹس",

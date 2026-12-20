@@ -254,6 +254,8 @@ export const de: Messages = {
   "staff.nav.approvals": "Freigaben",
   "staff.nav.enforcement": "Durchsetzung",
   "staff.nav.productImport": "Produktimport",
+  "staff.nav.bulkImport": "Massenimport",
+  "staff.nav.affiliate": "Affiliate-Tags",
   "staff.nav.productApprovals": "Produktfreigaben",
   "staff.nav.businessPlans": "Business-Tarife",
   "staff.nav.social": "Beiträge & Meldungen",

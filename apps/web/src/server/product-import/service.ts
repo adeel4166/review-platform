@@ -17,6 +17,8 @@ export interface ImportRequest {
   input: string;
   /** Used for bare ASINs; a full Amazon URL always wins (its domain names the marketplace). */
   marketplace: MarketplaceCode;
+  /** Admin bulk import: the per-seller daily limit protects sellers from themselves, not staff filling the catalogue. */
+  skipQuota?: boolean;
 }
 
 interface Deps {
@@ -93,7 +95,7 @@ export async function importAmazonProduct(db: PrismaClient, req: ImportRequest, 
 
   const since = new Date(deps.now().getTime() - DAY_MS);
   const used = await db.productImportLog.count({ where: { sellerId: req.sellerId, createdAt: { gte: since } } });
-  if (used >= settings.sellerDailyLimit) {
+  if (!req.skipQuota && used >= settings.sellerDailyLimit) {
     throw new ImportError(429, "import_quota", `Daily import limit reached (${settings.sellerDailyLimit} per 24 hours). You can still add products manually.`);
   }
 

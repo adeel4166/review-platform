@@ -3,6 +3,7 @@ import { db } from "@/server/db";
 import { handle } from "@/server/http";
 import { isBotUserAgent, safeStoreUrl } from "@/server/outbound";
 import { withAffiliateTag } from "@/server/pricing";
+import { effectiveAffiliateTags } from "@/server/admin/affiliate";
 import { isFirstClick } from "@/server/ratelimit";
 import { recordClickDay } from "@/server/business-plans";
 
@@ -33,5 +34,5 @@ async function redirectToStore(req: Request, params: Promise<{ id: string }>): P
     await recordClickDay(db, product.id);
   }
   // Our Associates tag goes on Amazon links that have none (disclosed on the product page next to the buy button).
-  return NextResponse.redirect(withAffiliateTag(target.toString()), { status: 302 });
+  return NextResponse.redirect(withAffiliateTag(target.toString(), await effectiveAffiliateTags(db)), { status: 302 });
 }

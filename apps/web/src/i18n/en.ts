@@ -230,6 +230,8 @@ export const en = {
   "staff.nav.approvals": "Approvals",
   "staff.nav.enforcement": "Enforcement",
   "staff.nav.productImport": "Product import",
+  "staff.nav.bulkImport": "Bulk import",
+  "staff.nav.affiliate": "Affiliate tags",
   "staff.nav.productApprovals": "Product approvals",
   "staff.nav.businessPlans": "Business plans",
   "staff.nav.social": "Posts & reports",

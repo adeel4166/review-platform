@@ -254,6 +254,8 @@ export const it: Messages = {
   "staff.nav.approvals": "Approvazioni",
   "staff.nav.enforcement": "Sanzioni",
   "staff.nav.productImport": "Importazione prodotti",
+  "staff.nav.bulkImport": "Importazione di massa",
+  "staff.nav.affiliate": "Tag di affiliazione",
   "staff.nav.productApprovals": "Approvazioni prodotti",
   "staff.nav.businessPlans": "Piani aziendali",
   "staff.nav.social": "Post e segnalazioni",

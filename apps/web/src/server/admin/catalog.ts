@@ -3,6 +3,7 @@ import { aggregate, systemClock } from "@rp/core";
 import type { Db } from "../db";
 import { HttpError } from "../http";
 import type { Actor } from "../session";
+import { safeStoreUrl } from "../outbound";
 import { optText, pageNo, staffAudit } from "./common";
 
 const slug = z.string().trim().toLowerCase().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, numbers and dashes").min(2).max(80);
@@ -94,8 +95,12 @@ export const productPatch = z.object({
   brandName: z.string().trim().max(120).nullable().optional(),
   categoryId: z.string().min(1).max(64).optional(),
   status: z.enum(["ACTIVE", "ARCHIVED", "REMOVED"]).optional(),
+  /** Buy link (any public store page); null clears it. The Amazon affiliate tag is added at click time, not saved here. */
+  purchaseUrl: z.string().trim().max(500).nullable().optional(),
+  priceLabel: z.string().trim().max(40).nullable().optional(),
   reason: z.string().trim().min(3).max(500),
 }).strict();
+export const productDeleteInput = z.object({ reason: z.string().trim().min(3).max(500) }).strict();
 export const productMergeInput = z.object({ targetId: z.string().min(1).max(64), reason: z.string().trim().min(3).max(500) }).strict();
 const PAGE = 50;
 
@@ -109,24 +114,61 @@ export async function searchProducts(db: Db, q: z.infer<typeof productSearchQuer
   const [items, total] = await Promise.all([
     db.product.findMany({
       where, orderBy: { createdAt: "desc" }, skip: (q.page - 1) * PAGE, take: PAGE,
-      select: { id: true, slug: true, name: true, brandName: true, status: true, mergedIntoId: true, reviewCount: true, ratingAverage: true, categoryId: true, createdAt: true, category: { select: { name: true } }, seller: { select: { name: true, slug: true } } },
+      select: { id: true, slug: true, name: true, brandName: true, purchaseUrl: true, priceLabel: true, status: true, mergedIntoId: true, reviewCount: true, ratingAverage: true, categoryId: true, createdAt: true, category: { select: { name: true } }, seller: { select: { name: true, slug: true } } },
     }),
     db.product.count({ where }),
   ]);
   return { items: items.map((p) => ({ ...p, ratingAverage: p.ratingAverage === null ? null : Number(p.ratingAverage) })), total, page: q.page, pageSize: PAGE };
 }
 
-export async function updateProduct(db: Db, actor: Actor, id: string, input: z.infer<typeof productPatch>) {
-  const p = await db.product.findUnique({ where: { id }, select: { status: true, name: true, categoryId: true } });
+export async function updateProduct(db: Db, actor: Actor, id: string, input: z.infer<typeof productPatch>, now = systemClock.now()) {
+  const p = await db.product.findUnique({ where: { id }, select: { status: true, name: true, categoryId: true, purchaseUrl: true, priceLabel: true } });
   if (!p) throw new HttpError(404, "not_found", "Product not found");
   if (p.status === "MERGED") throw new HttpError(409, "product_merged", "A merged product cannot be edited; edit the product it was merged into");
   if (input.categoryId && !(await db.category.findUnique({ where: { id: input.categoryId }, select: { id: true } }))) throw new HttpError(404, "not_found", "Category not found");
-  const { reason, ...data } = input;
+  const { reason, purchaseUrl, priceLabel, ...rest } = input;
+  const data: Record<string, unknown> = { ...rest };
+  if (purchaseUrl !== undefined) {
+    const clean = purchaseUrl ? safeStoreUrl(purchaseUrl) : null;
+    if (purchaseUrl && !clean) throw new HttpError(400, "invalid_url", "Enter the full public address of the store page, e.g. https://www.amazon.com/dp/... (no short links, IP addresses or private sites).");
+    data.purchaseUrl = clean;
+  }
+  if (priceLabel !== undefined) {
+    data.priceLabel = priceLabel || null;
+    data.priceUpdatedAt = priceLabel ? now : null;
+  }
   await db.$transaction([
-    db.product.update({ where: { id }, data: { ...data, ...(data.status && data.status !== "ACTIVE" ? { sponsoredUntil: null } : {}) } }),
-    db.auditLog.create({ data: staffAudit(actor, "product.admin_edit", "Product", id, { before: { name: p.name, status: p.status, categoryId: p.categoryId }, change: data, reason }) }),
+    db.product.update({ where: { id }, data: { ...data, ...(rest.status && rest.status !== "ACTIVE" ? { sponsoredUntil: null } : {}) } }),
+    db.auditLog.create({ data: staffAudit(actor, "product.admin_edit", "Product", id, { before: { name: p.name, status: p.status, categoryId: p.categoryId, purchaseUrl: p.purchaseUrl, priceLabel: p.priceLabel }, change: data as never, reason }) }),
   ]);
   return { id };
+}
+
+/**
+ * Permanently delete a product that has no reviews or ownership claims (a wrong or test listing). Its photos and review summary go
+ * with it. Anything with history must be taken down with status REMOVED instead, so reviews are never lost.
+ */
+export async function deleteProduct(db: Db, actor: Actor, id: string, input: z.infer<typeof productDeleteInput>) {
+  const p = await db.product.findUnique({ where: { id }, select: { id: true, name: true, slug: true, status: true, purchaseUrl: true } });
+  if (!p) throw new HttpError(404, "not_found", "Product not found");
+  const [reviews, claims, merged] = await Promise.all([
+    db.review.count({ where: { productId: id } }),
+    db.sellerOwnershipClaim.count({ where: { productId: id } }),
+    db.product.count({ where: { mergedIntoId: id } }),
+  ]);
+  if (reviews || claims || merged) throw new HttpError(409, "product_has_history", "This product has reviews, claims or merged duplicates. Set its status to REMOVED instead of deleting it.");
+  try {
+    await db.$transaction(async (tx) => {
+      await tx.productImage.deleteMany({ where: { productId: id } });
+      await tx.productReviewSummary.deleteMany({ where: { productId: id } });
+      await tx.product.delete({ where: { id } });
+      await tx.auditLog.create({ data: staffAudit(actor, "product.delete", "Product", id, { name: p.name, slug: p.slug, status: p.status, purchaseUrl: p.purchaseUrl, reason: input.reason }) });
+    });
+  } catch (e) {
+    if ((e as { code?: string })?.code === "P2003") throw new HttpError(409, "product_has_history", "Other records still point to this product. Set its status to REMOVED instead of deleting it.");
+    throw e;
+  }
+  return { deleted: true };
 }
 
 type AggTx = Pick<Db, "review" | "product">;

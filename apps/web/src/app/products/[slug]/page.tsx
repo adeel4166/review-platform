@@ -27,6 +27,7 @@ import { ProductGallery } from "@/components/ProductGallery";
 import { Badge } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { hasAffiliateTag, isAmazonLink, publicPrice } from "@/server/pricing";
+import { effectiveAffiliateTags } from "@/server/admin/affiliate";
 import { absoluteUrl, excerpt, jsonLd } from "@/server/seo";
 import { headers } from "next/headers";
 import { getT } from "@/i18n/server";
@@ -109,7 +110,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
       ])
     : [null, null];
   const amazonLink = isAmazonLink(storeMeta?.purchaseUrl);
-  const affiliate = hasAffiliateTag(storeMeta?.purchaseUrl);
+  const affiliate = hasAffiliateTag(storeMeta?.purchaseUrl, await effectiveAffiliateTags(db));
   const shownPrice = storeMeta ? publicPrice({ priceLabel: storeMeta.priceLabel, purchaseUrl: storeMeta.purchaseUrl }) : null;
   const isInsider = !!insiderMember || (!!viewerId && storeMeta?.createdById === viewerId);
   const canReview = !existingReview && !isInsider;
