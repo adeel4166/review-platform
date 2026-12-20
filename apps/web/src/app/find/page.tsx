@@ -1,10 +1,9 @@
-import Link from "next/link";
-import { ExternalLink, Search } from "lucide-react";
+import { Suspense } from "react";
+import { Search } from "lucide-react";
 import { db } from "@/server/db";
 import { getImageResolver } from "@/server/storage";
 import { listProducts } from "@/server/products";
-import { effectiveAffiliateTags } from "@/server/admin/affiliate";
-import { isStoreId, STORES, storeSearchLinks } from "@/server/store-links";
+import { StoreResults } from "@/components/find/StoreResults";
 import { ProductCard } from "@/components/ui/ProductCard";
 import { PhotoSearch } from "@/components/find/PhotoSearch";
 import { getT } from "@/i18n/server";
@@ -17,11 +16,11 @@ export async function generateMetadata() {
 
 type Params = Promise<Record<string, string | string[] | undefined>>;
 
-/** Price Finder (public): our own matching products, then each store's search page. No store data is shown here. */
+/** Price Finder (public): our own matching products, then Amazon results, all inside the platform. */
 export default async function FindPage({ searchParams }: { searchParams: Params }) {
   const raw = await searchParams;
   const one = (k: string) => String((Array.isArray(raw[k]) ? raw[k][0] : raw[k]) ?? "").trim().slice(0, 100);
-  const q = one("q"), type = one("type"), store = isStoreId(raw.store) ? raw.store : undefined;
+  const q = one("q"), type = one("type");
   const t = await getT();
 
   const search = (term: string) =>
@@ -29,16 +28,6 @@ export default async function FindPage({ searchParams }: { searchParams: Params 
   let items = q ? await search(q) : [];
   // A photo query often carries a model number we do not list: fall back to the item type.
   if (q && items.length === 0 && type && type !== q) items = await search(type);
-  const links = q ? storeSearchLinks(q, await effectiveAffiliateTags(db).catch(() => new Map<string, string>()), store) : [];
-
-  const storeHref = (id?: string) => `/find?${new URLSearchParams({ q, ...(type ? { type } : {}), ...(id ? { store: id } : {}) })}`;
-  const chip = (href: string, label: string, on: boolean) => (
-    <li key={label}>
-      <Link href={href} aria-current={on ? "true" : undefined} className={`inline-block rounded-full px-3.5 py-1.5 text-[0.85rem] font-semibold shadow-xs ${on ? "bg-primary text-on-primary" : "bg-surface text-text-muted"}`}>
-        {label}
-      </Link>
-    </li>
-  );
 
   return (
     <main className="mx-auto max-w-[1180px] px-3 pb-10 pt-5 sm:px-4 md:px-6 md:pt-8 lg:px-8">
@@ -71,22 +60,10 @@ export default async function FindPage({ searchParams }: { searchParams: Params 
           </section>
 
           <section aria-labelledby="find-stores" className="mt-8">
-            <h2 id="find-stores" className="text-lg font-bold text-text">{t("find.stores")}</h2>
-            <ul className="mt-3 flex flex-wrap gap-2">
-              {chip(storeHref(), t("find.stores.all"), !store)}
-              {STORES.map((s) => chip(storeHref(s.id), s.name, store === s.id))}
-            </ul>
-            <ul className="mt-4 flex flex-wrap gap-3">
-              {links.map((l) => (
-                <li key={l.id}>
-                  <a href={l.url} target="_blank" rel="sponsored nofollow noopener noreferrer" className="apx-btn apx-btn-pill inline-flex min-h-11 items-center gap-2 px-5 text-sm">
-                    {t("find.stores.open", { store: l.name })}
-                    <ExternalLink aria-hidden="true" className="h-4 w-4" />
-                  </a>
-                </li>
-              ))}
-            </ul>
-            <p className="mt-3 text-xs text-text-muted">{t("find.stores.note")}{links.some((l) => l.affiliate) && ` ${t("find.stores.affiliate")}`}</p>
+            <h2 id="find-stores" className="text-lg font-bold text-text">{t("find.results.title")}</h2>
+            <Suspense key={q} fallback={<p role="status" className="mt-2 text-sm text-text-muted">{t("find.results.loading")}</p>}>
+              <StoreResults q={q} sort={one("sort")} minStars={Number(one("stars")) || 0} maxPrice={Number(one("max")) || 0} />
+            </Suspense>
           </section>
         </>
       )}

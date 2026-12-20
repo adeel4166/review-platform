@@ -18,7 +18,7 @@ export const STAFF_GROUPS: readonly (readonly [MessageKey, readonly (readonly [s
   ]],
   ["staff.group.catalog", [
     ["/admin/product-approvals", "staff.nav.productApprovals"], ["/admin/products", "staff.nav.products"], ["/admin/categories", "staff.nav.categories"], ["/admin/product-import", "staff.nav.productImport"],
-    ["/admin/trending", "staff.nav.trending"], ["/admin/bulk-import", "staff.nav.bulkImport"], ["/admin/affiliate", "staff.nav.affiliate"],
+    ["/admin/trending", "staff.nav.trending"], ["/admin/store-search", "staff.nav.storeSearch"], ["/admin/bulk-import", "staff.nav.bulkImport"], ["/admin/affiliate", "staff.nav.affiliate"],
   ]],
   ["staff.group.business", [["/admin/billing", "staff.nav.billing"], ["/admin/business-plans", "staff.nav.businessPlans"]]],
   ["staff.group.platform", [

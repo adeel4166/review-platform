@@ -256,6 +256,7 @@ export const de: Messages = {
   "staff.nav.productImport": "Produktimport",
   "staff.nav.bulkImport": "Massenimport",
   "staff.nav.trending": "Trends",
+  "staff.nav.storeSearch": "Shop-Suche",
   "bv.lowData": "Noch wenig Daten, also nur als ersten Eindruck verstehen.",
   "bv.blended": "Die Wertung enthält {count} Bewertung(en) dieser Plattform.",
   "staff.nav.affiliate": "Affiliate-Tags",

@@ -141,6 +141,9 @@ export const limitPhotoSearch = (ipHash: string) => enforce([
   closed({ key: "photofind:all:d", rule: rule(500, DAY) }),
 ]);
 
+/** New (uncached) store searches cost scraping credits: 15/hour per ipHash. Fails closed. */
+export const limitStoreSearch = (ipHash: string) => enforce([closed({ key: `storefind:ip:h:${ipHash}`, rule: rule(15, HOUR) })]);
+
 /** Admin trending refresh (scraping credits): 30 list pages per hour per admin. */
 export const limitTrendingRefresh = (userId: string) => enforce([closed({ key: `trending:u:h:${userId}`, rule: rule(30, HOUR) })]);
 

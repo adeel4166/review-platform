@@ -260,6 +260,7 @@ export const ur: Messages = {
   "staff.nav.productImport": "پروڈکٹ امپورٹ",
   "staff.nav.bulkImport": "بلک امپورٹ",
   "staff.nav.trending": "ٹرینڈنگ",
+  "staff.nav.storeSearch": "اسٹور سرچ",
   "staff.nav.affiliate": "ایفیلیئٹ ٹیگز",
   "studio.brand": "سیلر اسٹوڈیو",
   "studio.switch": "تمام کاروبار",

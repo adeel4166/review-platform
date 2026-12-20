@@ -2188,6 +2188,28 @@ model TrendingProduct {
   @@map("trending_products")
 }
 
+/// Cached store search results (Price Finder): one paid fetch serves every visitor for 24 hours.
+model StoreSearch {
+  id        String   @id @default(cuid())
+  store     String   @db.VarChar(12)
+  queryKey  String   @db.VarChar(120)
+  results   Json
+  fetchedAt DateTime @db.DateTime(3)
+
+  @@unique([store, queryKey])
+  @@map("store_searches")
+}
+
+/// Scraping credits spent and saved per UTC day (the admin's daily limit).
+model StoreUsage {
+  day       String @id @db.VarChar(10)
+  credits   Int    @default(0)
+  fetches   Int    @default(0)
+  cacheHits Int    @default(0)
+
+  @@map("store_usage")
+}
+
 /// Admin broadcast: fanned out as SYSTEM_ANNOUNCEMENT notifications (in-app + push by the worker).
 model Announcement {
   id          String   @id @default(cuid())
