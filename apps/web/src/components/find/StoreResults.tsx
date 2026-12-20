@@ -24,15 +24,9 @@ export async function StoreResults({ q, sort, minStars, maxPrice }: { q: string;
 
   const order: Sort = (SORTS as readonly string[]).includes(sort ?? "") ? (sort as Sort) : "best";
   const items = filterItems(result.items, { sort: order, minStars, maxPrice });
-  const [tags, listed] = await Promise.all([
-    effectiveAffiliateTags(db).catch(() => new Map<string, string>()),
-    db.product.findMany({ where: { status: "ACTIVE", OR: result.items.map((i) => ({ purchaseUrl: { contains: i.asin } })) }, select: { slug: true, purchaseUrl: true } }).catch(() => []),
-  ]);
+  const tags = await effectiveAffiliateTags(db).catch(() => new Map<string, string>());
   const hours = result.fetchedAt ? Math.floor((systemClock.now().getTime() - result.fetchedAt.getTime()) / 3600_000) : 0;
-  const cards = items.map((i) => {
-    const buy = withAffiliateTag(`https://www.amazon.com/dp/${i.asin}`, tags);
-    return { ...i, buy, ours: listed.find((p) => p.purchaseUrl?.includes(i.asin))?.slug };
-  });
+  const cards = items.map((i) => ({ ...i, buy: withAffiliateTag(`https://www.amazon.com/dp/${i.asin}`, tags) }));
 
   return (
     <>
@@ -54,17 +48,19 @@ export async function StoreResults({ q, sort, minStars, maxPrice }: { q: string;
         {cards.map((i) => (
           <li key={i.asin} className="flex flex-col rounded-lg bg-surface p-3 shadow-sm">
             {/* Remote store image (allowed by the CSP); we do not copy it. */}
-            {i.image ? <img src={i.image} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-40 w-full rounded-md bg-white object-contain" /> : <span className="block h-40 rounded-md bg-bg-subtle" />}
+            <Link href={`/find/${i.asin}`} prefetch={false} tabIndex={-1} aria-hidden="true">
+              {i.image ? <img src={i.image} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-40 w-full rounded-md bg-white object-contain" /> : <span className="block h-40 rounded-md bg-bg-subtle" />}
+            </Link>
             <span className="mt-2 flex flex-wrap items-center gap-1.5 text-xs font-semibold text-text-muted">
               Amazon
               {i.bestSeller && <span className="rounded-full bg-warning-bg px-2 py-0.5 text-warning">{t("find.results.best")}</span>}
             </span>
-            <h3 className="mt-1 line-clamp-3 text-sm text-text">{i.title}</h3>
+            <h3 className="mt-1 line-clamp-3 text-sm text-text"><Link href={`/find/${i.asin}`} prefetch={false} className="hover:text-link">{i.title}</Link></h3>
             {i.stars !== null && <p className="mt-1 text-sm"><span className="text-star" aria-hidden="true">★</span> {i.stars.toFixed(1)}{i.reviews !== null && <span className="text-text-muted"> ({i.reviews.toLocaleString("en-US")})</span>}</p>}
             {i.priceLabel && <p className="mt-0.5 text-base font-bold text-text">{i.priceLabel}</p>}
             {i.bought && <p className="text-xs text-text-muted">{i.bought}</p>}
             <span className="mt-auto flex flex-wrap gap-2 pt-3">
-              {i.ours && <Link href={`/products/${i.ours}`} className="apx-btn apx-btn-pill inline-flex min-h-10 items-center px-4 text-sm">{t("find.results.open")}</Link>}
+              <Link href={`/find/${i.asin}`} prefetch={false} className="apx-btn apx-btn-pill inline-flex min-h-10 items-center px-4 text-sm">{t("find.results.details")}</Link>
               <a href={i.buy} target="_blank" rel="sponsored nofollow noopener noreferrer" className="apx-btn-soft inline-flex min-h-10 items-center gap-1.5 px-4 text-sm">
                 {t("find.results.buy")}<ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
               </a>

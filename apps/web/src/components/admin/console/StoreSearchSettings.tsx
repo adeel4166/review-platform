@@ -17,7 +17,7 @@ export function StoreSearchSettings({ initial }: { initial: { enabled: boolean; 
         <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} className="h-5 w-5" />
         Search stores
       </label>
-      <label className="block text-sm font-semibold text-text">Daily credit limit (one new search = 5)
+      <label className="block text-sm font-semibold text-text">Daily credit limit (one new search or product = 5)
         <input type="number" min={0} max={100000} value={limit} onChange={(e) => setLimit(e.target.value)} className={`${field} mt-1 w-40`} />
       </label>
       <button type="button" disabled={busy} onClick={save} className={btnPrimary}>Save</button>

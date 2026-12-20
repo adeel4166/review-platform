@@ -87,7 +87,7 @@ export async function saveStoreSettings(db: Db, actor: Actor, value: z.infer<typ
 }
 
 const today = () => systemClock.now().toISOString().slice(0, 10);
-const bump = (db: Db, field: "credits" | "fetches" | "cacheHits", by: number) =>
+export const bump = (db: Db, field: "credits" | "fetches" | "cacheHits", by: number) =>
   db.storeUsage.upsert({ where: { day: today() }, create: { day: today(), [field]: by }, update: { [field]: { increment: by } } });
 
 export interface SearchResult { items: StoreItem[]; fetchedAt: Date | null; unavailable?: "off" | "limit" | "error" }
