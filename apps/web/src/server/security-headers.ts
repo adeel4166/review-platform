@@ -21,7 +21,8 @@ export function buildCsp(nonce: string, opts: { dev?: boolean; storage?: string;
   // Paddle Billing overlay checkout (seller subscriptions): Paddle.js talks to *.paddle.com and opens its checkout in an iframe.
   const paddle = process.env.PADDLE_API_KEY?.trim() ? " https://*.paddle.com" : "";
   const turnstile = process.env.TURNSTILE_SITE_KEY?.trim() ? " https://challenges.cloudflare.com" : "";
-  const images = [media, ...AMAZON_IMAGE_ORIGINS, "https://i5.walmartimages.com"].join(" ") + paddle;
+  // lh3.googleusercontent.com: profile photos of people who signed in with Google.
+  const images = [media, ...AMAZON_IMAGE_ORIGINS, "https://i5.walmartimages.com", "https://lh3.googleusercontent.com"].join(" ") + paddle;
   return [
     "default-src 'self'",
     // 'strict-dynamic' lets nonce'd Next scripts load their chunks; dev needs eval for React refresh.
