@@ -27,11 +27,20 @@ export interface QueueStat { key: string; label: string; href: string; count: nu
 
 const oldest = { orderBy: { createdAt: "asc" as const }, select: { createdAt: true } };
 
+/**
+ * Reviews/replies the moderation page shows under "Waiting for you". Keyed on `state`: a staff decision changes `state` but can
+ * leave the workflow `status` OPEN, so counting by status never went down.
+ */
+const waitingCases = { state: "NEEDS_HUMAN" as const, trigger: { not: "USER_REPORT" as const }, status: { not: "RESOLVED" as const } };
+/** The same for user reports, shown on /admin/reports. */
+const reportedCases = { ...waitingCases, trigger: "USER_REPORT" as const };
+
 /** Waiting items per admin page (sidebar badges). Counts only, one cheap query each; pages that share a link are added up. */
 export async function getQueueCounts(db: Db): Promise<Record<string, number>> {
-  const caseWhere = { status: { in: ["OPEN", "IN_REVIEW", "ESCALATED"] as ("OPEN" | "IN_REVIEW" | "ESCALATED")[] } };
-  const [reviews, posts, socialReports, proofs, appeals, claims, listings, approvals, media] = await Promise.all([
+  const caseWhere = waitingCases;
+  const [reviews, reported, posts, socialReports, proofs, appeals, claims, listings, approvals, media] = await Promise.all([
     db.moderationCase.count({ where: caseWhere }),
+    db.moderationCase.count({ where: reportedCases }),
     db.socialPost.count({ where: { status: "PENDING" } }),
     db.socialReport.count({ where: { status: "OPEN" } }),
     db.purchaseProof.count({ where: { status: "PENDING" } }),
@@ -41,7 +50,7 @@ export async function getQueueCounts(db: Db): Promise<Record<string, number>> {
     db.staffApprovalRequest.count({ where: { status: "PENDING" } }),
     db.mediaAsset.count({ where: { status: "FAILED" } }),
   ]);
-  return { "/admin/moderation": reviews, "/admin/social": posts + socialReports, "/admin/proofs": proofs, "/admin/appeals": appeals, "/admin/seller-claims": claims, "/admin/product-approvals": listings, "/admin/approvals": approvals, "/admin/media": media };
+  return { "/admin/moderation": reviews, "/admin/reports": reported,"/admin/social": posts + socialReports, "/admin/proofs": proofs, "/admin/appeals": appeals, "/admin/seller-claims": claims, "/admin/product-approvals": listings, "/admin/approvals": approvals, "/admin/media": media };
 }
 
 /** Everything the admin home shows: work waiting in each queue, platform growth, integrity and revenue. Counts only. */
@@ -51,13 +60,14 @@ export async function getAdminDashboard(db: Db, now = systemClock.now()) {
     const [n, f] = await Promise.all([count, first]);
     return { key, label, href, count: n, oldestHours: n ? ageHours(f?.createdAt, now) : null };
   };
-  const caseWhere = { status: { in: ["OPEN", "IN_REVIEW", "ESCALATED"] as ("OPEN" | "IN_REVIEW" | "ESCALATED")[] } };
+  const caseWhere = waitingCases;
   const appealWhere = { status: { in: ["SUBMITTED", "IN_REVIEW"] as ("SUBMITTED" | "IN_REVIEW")[] } };
   const claimWhere = { status: { in: ["PENDING", "CONTESTED"] as ("PENDING" | "CONTESTED")[] } };
   const listingWhere = { status: "PENDING" as const, sellerId: { not: null } };
 
   const queues = await Promise.all([
     q("reviews", "Reviews to moderate", "/admin/moderation", db.moderationCase.count({ where: caseWhere }), db.moderationCase.findFirst({ where: caseWhere, ...oldest })),
+    q("reported", "Reported reviews", "/admin/reports", db.moderationCase.count({ where: reportedCases }), db.moderationCase.findFirst({ where: reportedCases, ...oldest })),
     q("posts", "Posts & reels waiting", "/admin/social", db.socialPost.count({ where: { status: "PENDING" } }), db.socialPost.findFirst({ where: { status: "PENDING" }, ...oldest })),
     q("socialReports", "Reported posts/comments", "/admin/social", db.socialReport.count({ where: { status: "OPEN" } }), db.socialReport.findFirst({ where: { status: "OPEN" }, ...oldest })),
     q("proofs", "Purchase proofs", "/admin/proofs", db.purchaseProof.count({ where: { status: "PENDING" } }), db.purchaseProof.findFirst({ where: { status: "PENDING" }, ...oldest })),

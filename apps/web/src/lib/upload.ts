@@ -21,10 +21,14 @@ export class ApiError extends Error {
   constructor(public status: number, public code: string) { super(code); }
 }
 
+export const ADMIN_CHANGED = "rp:admin-changed";
+
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, { ...init, headers: { "Content-Type": "application/json", ...init?.headers } });
   const body = await res.json().catch(() => null);
   if (!res.ok) throw new ApiError(res.status, body?.error?.code ?? "error");
+  // An admin decision changes what is waiting: the admin shell listens and reloads its counters.
+  if (typeof window !== "undefined" && path.startsWith("/api/admin/") && (init?.method ?? "GET") !== "GET") window.dispatchEvent(new Event(ADMIN_CHANGED));
   return body as T;
 }
 

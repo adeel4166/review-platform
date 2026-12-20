@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { t } from "@/i18n/en";
+import { t, type MessageKey } from "@/i18n/en";
 import { formatScore, reasonList, type CaseDetail as Detail, type DecisionResult } from "@/lib/moderation-admin";
 import { api } from "@/lib/upload";
 import { Stars } from "../Stars";
 import { VerifiedBadge } from "../VerifiedBadge";
 import { DecisionPanel } from "./DecisionPanel";
+
+/** Internal code the worker stores when the AI check could not run. */
+const AI_FAILED = "ai_failure_dead_letter";
 
 export function CaseDetailView({ detail, onDecided, onConflict, viewerId, selfAllowed }: { viewerId?: string; selfAllowed?: boolean; detail: Detail; onDecided: (r: Extract<DecisionResult, { ok: true }>) => void; onConflict?: () => void }) {
   const reasons = reasonList(detail.aiReasons);
@@ -14,7 +17,7 @@ export function CaseDetailView({ detail, onDecided, onConflict, viewerId, selfAl
   const open = detail.state === "NEEDS_HUMAN" && (!own || selfAllowed);
   return (
     <section aria-labelledby={`detail-${detail.id}`} className="rounded-lg border border-border bg-surface p-4">
-      <h2 id={`detail-${detail.id}`} className="text-lg font-semibold">{t("mod.detail.heading")}</h2>
+      <h2 id={`detail-${detail.id}`} className="text-lg font-semibold">{detail.state === "NEEDS_HUMAN" ? t("mod.detail.heading") : t(`mod.state.${detail.state}` as MessageKey)}</h2>
       {detail.review ? (
         <>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
@@ -33,8 +36,9 @@ export function CaseDetailView({ detail, onDecided, onConflict, viewerId, selfAl
       )}
 
       <div className="mt-4 rounded-md bg-bg-subtle p-3 text-sm">
-        <h3 className="font-semibold">{t("mod.detail.reasons")}</h3>
-        {reasons.length ? <ul className="mt-1 list-disc pl-5">{reasons.map((r, i) => <li key={i}>{r}</li>)}</ul> : <p className="mt-1 text-text-muted">{t("mod.detail.noReasons")}</p>}
+        <h3 className="font-semibold">{detail.state === "NEEDS_HUMAN" ? t("mod.detail.reasons") : t("mod.detail.ai")}</h3>
+        {reasons.length ? <ul className="mt-1 list-disc pl-5">{reasons.map((r, i) => <li key={i}>{r}</li>)}</ul>
+          : <p className="mt-1 text-text-muted">{detail.decisionReason === AI_FAILED ? t("mod.detail.aiFailed") : detail.state === "NEEDS_HUMAN" ? t("mod.detail.noReasons") : t("mod.detail.noAiNotes")}</p>}
         {detail.aiScore !== null && (
           <p className="mt-1 text-xs text-text-muted">{t("mod.item.score", { score: formatScore(detail.aiScore) })} · {t("mod.detail.confidence", { value: formatScore(detail.aiConfidence) })}
             {detail.aiProvider ? ` · ${t("mod.detail.provider", { name: detail.aiProvider })}` : ""}</p>
@@ -57,7 +61,7 @@ export function CaseDetailView({ detail, onDecided, onConflict, viewerId, selfAl
         </ul>
       ))}
 
-      {detail.decisionReason && <p className="mt-4 text-sm">{t("mod.detail.decided", { reason: detail.decisionReason })}</p>}
+      {detail.decisionReason && detail.decisionReason !== AI_FAILED && <p className="mt-4 text-sm">{t("mod.detail.decided", { reason: detail.decisionReason })}</p>}
       {own && selfAllowed && <p role="note" className="mt-4 rounded-md border border-border-strong p-3 text-sm">{t("mod.coi.owner")}</p>}
       {own && !selfAllowed && <p role="note" data-testid="coi-banner" className="mt-4 rounded-md border border-border-strong p-3">{t("mod.coi.banner")} <a href="/admin/team" className="font-semibold text-link underline">{t("mod.coi.team")}</a></p>}
       {open && <DecisionPanel caseId={detail.id} onDecided={onDecided} onConflict={onConflict} />}

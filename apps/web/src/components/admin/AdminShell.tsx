@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState, type ReactNode } from "react";
+import { ADMIN_CHANGED } from "@/lib/upload";
 import {
-  ChevronDown, ClipboardCheck, CreditCard, DownloadCloud, FileText, Gavel, Image as ImageIcon, LayoutDashboard,
+  ChevronDown, ClipboardCheck, CreditCard, DownloadCloud, FileText, Flag, Gavel,Image as ImageIcon, LayoutDashboard,
   Megaphone, Menu, MessageSquareWarning, Package, PackageCheck, Receipt, Scale, ScrollText, Search, Settings, ShieldAlert, ShoppingBag,
   SlidersHorizontal, Star, Store, Tag, Tags, TrendingUp, UserCheck, Users, UsersRound, type LucideIcon,
 } from "lucide-react";
@@ -19,6 +20,7 @@ export const STAFF_GROUPS: readonly (readonly [MessageKey, readonly NavItem[]])[
   ["staff.group.overview", [["/admin", "staff.nav.dashboard", LayoutDashboard, "Today at a glance: what is waiting and how the site is doing."]]],
   ["staff.group.moderation", [
     ["/admin/moderation", "staff.nav.moderation", Star, "Approve or reject new reviews and seller replies."],
+    ["/admin/reports", "staff.nav.reports", Flag, "Reviews and business replies that people reported."],
     ["/admin/social", "staff.nav.social", MessageSquareWarning, "Check posts, comments and questions that people reported."],
     ["/admin/media", "staff.nav.media", ImageIcon, "Uploaded photos and videos that need a look."],
     ["/admin/proofs", "staff.nav.proofs", Receipt, "Check receipts to mark a review as a verified purchase."],
@@ -139,5 +141,12 @@ export function AdminShellView({ pathname, children, badges }: { pathname: strin
 }
 
 export function AdminShell({ children, badges }: { children: ReactNode; badges?: Readonly<Record<string, number>> }) {
+  // The counters come from the server layout: reload them as soon as any admin queue records a decision.
+  const router = useRouter();
+  useEffect(() => {
+    const reload = () => router.refresh();
+    window.addEventListener(ADMIN_CHANGED, reload);
+    return () => window.removeEventListener(ADMIN_CHANGED, reload);
+  }, [router]);
   return <AdminShellView pathname={usePathname() ?? ""} badges={badges}>{children}</AdminShellView>;
 }

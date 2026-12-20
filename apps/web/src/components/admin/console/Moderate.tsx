@@ -58,7 +58,38 @@ export function ApproveButton({ id }: { id: string }) {
   );
 }
 
-export interface EditField { name: string; label: string; value: string | null; multiline?: boolean; max: number }
+/** A reported review or reply: keep it (reports are dismissed) or delete it (the author is told why). */
+export function ReportDecision({ caseId }: { caseId: string }) {
+  const { run, busy, error, dialog } = useAdminAction();
+  const [open, setOpen] = useState(false);
+  const [code, setCode] = useState("SPAM");
+  const [reason, setReason] = useState("");
+  return (
+    <div className="space-y-2">
+      {dialog}
+      {!open ? (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={busy} onClick={() => run(`/api/admin/moderation/${caseId}/dismiss-reports`, "POST", {})} className={btnPrimary}>Keep it (nothing wrong)</button>
+          <button type="button" onClick={() => setOpen(true)} className={`${btnGhost} text-danger`}>Delete</button>
+        </div>
+      ) : (
+        <div className="space-y-2 rounded-md border border-danger/40 bg-danger/5 p-3">
+          <select aria-label="Reason type" value={code} onChange={(e) => setCode(e.target.value)} className={field}>
+            {REASONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+          <textarea aria-label="Reason the author will see" value={reason} onChange={(e) => setReason(e.target.value)} rows={2} maxLength={500} placeholder="Reason the author will see" className={`${field} h-auto py-2`} />
+          <div className="flex gap-2">
+            <button type="button" disabled={busy || reason.trim().length < 5} onClick={() => run(`/api/admin/moderation/${caseId}/remove`, "POST", { reasonCode: code, publicReason: reason.trim() })} className={btnDanger}>Delete from site</button>
+            <button type="button" onClick={() => setOpen(false)} className={btnGhost}>Cancel</button>
+          </div>
+        </div>
+      )}
+      <ActionStatus error={error} ok={null} />
+    </div>
+  );
+}
+
+export interface EditField{ name: string; label: string; value: string | null; multiline?: boolean; max: number }
 
 /** Profile edit form (user or business). Only changed fields are stored; the change is audited. */
 export function EditProfile({ path, fields, avatarKept }: { path: string; fields: EditField[]; avatarKept?: boolean }) {

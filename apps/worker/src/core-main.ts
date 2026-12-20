@@ -161,8 +161,9 @@ const trustTimers = [
 /** QA C4: once a day, tell staff (outbox security.alert -> SECURITY_ALERT_EMAIL) about queues with items waiting 24 h or more. */
 async function checkStaleQueues(now: Date): Promise<void> {
   const oldest = (r: { createdAt: Date } | null) => (r ? (now.getTime() - r.createdAt.getTime()) / 3_600_000 : null);
-  const caseWhere = { status: { in: ["OPEN", "IN_REVIEW", "ESCALATED"] as ("OPEN" | "IN_REVIEW" | "ESCALATED")[] } };
-  const ord = { orderBy: { createdAt: "asc" as const }, select: { createdAt: true } };
+  // Same rule as the admin badges: by `state`, because a staff decision can leave the workflow `status` OPEN.
+  const caseWhere = { state: "NEEDS_HUMAN" as const, status: { not: "RESOLVED" as const } };
+  const ord ={ orderBy: { createdAt: "asc" as const }, select: { createdAt: true } };
   const [cases, posts, reports, proofs, listings, appealsN, appealFirst] = await Promise.all([
     Promise.all([prisma.moderationCase.count({ where: caseWhere }), prisma.moderationCase.findFirst({ where: caseWhere, ...ord })]),
     Promise.all([prisma.socialPost.count({ where: { status: "PENDING" } }), prisma.socialPost.findFirst({ where: { status: "PENDING" }, ...ord })]),

@@ -27,6 +27,8 @@ export async function listModerationQueue(db: Db, f: QueueFilter & { trigger?: "
   if (f.trigger === "USER_REPORT") return listReportCases(db, f.page, f.pageSize);
   const where = {
     state: f.state,
+    // A case closed without a decision (author withdrew it) is not waiting for anyone.
+    ...(f.state === "NEEDS_HUMAN" ? { status: { not: "RESOLVED" as const } } : {}),
     trigger: { not: "USER_REPORT" as const },
     subjectType: f.subjectType ?? "REVIEW",
     ...(f.productId || f.hasMedia !== undefined
