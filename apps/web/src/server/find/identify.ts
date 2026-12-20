@@ -3,6 +3,9 @@ import { HttpError } from "../http";
 
 /** Price Finder photo search: Gemini names the product in the picture. Only text comes back; we never use a URL from the model. */
 export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+const FAST_MODEL = "gemini-flash-lite-latest";
+const ATTEMPT_MS = 20_000;
+const TOTAL_MS = 50_000;
 const DEFAULT_MODEL = "gemini-3.5-flash";
 const FALLBACK_MODEL = "gemini-flash-latest";
 
@@ -40,12 +43,15 @@ export async function identifyProduct(bytes: Uint8Array, env: Record<string, str
     contents: [{ role: "user", parts: [{ inlineData: { mimeType: mime, data: Buffer.from(bytes).toString("base64") } }] }],
     generationConfig: { temperature: 0.2, maxOutputTokens: 2048, responseMimeType: "application/json" },
   });
-  // Google often answers "high demand" for one model: a busy, failed or slow call is tried once more on the fallback model.
+  // Naming a product is easy work, so the light (fast) model goes first. Google often answers "high demand" or takes very long:
+  // the next model is then tried, all within one budget that stays under the web server's 60s timeout.
   let res: Response | null = null;
-  for (const model of new Set([env.GEMINI_MODEL?.trim() || DEFAULT_MODEL, FALLBACK_MODEL])) {
+  const budget = AbortSignal.timeout(TOTAL_MS);
+  for (const model of new Set([FAST_MODEL, env.GEMINI_MODEL?.trim() || DEFAULT_MODEL, FALLBACK_MODEL])) {
+    if (budget.aborted) break;
     res = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
       method: "POST",
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.any([budget, AbortSignal.timeout(ATTEMPT_MS)]),
       headers: { "Content-Type": "application/json", "x-goog-api-key": key },
       body: request,
     }).catch(() => null);
