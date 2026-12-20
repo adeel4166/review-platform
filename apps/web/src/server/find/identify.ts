@@ -4,6 +4,7 @@ import { HttpError } from "../http";
 /** Price Finder photo search: Gemini names the product in the picture. Only text comes back; we never use a URL from the model. */
 export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 const DEFAULT_MODEL = "gemini-3.5-flash";
+const FALLBACK_MODEL = "gemini-flash-latest";
 
 const clean = (max: number) => z.string().nullish().transform((s) => (s ?? "").replace(/\s+/g, " ").trim().slice(0, max));
 const answer = z.object({ type: clean(60), brand: clean(60), model: clean(60), query: clean(100) });
@@ -34,17 +35,22 @@ export async function identifyProduct(bytes: Uint8Array, env: Record<string, str
   const key = env.GEMINI_API_KEY?.trim();
   if (!key) throw unavailable();
 
-  const model = env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
-  const res = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-    method: "POST",
-    signal: AbortSignal.timeout(25_000),
-    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: SYSTEM }] },
-      contents: [{ role: "user", parts: [{ inlineData: { mimeType: mime, data: Buffer.from(bytes).toString("base64") } }] }],
-      generationConfig: { temperature: 0.2, maxOutputTokens: 2048, responseMimeType: "application/json" },
-    }),
-  }).catch(() => null);
+  const request = JSON.stringify({
+    systemInstruction: { parts: [{ text: SYSTEM }] },
+    contents: [{ role: "user", parts: [{ inlineData: { mimeType: mime, data: Buffer.from(bytes).toString("base64") } }] }],
+    generationConfig: { temperature: 0.2, maxOutputTokens: 2048, responseMimeType: "application/json" },
+  });
+  // Google often answers "high demand" for one model: a busy, failed or slow call is tried once more on the fallback model.
+  let res: Response | null = null;
+  for (const model of new Set([env.GEMINI_MODEL?.trim() || DEFAULT_MODEL, FALLBACK_MODEL])) {
+    res = await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: "POST",
+      signal: AbortSignal.timeout(20_000),
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      body: request,
+    }).catch(() => null);
+    if (res && res.status !== 429 && res.status !== 404 && res.status < 500) break;
+  }
   if (!res?.ok) throw unavailable();
 
   const body = (await res.json().catch(() => null)) as { candidates?: { content?: { parts?: { text?: string }[] } }[] } | null;

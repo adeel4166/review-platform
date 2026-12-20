@@ -14,6 +14,14 @@ describe("identifyProduct", () => {
   it("builds a query when the model leaves it empty", async () => {
     expect((await identifyProduct(jpeg, env, gemini('{"type":"kettle","brand":"","model":null,"query":""}'))).query).toBe("kettle");
   });
+  it("tries the fallback model when the first one is busy", async () => {
+    const f = vi.fn<(u: unknown) => Promise<Response>>(async (u) =>
+      String(u).includes("flash-latest")
+        ? new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"query":"kettle"}' }] } }] }))
+        : new Response("{}", { status: 503 }));
+    expect((await identifyProduct(jpeg, env, f as unknown as typeof fetch)).query).toBe("kettle");
+    expect(f).toHaveBeenCalledTimes(2);
+  });
   it("rejects a file that is not an image", async () => {
     await expect(identifyProduct(new Uint8Array([1, 2, 3]), env, gemini("{}"))).rejects.toMatchObject({ status: 415 });
   });
