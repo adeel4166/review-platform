@@ -8,6 +8,8 @@ import { db } from "@/server/db";
 import { getImageResolver } from "@/server/storage";
 import { getSellerDashboard } from "@/server/seller-views";
 import { loadSellerHubData } from "@/server/seller-hub";
+import { loadChecklistFacts } from "@/server/seller-checklist";
+import { LatestReviews, NeedsAttention, SetupChecklist } from "@/components/seller/studio/OverviewCards";
 import { SellerProductsPanel, type SellerProductItem } from "@/components/seller/SellerProductsPanel";
 import { OwnershipPanel } from "@/components/seller/OwnershipPanel";
 import { TeamPanel } from "@/components/seller/TeamPanel";
@@ -59,6 +61,8 @@ export default async function SellerDashboardPage({
   const mappedProducts: SellerProductItem[] = hub.products;
   const products = mappedProducts;
 
+  const facts = view === "overview" ? await loadChecklistFacts(db, seller.id, hub.products, verified) : null;
+
   const heading = { overview: t("seller.dash.overview"), products: t("pages.sellerNav.products"), reviews: t("pages.sellerNav.reviews"), team: t("pages.sellerNav.team") }[view];
 
   // The business rail and top bar come from `seller/[id]/layout.tsx` (Seller Studio); this page is just the workspace.
@@ -68,6 +72,8 @@ export default async function SellerDashboardPage({
           <h1 className="text-2xl font-bold tracking-tight text-text">{heading}</h1>
           {view === "overview" && (
             <>
+              {facts && <SetupChecklist sellerId={seller.id} facts={facts} canManage={d.canManage} />}
+
               {/* 4 Business KPI Cards */}
               <section aria-label={t("pages.sellerHub.metrics")} className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
                 <div className="rounded-lg bg-surface p-4 shadow-sm">
@@ -149,14 +155,13 @@ export default async function SellerDashboardPage({
                 </section>
               </div>
 
-              {/* Products Quick Manager right on Overview too */}
-              <SellerProductsPanel
-                sellerId={seller.id}
-                sellerName={seller.name}
-                canManage={d.canManage}
-                products={mappedProducts}
-                amazonImport={amazonImport}
-              />
+              {/* What is waiting, and the newest reviews. Products are managed in the Products view (one place for each job). */}
+              {facts && (
+                <div className="grid gap-6 md:grid-cols-12">
+                  <div className="md:col-span-5"><NeedsAttention sellerId={seller.id} facts={facts} /></div>
+                  <div className="md:col-span-7"><LatestReviews sellerId={seller.id} reviews={brandReviews} /></div>
+                </div>
+              )}
             </>
           )}
 
