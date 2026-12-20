@@ -1,10 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronLeft, Search } from "lucide-react";
 import { useT } from "@/i18n/client";
-import { BrandWordmark } from "@/components/BrandMark";
 import { HeaderAuth } from "@/components/HeaderAuth";
 import { CommandPaletteTrigger } from "@/components/CommandPaletteTrigger";
 import { MobileMenuSheet } from "./MobileMenuSheet";
@@ -16,8 +14,8 @@ const ROOTS = new Set(["/", "/shop", "/find", "/products","/compare", "/search",
 
 /**
  * Sticky content header.
- * - Phones (Instagram pattern): wordmark on Home, otherwise back arrow + page title; right side is just
- *   notifications and the menu sheet (search, create and profile live in the bottom bar).
+ * - Phones: notifications (or Sign in) left, Social | Shop centred, menu sheet right; no name or page title
+ *   (search, create and profile live in the bottom bar).
  * - md+: page icon + title on the left; search box (lg), Ctrl K palette and notifications on the right.
  */
 export function AppTopBar() {
@@ -25,7 +23,6 @@ export function AppTopBar() {
   const pathname = usePathname() || "/";
   const { label: labelKey, icon: Icon } = pageTitleFor(pathname);
   const label = t(labelKey);
-  const isHome = pathname === "/";
   const showBack = !ROOTS.has(pathname);
 
   function goBack() {
@@ -36,27 +33,16 @@ export function AppTopBar() {
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-bg/90 backdrop-blur-md supports-[backdrop-filter]:bg-bg/80">
-      <div className="mx-auto flex h-14 max-w-[1180px] items-center justify-between gap-2 px-3 md:grid md:h-[70px] md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-3 md:px-6 lg:px-8">
-        {/* Phone left side */}
-        <div className="flex min-w-0 flex-1 items-center gap-1 md:hidden">
-          {isHome ? (
-            <Link href="/" aria-label={t("shell.homeLink", { app: t("app.name") })} className="inline-flex shrink-0 items-center ps-1">
-              <BrandWordmark className="!text-[1rem] max-[479px]:flex-col max-[479px]:!items-start max-[479px]:!gap-0.5 max-[479px]:!text-[0.8rem]" />
-            </Link>
-          ) : (
-            <>
-              {showBack && (
-                <button type="button" onClick={goBack} aria-label={t("shell.goBack")} className="-ms-1 liquid inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-text">
-                  <ChevronLeft aria-hidden="true" className="h-6 w-6" strokeWidth={1.8} />
-                </button>
-              )}
-              <p className={`truncate text-[1.1rem] font-bold text-text ${showBack ? "" : "ps-1"}`}>{label}</p>
-            </>
-          )}
-        </div>
+      <div className="mx-auto grid h-14 max-w-[1180px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-3 md:h-[70px] md:gap-3 md:px-6 lg:px-8">
+        {/* Phone: bell on one side, Social | Shop in the middle, menu on the other. No name or title; back arrow only below the top level. */}
+        {showBack && (
+          <button type="button" onClick={goBack} aria-label={t("shell.goBack")} className="liquid col-start-1 row-start-1 inline-flex h-10 w-10 shrink-0 items-center justify-center justify-self-start rounded-full text-text md:hidden">
+            <ChevronLeft aria-hidden="true" className="h-6 w-6" strokeWidth={1.8} />
+          </button>
+        )}
 
         {/* md+ left side */}
-        <div className="hidden min-w-0 items-center gap-2 md:flex">
+        <div className="col-start-1 row-start-1 hidden min-w-0 items-center gap-2 md:flex">
           {showBack ? (
             <button type="button" onClick={goBack} aria-label={t("shell.goBack")} title={t("shell.back")} className="-ms-2 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-surface hover:text-link">
               <ChevronLeft aria-hidden="true" className="h-[22px] w-[22px]" strokeWidth={1.9} />
@@ -67,9 +53,9 @@ export function AppTopBar() {
           <p className="truncate text-[1.2rem] font-bold text-text">{label}</p>
         </div>
 
-        <ModeSwitch className="shrink-0 md:justify-self-center" />
+        <ModeSwitch className="col-start-2 row-start-1 shrink-0 justify-self-center" />
 
-        <div className="flex shrink-0 items-center gap-0.5 md:min-w-0 md:shrink md:justify-end md:gap-2.5">
+        <div className="contents md:col-start-3 md:row-start-1 md:flex md:min-w-0 md:items-center md:justify-end md:gap-2.5">
           <form role="search" action="/search" className="hidden min-w-0 max-w-80 flex-1 lg:block">
             <label htmlFor="hdr-q" className="sr-only">{t("shell.search.label")}</label>
             <div className="relative">
@@ -88,8 +74,8 @@ export function AppTopBar() {
           </form>
           {/* Ctrl/Cmd+K stays bound at every size; the button only shows where the inline search box is hidden. */}
           <span className="hidden md:inline-flex lg:hidden"><CommandPaletteTrigger /></span>
-          <HeaderAuth />
-          <span className="md:hidden"><MobileMenuSheet /></span>
+          <span className={`col-start-1 row-start-1 flex items-center justify-self-start md:col-auto md:row-auto md:ms-0 md:justify-self-auto ${showBack ? "ms-11" : ""}`}><HeaderAuth /></span>
+          <span className="col-start-3 row-start-1 justify-self-end md:hidden"><MobileMenuSheet /></span>
         </div>
       </div>
     </header>

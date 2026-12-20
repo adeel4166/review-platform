@@ -26,7 +26,7 @@ const PUBLIC = new Set([
   "auth/verify-email/status/route.ts:GET", // answers `{unverified:false}` exactly as for an anonymous caller: a pending session has no visible user
   "ownership-transfers/cancel-by-link/route.ts:POST", // cancel link: the unused token is the credential (m3b-spec 3.4)
   "claims/email-verify/deny/route.ts:POST", // mailbox holder's veto link (m3b-spec 4.4)
-  "products/route.ts:GET", "products/[id]/route.ts:GET", "products/[id]/reviews/route.ts:GET",
+  "find/search/route.ts:GET", "find/item/route.ts:GET", "find/compare/route.ts:GET", "products/route.ts:GET", "products/[id]/route.ts:GET", "products/[id]/reviews/route.ts:GET",
   // M7 public reads (content.read.public): viewer id is optional and only used for block checks
   "compare/route.ts:GET",
   // The outbound buy-link redirect (posts, profiles, feed and search need an account since the login wall).

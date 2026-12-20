@@ -110,3 +110,25 @@ Sab endpoints login maangte hain; seller ke member (ya admin) ke ilawa sab ko 40
 
 - `POST /api/posts` (`mode=REVIEW`) ab photo/video ko seedha public nahi karta: original private ingest bucket mein jata hai, worker ClamAV scan + metadata strip karta hai, review publish hone par PUBLIC hoti hai. Response: `mediaUrl` hamesha `null`, additive `mediaStatus: "CHECKING" | null`. (App ka catalog review `/api/reviews` + presigned upload pehle se isi raste par hai.)
 - `GET /api/me/submissions` → `reviews[]` mein additive `media: [{ kind: IMAGE|VIDEO, state: CHECKING|READY|LIVE|FAILED }]` (URL kabhi nahi).
+
+## Admin console (ADMIN / SUPER_ADMIN, 21 Dec 2026)
+
+All under `/api/admin/*`, same session cookie. The session must be ADMIN or SUPER_ADMIN **with 2FA verified**; sensitive calls answer 401 `STEP_UP_REQUIRED` (confirm with `POST /api/auth/step-up`, retry). Lists are `{ items, total?, page?, pageSize? }`. New additive GETs for the app:
+
+| GET | Returns |
+| --- | --- |
+| `/api/admin/dashboard` | `queues[{key,label,count,oldestHours}]`, `waiting`, `users`, `content`, `integrity`, `revenue`, `signups/reviewsDaily/postsDaily[{day,count}]` (14 days) |
+| `/api/admin/users?q&status&staff=1&page` | user directory (50/page) |
+| `/api/admin/users/[id]` | `getUserDetail` + `content` (reviews, posts, comments, actions) |
+| `/api/admin/sellers?q&status&warned=1&page` | business directory |
+| `/api/admin/sellers/[id]` | `seller, members, products, reviews, replies, actions` |
+| `/api/admin/products?q&status&page` | catalog search |
+| `/api/admin/categories` | `{ items }` with `products` count |
+| `/api/admin/announcements` | `{ items }` |
+| `/api/admin/reports` | `{ items }` reported reviews/replies (Keep = `moderation/[id]/dismiss-reports`, Delete = `moderation/[id]/remove`) |
+| `/api/admin/fraud` | `sharedIps, bursts, newAccounts, voteRings, reportMisuse` |
+| `/api/admin/billing?status&page` | subscriptions + `summary` |
+| `/api/admin/enforcement` | `{ items }` penalties |
+| `/api/admin/team?days=7\|30\|90` | staff activity |
+
+Already existing and used by the app: `moderation` (+ `[id]`, approve/reject/remove/dismiss-reports), `social-moderation` (+`decide`), `appeals` (+claim/decide), `proofs`, `media`, `product-approvals`, `claims`, `approvals`, `audit`, `transparency` (CSV), `settings`, `store-search`, `affiliate-tags`, `trending`, `product-import/bulk`, `business-plans`, `users/[id]/{status,sessions/revoke,2fa-reset-requests,reply-restriction}`, `sellers/[id]/{warning,suspend,unsuspend,reply-restriction}`, `staff/[id]/roles`, `products/[id]{,/merge,/insight}`, `categories`.
