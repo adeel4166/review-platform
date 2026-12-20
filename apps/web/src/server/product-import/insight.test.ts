@@ -119,3 +119,12 @@ describe("histogram validation (QA C3)", () => {
     expect(parseHistogram(load(`<div id="histogramTable">${html}</div>`))).toEqual({ "5": 60, "4": 20, "3": 10, "2": 5, "1": 5 });
   });
 });
+
+describe("no review text", () => {
+  it("keeps the rating-based score and adds AI notes from the product details only", async () => {
+    const p = { title: "Vacuum", rating: 4.4, reviewCount: 900, histogram: null, reviews: [], bulletPoints: ["Light"], description: null, specs: {}, priceLabel: "$35" };
+    const gen = async () => ({ provider: "GEMINI" as const, text: '{"good":["Light to carry"],"check":["Corded"],"whoFor":"Small homes"}' });
+    const out = await buildBuyerInsight(p as never, { geminiAllowed: true, now: new Date(0), gen });
+    expect(out).toMatchObject({ provider: "RULES", pros: [], details: { good: ["Light to carry"], check: ["Corded"] } });
+  });
+});

@@ -15,6 +15,8 @@ export interface BuyerVerdictData {
     confidence: "LOW" | "MEDIUM" | "HIGH"; reviewsRead: number; provider: "GEMINI" | "GROQ" | "RULES"; generatedAt: string;
     /** Set when this platform's own reviews are blended into the score. */
     platformReviews?: number;
+    /** AI notes from the product details, used when no review text exists. */
+    details?: { good: string[]; check: string[]; whoFor: string | null };
   } | null;
   fetchedAt: string;
 }
@@ -70,6 +72,22 @@ export function BuyerVerdictCard({ data }: { data: BuyerVerdictData | null | und
                 <div><h3 className="flex items-center gap-1.5 text-sm font-semibold text-danger"><ThumbsDown size={15} aria-hidden="true" />{t("bv.cons")}</h3>
                   <ul className="mt-1 space-y-1 text-sm">{i.cons.map((x) => <li key={x}>− {x}</li>)}</ul></div>
               )}
+            </div>
+          )}
+          {i.details && (
+            <div className="rounded-md border border-border p-3">
+              <p className="text-xs font-semibold text-text-muted">{t("bv.details.note")}</p>
+              <div className="mt-2 grid gap-4 sm:grid-cols-2">
+                {i.details.good.length > 0 && (
+                  <div><h3 className="text-sm font-semibold text-success">{t("bv.details.good")}</h3>
+                    <ul className="mt-1 space-y-1 text-sm">{i.details.good.map((x) => <li key={x}>+ {x}</li>)}</ul></div>
+                )}
+                {i.details.check.length > 0 && (
+                  <div><h3 className="text-sm font-semibold text-warning">{t("bv.details.check")}</h3>
+                    <ul className="mt-1 space-y-1 text-sm">{i.details.check.map((x) => <li key={x}>• {x}</li>)}</ul></div>
+                )}
+              </div>
+              {i.details.whoFor && <p className="mt-2 text-sm"><span className="font-semibold">{t("bv.whoFor")}</span> {i.details.whoFor}</p>}
             </div>
           )}
           {i.whoFor && <p className="text-sm"><span className="font-semibold">{t("bv.whoFor")}</span> {i.whoFor}</p>}
