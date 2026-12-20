@@ -1,29 +1,15 @@
 import Link from "next/link";
-import { ArrowUpRight, BadgeCheck, BookOpen, Camera, Compass, Dumbbell, Film, Headphones, Home, ImagePlus, Laptop, Layers, PenLine, Scale, ShieldCheck, Sparkles, Star, Watch } from "lucide-react";
+import { ArrowUpRight, BadgeCheck, Compass, Film, ImagePlus, PenLine, Star } from "lucide-react";
 import { productImageUrl } from "@rp/core";
 import { getT } from "@/i18n/server";
 import { db } from "@/server/db";
 import { loadFeed, mediaUrlFor, type FeedFilter } from "@/server/feed";
 import { getImageResolver } from "@/server/storage";
-import { listCategoryCounts } from "@/server/home-stats";
 import { Avatar } from "../ui/Avatar";
 import { Stars } from "../Stars";
 import { FeedPostActions } from "./FeedPostActions";
 import { PostFollowButton } from "./PostFollowButton";
 import { SocialPostActions } from "./SocialPostActions";
-
-function ringIcon(slug: string) {
-  const s = slug.toLowerCase();
-  if (s.includes("audio") || s.includes("headphone") || s.includes("electron")) return Headphones;
-  if (s.includes("home") || s.includes("kitchen")) return Home;
-  if (s.includes("book")) return BookOpen;
-  if (s.includes("laptop") || s.includes("comput") || s.includes("tech")) return Laptop;
-  if (s.includes("camera") || s.includes("photo")) return Camera;
-  if (s.includes("watch") || s.includes("wear")) return Watch;
-  if (s.includes("fit") || s.includes("sport") || s.includes("outdoor")) return Dumbbell;
-  if (s.includes("beauty") || s.includes("care")) return Sparkles;
-  return Layers;
-}
 
 export type { FeedFilter };
 
@@ -44,42 +30,12 @@ export async function SocialFeed({
   const t = await getT();
   const resolver = getImageResolver();
 
-  const [cats, feed] = await Promise.all([
-    listCategoryCounts(db, 10),
-    loadFeed(db, { viewerId, filter, before, followedIds }),
-  ]);
+  const feed = await loadFeed(db, { viewerId, filter, before, followedIds });
   const { items: feedItems, nextBefore, likedSet, savedSet, followByAuthor } = feed;
   const olderHref = nextBefore ? `/?${new URLSearchParams({ ...(filter !== "all" ? { feed: filter } : {}), before: String(nextBefore) }).toString()}` : null;
 
-  const highlights = [
-    { href: "/products", label: t("feed.explore"), icon: Compass, accent: true },
-    { href: "/products?verified=1", label: t("feed.verified"), icon: ShieldCheck, accent: true },
-    { href: "/compare", label: t("shell.title.compare"), icon: Scale, accent: false },
-    ...cats.map((c) => ({ href: `/products?category=${encodeURIComponent(c.slug)}`, label: c.name, icon: ringIcon(c.slug), accent: false })),
-  ];
-
   return (
     <div className="space-y-4 sm:space-y-6">
-      {/* ApexFans story ring strip */}
-      <section aria-label={t("feed.highlights")} className="overflow-hidden rounded-lg bg-surface px-3 py-4 shadow-sm sm:px-5 sm:py-5">
-        <ul className="apx-strip apx-fade-end -mx-1 flex gap-3 overflow-x-auto px-1 sm:gap-4">
-          {highlights.map((h) => {
-            const Icon = h.icon;
-            return (
-              <li key={`${h.href}-${h.label}`} className="shrink-0">
-                <Link href={h.href} className="group flex w-[70px] select-none flex-col items-center gap-1.5 text-center transition-transform [-webkit-tap-highlight-color:transparent] hover:-translate-y-0.5 motion-reduce:transition-none">
-                  <span className={`inline-flex h-16 w-16 items-center sm:h-[68px] sm:w-[68px] justify-center rounded-full p-[2.5px] ${h.accent ? "apx-story-ring" : "bg-border-strong/40"}`}>
-                    <span className="flex h-full w-full items-center justify-center rounded-full border-2 border-surface bg-primary-subtle text-link">
-                      <Icon aria-hidden="true" className="h-6 w-6" strokeWidth={1.6} />
-                    </span>
-                  </span>
-                  <span className="w-full truncate text-[0.72rem] font-medium text-text-muted group-hover:text-link">{h.label}</span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
       {/* ApexFans-style Inline Quick Composer Card (signed-in only; guests get the landing hero instead) */}
       {viewerId && (
       <section aria-label={t("feed.quickCreate")} className="rounded-lg bg-surface p-4 shadow-sm sm:p-5">

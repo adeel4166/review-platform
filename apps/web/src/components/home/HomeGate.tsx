@@ -1,19 +1,13 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { Bookmark, MessageSquareText, ShieldCheck, Store } from "lucide-react";
+import { MessageSquareText, ShieldCheck, Store } from "lucide-react";
 import { t as enT } from "@/i18n/en";
 import type { T } from "@/i18n/format";
 import { getT } from "@/i18n/server";
 import { db } from "@/server/db";
-import { listCategoryCounts } from "@/server/home-stats";
 import { listSuggestedCreators } from "@/server/home";
-import { listProducts } from "@/server/products";
-import { getImageResolver } from "@/server/storage";
-import { Stars } from "../Stars";
 import { Avatar } from "../ui/Avatar";
 import { PostFollowButton } from "./PostFollowButton";
 import { SocialFeed, type FeedFilter } from "./SocialFeed";
-import { cached } from "@/server/ttl-cache";
 
 /** Signed-out hero: says what the platform is and offers sign-up, above the public feed (no login wall). */
 async function GuestHero() {
@@ -67,8 +61,8 @@ const widget = "rounded-lg bg-surface p-5 shadow-sm";
 const widgetTitle = "text-[1.05rem] font-bold text-text";
 
 /**
- * Auth-aware root content: signed-out visitors see the split auth landing;
- * signed-in users get the ApexFans feed layout (center feed + right discovery sidebar). Primary navigation lives in the app sidebar.
+ * Social home (`/`). Signed-out visitors get the hero above the public feed; members get the feed plus a "Suggested
+ * creators" rail. Products, categories and trending items live on the Shop side (`/shop`), not here.
  */
 export async function HomeGate({ searchParams }: { searchParams?: Promise<{ feed?: string; before?: string }> }) {
   const t = await getT();
@@ -79,27 +73,13 @@ export async function HomeGate({ searchParams }: { searchParams?: Promise<{ feed
   const before = Number.isFinite(beforeMs) && beforeMs > 0 ? beforeMs : undefined;
   if (!session?.user?.id) {
     const guestFeed: FeedFilter = sp.feed === "media" || sp.feed === "reviews" ? sp.feed : "all";
-    const [categories, trendingRes] = await Promise.all([
-      cached("home:categories", 60_000, () => listCategoryCounts(db, 8)),
-      cached("home:trending", 60_000, () => listProducts(db, { page: 1, pageSize: 4, sort: "top" }, getImageResolver())).catch(() => ({ items: [] })),
-    ]);
     return (
       <div className="mx-auto max-w-[1180px] px-3 py-4 sm:px-4 md:px-6 md:py-8 lg:px-8">
-        <div className="grid items-start justify-center gap-7 xl:grid-cols-[minmax(0,1fr)_300px]">
-          <div className="mx-auto w-full min-w-0 max-w-[680px] space-y-5 xl:max-w-none">
-            {/* The hero is the one place that asks a guest to join; the sidebar keeps a single "Sign in" and the scroll wall
-                covers deeper pages, so no second sign-up card here. Narrow screens get the trending list the right rail shows on xl. */}
-            <GuestHero />
-            {/* Guests can read the public feed (published posts and reviews only); every action opens the sign-in wall. */}
-            <SocialFeed filter={guestFeed} before={before} />
-            <div className="xl:hidden">
-              <TrendingWidget trending={trendingRes.items} />
-            </div>
-          </div>
-          <aside aria-label={t("home.discover")} className="sticky top-24 hidden space-y-6 xl:block">
-            <TopicsWidget categories={categories} />
-            <TrendingWidget trending={trendingRes.items} />
-          </aside>
+        <div className="mx-auto w-full max-w-[680px] space-y-5">
+          {/* The hero is the one place that asks a guest to join; the sidebar keeps a single "Sign in" and the scroll wall
+              covers deeper pages. Guests read the public feed (published posts and reviews only); actions open the wall. */}
+          <GuestHero />
+          <SocialFeed filter={guestFeed} before={before} />
         </div>
       </div>
     );
@@ -109,15 +89,10 @@ export async function HomeGate({ searchParams }: { searchParams?: Promise<{ feed
   const feed: FeedFilter =
     sp.feed === "following" || sp.feed === "media" || sp.feed === "reviews" ? sp.feed : "all";
 
-  const [viewerRow, myFollows, savedCount, categories, sellerMembership, trendingRes] = await Promise.all([
+  const [viewerRow, myFollows] = await Promise.all([
     db.user.findUnique({ where: { id: viewerId }, select: { handle: true, displayName: true } }).catch(() => null),
     db.follow.findMany({ where: { followerId: viewerId, targetType: "USER" }, select: { followedUserId: true } }).catch(() => []),
-    db.socialPostBookmark.count({ where: { userId: viewerId } }).catch(() => 0),
-    cached("home:categories", 60_000, () => listCategoryCounts(db, 8)),
-    db.sellerMember.findFirst({ where: { userId: viewerId }, select: { sellerId: true } }).catch(() => null),
-    cached("home:trending", 60_000, () => listProducts(db, { page: 1, pageSize: 4, sort: "top" }, getImageResolver())).catch(() => ({ items: [] })),
   ]);
-  const trending = trendingRes.items;
 
   const followedIds = myFollows.map((f) => f.followedUserId).filter((id): id is string => !!id);
   const suggestedCreators = await listSuggestedCreators(db, viewerId, followedIds);
@@ -136,12 +111,12 @@ export async function HomeGate({ searchParams }: { searchParams?: Promise<{ feed
           <SocialFeed viewerId={viewerId} viewerName={viewerName} filter={feed} followedIds={followedIds} before={before} />
         </div>
 
-        {/* Right discovery sidebar (ApexFans: Suggested Creators, topics, subscriptions-style widgets) */}
+        {/* Right rail: people to follow */}
         <aside aria-label={t("home.discover")} className="sticky top-24 hidden space-y-6 xl:block">
           <section className={widget}>
             <div className="flex items-center justify-between">
               <h2 className={widgetTitle}>{t("home.suggested")}</h2>
-              <Link href="/search" className="text-[0.85rem] font-semibold text-link underline underline-offset-4 hover:text-primary-hover">{t("home.seeAll")}</Link>
+              <Link href="/search?tab=people" className="text-[0.85rem] font-semibold text-link underline underline-offset-4 hover:text-primary-hover">{t("home.seeAll")}</Link>
             </div>
             {suggestedCreators.length === 0 ? (
               <p className="mt-3 text-sm text-text-muted">{t("home.suggested.none")}</p>
@@ -164,87 +139,8 @@ export async function HomeGate({ searchParams }: { searchParams?: Promise<{ feed
               </ul>
             )}
           </section>
-
-          <TopicsWidget categories={categories} />
-
-          <TrendingWidget trending={trending}>
-            <div className="mt-4 grid grid-cols-2 gap-2 border-t border-border pt-4">
-              <Link href="/bookmarks" className="apx-widget-row flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold">
-                <Bookmark aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />{t("shell.nav.saved")} <span className="tabular-nums">{savedCount}</span>
-              </Link>
-              <Link href={sellerMembership ? `/seller/${sellerMembership.sellerId}` : "/sellers/new"} className="apx-widget-row flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold">
-                <Store aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />{sellerMembership ? t("shell.nav.seller") : t("home.sellHere")}
-              </Link>
-            </div>
-          </TrendingWidget>
         </aside>
       </div>
     </div>
-  );
-}
-
-type CategoryCount = Awaited<ReturnType<typeof listCategoryCounts>>[number];
-type TrendingProduct = Awaited<ReturnType<typeof listProducts>>["items"][number];
-
-async function TopicsWidget({ categories }: { categories: CategoryCount[] }) {
-  const t = await getT();
-  return (
-    <>
-      {categories.length > 0 && (
-        <section className={widget}>
-          <h2 className={widgetTitle}>{t("home.topics")}</h2>
-          <div className="mt-4 flex flex-wrap gap-2">
-            {categories.map((cat) => (
-              <Link
-                key={cat.slug}
-                href={`/products?category=${encodeURIComponent(cat.slug)}`}
-                className="rounded-full bg-bg px-3.5 py-1 text-[0.8rem] font-semibold text-text-muted transition-colors hover:bg-primary hover:text-on-primary"
-              >
-                #{cat.name}
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-    </>
-  );
-}
-
-async function TrendingWidget({ trending, children }: { trending: TrendingProduct[]; children?: ReactNode }) {
-  const t = await getT();
-  return (
-    <section className={widget}>
-      <div className="flex items-center justify-between">
-        <h2 className={widgetTitle}>{t("home.trendingProducts")}</h2>
-        <Link href="/products?sort=top" className="text-[0.85rem] font-semibold text-link underline underline-offset-4 hover:text-primary-hover">{t("shell.nav.shop")}</Link>
-      </div>
-      {trending.length === 0 ? (
-        <p className="mt-3 text-sm text-text-muted">{t("home.trendingProducts.empty")}</p>
-      ) : (
-        <ul className="mt-4 space-y-3">
-          {trending.map((p) => (
-            <li key={p.id}>
-              <Link href={`/products/${p.slug}`} className="group flex items-center gap-3 rounded-md">
-                <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-md bg-primary-subtle">
-                  {p.primaryImage ? (
-                    <img src={p.primaryImage.url} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
-                  ) : (
-                    <span aria-hidden="true" className="flex h-full w-full items-center justify-center text-lg font-bold text-on-primary-subtle">{p.name.slice(0, 1).toUpperCase()}</span>
-                  )}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[0.9rem] font-semibold text-text group-hover:text-link">{p.name}</span>
-                  <span className="mt-0.5 flex items-center gap-1.5 text-xs text-text-muted">
-                    {p.ratingCount > 0 ? <><Stars value={Number(p.ratingAverage)} /><span>({p.reviewCount})</span></> : t("products.noRatings")}
-                  </span>
-                  {p.priceLabel && <span className="mt-0.5 block text-sm font-bold tabular-nums text-text">{p.priceLabel}</span>}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-      {children}
-    </section>
   );
 }
