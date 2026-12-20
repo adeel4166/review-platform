@@ -1,5 +1,6 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
+import { headers } from "next/headers";
 import { Check } from "lucide-react";
 import { db } from "@/server/db";
 import { getImageResolver } from "@/server/storage";
@@ -7,6 +8,9 @@ import { type MessageKey } from "@/i18n/en";
 import { getT } from "@/i18n/server";
 import type { T } from "@/i18n/format";
 import { compare } from "@/server/compare";
+import { compareAdvice, compareFacts, pickWinner, usefulSpec, type CompareFacts } from "@/server/compare-advice";
+import { effectiveAffiliateTags } from "@/server/admin/affiliate";
+import { hashIp, ipOf, limitStoreSearch } from "@/server/ratelimit";
 import { differs, mergeSpecKeys, specValue } from "@/server/compare-specs";
 import { Stars } from "@/components/Stars";
 import { TrustBand } from "@/components/TrustBand";
@@ -34,6 +38,24 @@ const Cell = ({ i, best, bestLabel, children }: { i: Item; best?: Set<string>; b
   <span className={best?.has(i.id) ? "rounded-md bg-success-bg/60 px-1.5 py-0.5" : undefined}>{children}{best?.has(i.id) && <BestMark label={bestLabel} />}</span>
 );
 
+/** AI's plain-words advice; streams in so the table never waits for it. */
+async function AiAdvice({ items }: { items: Parameters<typeof compareAdvice>[1] }) {
+  const t = await getT();
+  const request = new Request("http://internal/compare", { headers: await headers() });
+  const advice = await compareAdvice(db, items, { allow: () => limitStoreSearch(hashIp(ipOf(request))) }).catch(() => null);
+  if (!advice) return null;
+  return (
+    <section aria-labelledby="ai-h" className="mt-4 rounded-lg bg-surface p-4 shadow-sm md:p-5">
+      <h2 id="ai-h" className="text-lg font-bold text-text">{t("cmp.ai")}</h2>
+      <p className="mt-1 text-sm text-text">{advice.summary}</p>
+      <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {items.map((i) => advice.pickIf[i.id] ? <li key={i.id} className="rounded-md border border-border p-3 text-sm"><span className="block font-semibold text-text">{i.name}</span>{advice.pickIf[i.id]}</li> : null)}
+      </ul>
+      <p className="mt-2 text-xs text-text-muted">{t("cmp.ai.note")}</p>
+    </section>
+  );
+}
+
 /** 05 comparison (V3-02): 2-4 products from cached aggregates. Desktop = table with sticky image headers; mobile = swipeable snap cards. "Best" is text + icon, never colour alone. */
 export default async function ComparePage({ searchParams }: { searchParams: Promise<{ ids?: string | string[]; diff?: string }> }) {
   const t = await getT();
@@ -46,19 +68,46 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   catch (e) { const c = (e as { code?: string }).code; errorKey = c === "compare_duplicate" ? "compare.err.duplicate" : "compare.err.size"; }
   const items = data?.items ?? [];
   const live = items.filter((i) => !i.unavailable);
-  const specRows = mergeSpecKeys([...new Set(items.flatMap((i) => Object.keys(i.specs ?? {})))])
-    .filter((r) => !diffOnly || differs(live.map((i) => specValue(i.specs, r))));
-  const anyReviews = live.some((i) => (i.ratingCount ?? 0) > 0);
   const diffHref = `/compare?${new URLSearchParams({ ids, ...(diffOnly ? {} : { diff: "1" }) }).toString()}`;
-  const bestRating = topIds(items.filter((i) => !i.lowSample), (i) => i.ratingAverage);
-  const bestVerified = topIds(items, (i) => i.verifiedRatingAverage);
+  const tags = await effectiveAffiliateTags(db).catch(() => new Map<string, string>());
+  const facts = await compareFacts(db, live.map((i) => i.id), tags).catch(() => new Map<string, CompareFacts>());
+  const allSpecs = mergeSpecKeys([...new Set(items.flatMap((i) => Object.keys(i.specs ?? {})))])
+    .filter((r) => usefulSpec(r.label) && (!diffOnly || differs(live.map((i) => specValue(i.specs, r)))));
+  // Key differences: only rows most shoppers can actually compare (two or more values, not all the same).
+  const keySpecs = allSpecs.filter((r) => {
+    const v = live.map((i) => specValue(i.specs, r)).filter((x): x is string => x !== null);
+    return v.length >= 2 && differs(v) && v.every((x) => x.length <= 60);
+  }).slice(0, 8);
+  const f = (i: Item) => facts.get(i.id);
+  const winner = pickWinner([...facts.values()]);
+  const winnerItem = winner ? live.find((i) => i.id === winner.id) : undefined;
+  const bestScore = topIds(items, (i) => f(i)?.score);
+  const bestRating = topIds(items.filter((i) => !i.lowSample || f(i)?.ratingSource), (i) => f(i)?.rating);
+  const anyOurs = live.some((i) => (i.ratingCount ?? 0) > 0);
+  const anyVerified = live.some((i) => typeof i.verifiedRatingAverage === "number");
+  const anyPrice = [...facts.values()].some((x) => x.price);
+  const points = (list: string[] | undefined, mark: string) => list?.length
+    ? <ul className="space-y-1 text-sm">{list.map((x) => <li key={x}>{mark} {x}</li>)}</ul>
+    : <span className="text-text-muted">—</span>;
   const rows: Row[] = [
-    { key: "rating", label: t("compare.rating"), strong: true, best: bestRating, render: (i) => (
-      <Cell i={i} best={bestRating} bestLabel={t("compare.best")}>{(i.ratingCount ?? 0) === 0 ? <span className="text-text-muted">{t("products.noRatings")}</span> : <><Stars value={Number(i.ratingAverage ?? 0)} /> {fmt(t, i.ratingAverage)} <span className="text-text-muted">({t("products.reviews", { count: i.ratingCount ?? 0 })})</span></>}{i.lowSample && <span className="block text-sm" data-testid="low-sample">{t("compare.lowSample")}</span>}</Cell>) },
-    { key: "verified", label: t("compare.verified"), strong: true, best: bestVerified, render: (i) => <Cell i={i} best={bestVerified} bestLabel={t("compare.best")}>{`${fmt(t, i.verifiedRatingAverage)} · ${t("compare.verifiedShare", { pct: i.verifiedShare ?? 0 })}`}</Cell> },
-    ...(anyReviews ? [5, 4, 3, 2, 1] : []).map((s): Row => ({ key: `star${s}`, label: t("compare.star", { n: s }), render: (i) => (i.unavailable ? "—" : `${i.histogramPct?.[String(s)] ?? 0}%`) })),
-    { key: "seller", label: t("compare.seller"), render: (i) => (!i.sellerBand ? "—" : <TrustBand band={i.sellerBand} />) },
-    ...specRows.map((r): Row => ({ key: `spec:${r.canon}`, label: r.label, render: (i) => i.unavailable ? "—" : <>{specValue(i.specs, r) ?? t("compare.none")}{r.keys.some((k) => i.best?.includes(k)) && <strong data-testid="best"> · {t("compare.best")}</strong>}</> })),
+    { key: "score", label: t("cmp.score"), strong: true, best: bestScore, render: (i) => {
+      const s = f(i)?.score;
+      return <Cell i={i} best={bestScore} bestLabel={t("compare.best")}>{s == null ? <span className="text-text-muted">—</span> : <span className="text-xl font-bold tabular-nums">{s.toFixed(1)}<span className="text-sm text-text-muted">/10</span></span>}</Cell>;
+    } },
+    { key: "rating", label: t("compare.rating"), strong: true, best: bestRating, render: (i) => {
+      const x = f(i);
+      return <Cell i={i} best={bestRating} bestLabel={t("compare.best")}>{x?.rating == null ? <span className="text-text-muted">{t("products.noRatings")}</span> : <><Stars value={x.rating} /> {x.rating.toFixed(1)} <span className="text-text-muted">({x.ratingCount.toLocaleString("en-US")}{x.ratingSource ? ` · ${x.ratingSource}` : ""})</span></>}</Cell>;
+    } },
+    ...(anyOurs ? [{ key: "ours", label: t("cmp.ours"), render: (i: Item) => (i.ratingCount ?? 0) === 0 ? <span className="text-text-muted">{t("products.noRatings")}</span> : <>{fmt(t, i.ratingAverage)} <span className="text-text-muted">({t("products.reviews", { count: i.ratingCount ?? 0 })})</span>{i.lowSample && <span className="block text-sm" data-testid="low-sample">{t("compare.lowSample")}</span>}</> }] : []),
+    ...(anyVerified ? [{ key: "verified", label: t("compare.verified"), render: (i: Item) => `${fmt(t, i.verifiedRatingAverage)} · ${t("compare.verifiedShare", { pct: i.verifiedShare ?? 0 })}` }] : []),
+    ...(anyPrice ? [{ key: "price", label: t("cmp.price"), strong: true, render: (i: Item) => f(i)?.price ?? <span className="text-text-muted">{t("product.priceAtStore")}</span> }] : []),
+    { key: "good", label: t("bv.details.good"), strong: true, render: (i) => points(f(i)?.good, "+") },
+    { key: "check", label: t("bv.details.check"), strong: true, render: (i) => points(f(i)?.check, "•") },
+    ...keySpecs.map((r): Row => ({ key: `spec:${r.canon}`, label: r.label, render: (i) => specValue(i.specs, r) ?? "—" })),
+    { key: "buy", label: t("cmp.buy"), render: (i) => {
+      const x = f(i);
+      return x?.buyUrl ? <a href={x.buyUrl} target="_blank" rel="sponsored nofollow noopener noreferrer" className="apx-btn apx-btn-pill inline-flex min-h-10 items-center px-4 text-sm">{x.store ? t("find.results.buyAt", { store: x.store }) : t("find.results.buy")}</a> : "—";
+    } },
   ];
   const nameOf = (i: Item) => i.unavailable ? t("compare.unavailable") : <Link className="text-link underline" href={`/products/${i.slug}`}>{i.name}</Link>;
   return (
@@ -67,6 +116,18 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
       {errorKey ? <p role="alert" className="mt-3">{t(errorKey)} <Link className="text-link underline" href="/products">{t("nav.products")}</Link></p> : (
         <>
           {data?.categoriesDiffer && <p role="note" className="mt-3">{t("compare.differ")}</p>}
+          {winnerItem && winner && (
+            <section aria-labelledby="pick-h" className="mt-4 rounded-lg bg-success-bg p-4 md:p-5">
+              <h2 id="pick-h" className="text-sm font-bold uppercase tracking-wide text-success">{t("cmp.pick")}</h2>
+              <p className="mt-1 text-lg font-bold text-text">{winnerItem.name}</p>
+              <p className="text-sm text-text">{t("cmp.pick.why", { score: winner.score!.toFixed(1) })}</p>
+            </section>
+          )}
+          {live.length >= 2 && (
+            <Suspense fallback={<p role="status" className="mt-4 text-sm text-text-muted">{t("cmp.ai.loading")}</p>}>
+              <AiAdvice items={live.flatMap((i) => (facts.has(i.id) ? [{ id: i.id, name: i.name ?? "", specs: i.specs ?? null, facts: facts.get(i.id)! }] : []))} />
+            </Suspense>
+          )}
           {live.length >= 2 && <p className="mt-3"><Link href={diffHref} className="apx-btn-soft inline-flex h-9 items-center rounded-full px-4 text-sm font-semibold" aria-pressed={diffOnly}>{diffOnly ? t("compare.showAll") : t("compare.diffOnly")}</Link></p>}
           {/* Desktop / tablet: real table; header row sticks under the site header while the page scrolls. */}
           <div className="mt-4 hidden rounded-lg bg-surface shadow-sm md:block">
@@ -106,6 +167,23 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
               </section>
             ))}
           </div>
+          {[...facts.values()].some((x) => x.fromDetails) && <p className="mt-3 text-xs text-text-muted">{t("bv.details.note")}</p>}
+          {allSpecs.length > 0 && (
+            <details className="mt-4 rounded-lg bg-surface p-4 shadow-sm">
+              <summary className="min-h-11 cursor-pointer text-sm font-semibold text-link">{t("cmp.all")}</summary>
+              <div className="mt-2 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {live.map((i) => (
+                  <div key={i.id} className="min-w-0">
+                    <p className="text-sm font-bold text-text">{i.name}</p>
+                    {i.sellerBand && <p className="mt-2 text-sm"><TrustBand band={i.sellerBand} /></p>}
+                    <dl className="mt-2 divide-y divide-border text-sm">
+                      {allSpecs.map((r) => { const v = specValue(i.specs, r); return v === null ? null : <div key={r.canon} className="py-1.5"><dt className="text-text-muted">{r.label}</dt><dd className="break-words">{v}</dd></div>; })}
+                    </dl>
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
         </>
       )}
     </main>
