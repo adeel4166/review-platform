@@ -78,7 +78,11 @@ export function pageTitleFor(pathname: string): PageTitle {
   return item ? { label: item.label, icon: item.icon } : { label: "shell.nav.home", icon: House };
 }
 
-/** Routes that render full-bleed without the app chrome (ApexFans auth screens). */
+/**
+ * Routes that render without the public app chrome: auth screens (full-bleed), embeds, and the two working panels,
+ * Admin (`/admin`) and Seller Studio (`/seller`, not the public `/sellers/...`). Each panel brings its own shell.
+ */
 export function isChromeless(pathname: string): boolean {
-  return pathname === "/login" || pathname.startsWith("/login/") || pathname === "/register" || pathname.startsWith("/embed/");
+  return pathname === "/login" || pathname.startsWith("/login/") || pathname === "/register" || pathname.startsWith("/embed/")
+    || pathname === "/admin" || pathname.startsWith("/admin/") || pathname === "/seller" || pathname.startsWith("/seller/");
 }

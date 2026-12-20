@@ -2,32 +2,15 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { sellerHasAccess } from "@/server/billing/service";
 import { SellerInbox } from "@/components/seller/growth/SellerInbox";
-import {
-  BadgeCheck,
-  BarChart3,
-  Code2,
-  CreditCard,
-  IdCard,
-  Send,
-  ExternalLink,
-  MessageSquare,
-  MousePointerClick,
-  Package,
-  ShieldCheck,
-  Star,
-  Store,
-  Users,
-} from "lucide-react";
+import { BadgeCheck, Send, MessageSquare, MousePointerClick, Package, ShieldCheck, Star } from "lucide-react";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db";
 import { getImageResolver } from "@/server/storage";
 import { getSellerDashboard } from "@/server/seller-views";
 import { loadSellerHubData } from "@/server/seller-hub";
-import { SellerVerifiedBadge } from "@/components/seller/SellerVerifiedBadge";
 import { SellerProductsPanel, type SellerProductItem } from "@/components/seller/SellerProductsPanel";
 import { OwnershipPanel } from "@/components/seller/OwnershipPanel";
 import { TeamPanel } from "@/components/seller/TeamPanel";
-import { Badge } from "@/components/ui/Badge";
 import { getT } from "@/i18n/server";
 
 export const dynamic = "force-dynamic";
@@ -63,7 +46,6 @@ export default async function SellerDashboardPage({
     sp.view === "products" || sp.view === "reviews" || sp.view === "team" ? sp.view : "overview";
 
   const { seller } = d;
-  const openClaim = d.claims.some((c) => c.status === "PENDING" || c.status === "CONTESTED");
   const verified = seller.status === "VERIFIED" && !!seller.verifiedDomain;
   const resolver = getImageResolver();
 
@@ -77,84 +59,13 @@ export default async function SellerDashboardPage({
   const mappedProducts: SellerProductItem[] = hub.products;
   const products = mappedProducts;
 
-  const navItem = (active: boolean) =>
-    `flex items-center justify-between gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
-      active
-        ? "bg-primary-subtle font-semibold text-link"
-        : "text-text-muted hover:bg-bg-subtle hover:text-text"
-    }`;
+  const heading = { overview: t("seller.dash.overview"), products: t("pages.sellerNav.products"), reviews: t("pages.sellerNav.reviews"), team: t("pages.sellerNav.team") }[view];
 
+  // The business rail and top bar come from `seller/[id]/layout.tsx` (Seller Studio); this page is just the workspace.
   return (
     <main className="mx-auto max-w-[1220px] px-4 py-6 md:px-6 md:py-8">
-      <div className="grid items-start gap-6 lg:grid-cols-[240px_1fr]">
-        {/* Dedicated Business Portal Left Sidebar */}
-        <aside aria-label={t("pages.sellerNav.label")} className="space-y-4 lg:sticky lg:top-20">
-          <div className="rounded-lg bg-surface p-4 shadow-sm">
-            <div className="flex items-center gap-3">
-              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-subtle text-link">
-                <Store aria-hidden="true" className="h-5 w-5" strokeWidth={1.8} />
-              </span>
-              <div className="min-w-0">
-                <h1 className="truncate text-base font-bold text-text">{seller.name}</h1>
-                <div className="mt-0.5">
-                  {verified ? (
-                    <SellerVerifiedBadge domain={seller.verifiedDomain!} />
-                  ) : (
-                    <Badge variant="neutral">{openClaim ? t("pages.sellerHub.pending") : t("pages.sellerHub.unverified")}</Badge>
-                  )}
-                </div>
-              </div>
-            </div>
-            <Link
-              href={`/sellers/${seller.slug}`}
-              className="mt-3.5 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-bg-subtle text-xs font-semibold text-text transition-colors hover:bg-surface"
-            >
-              <span>{t("pages.sellerHub.storefront")}</span>
-              <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-
-          <nav className="space-y-1 rounded-lg bg-surface p-2 shadow-sm">
-            <Link href={`/seller/${seller.id}`} className={navItem(view === "overview")}>
-              <span className="flex items-center gap-2.5"><BarChart3 className="h-4 w-4" />{t("seller.dash.overview")}</span>
-            </Link>
-            <Link href={`/seller/${seller.id}?view=products`} className={navItem(view === "products")}>
-              <span className="flex items-center gap-2.5"><Package className="h-4 w-4" />{t("pages.sellerNav.products")}</span>
-              <span className="rounded-full bg-bg-subtle px-2 py-0.5 text-[11px] font-bold tabular-nums text-text-muted">{products.length}</span>
-            </Link>
-            <Link href={`/seller/${seller.id}?view=reviews`} className={navItem(view === "reviews")}>
-              <span className="flex items-center gap-2.5"><MessageSquare className="h-4 w-4" />{t("pages.sellerNav.reviews")}</span>
-              <span className="rounded-full bg-bg-subtle px-2 py-0.5 text-[11px] font-bold tabular-nums text-text-muted">{brandReviews.length}</span>
-            </Link>
-            <Link href={`/seller/${seller.id}?view=team`} className={navItem(view === "team")}>
-              <span className="flex items-center gap-2.5"><Users className="h-4 w-4" />{t("pages.sellerNav.team")}</span>
-            </Link>
-            <Link href={`/seller/${seller.id}/requests`} className={navItem(false)}>
-              <span className="flex items-center gap-2.5"><Send className="h-4 w-4" />{t("sg.nav.requests")}</span>
-            </Link>
-            <Link href={`/seller/${seller.id}/analytics`} className={navItem(false)}>
-              <span className="flex items-center gap-2.5"><BarChart3 className="h-4 w-4" />{t("pages.analytics.h1")}</span>
-            </Link>
-            <Link href={`/seller/${seller.id}/widgets`} className={navItem(false)}>
-              <span className="flex items-center gap-2.5"><Code2 className="h-4 w-4" />{t("sg.nav.widgets")}</span>
-            </Link>
-            <Link href={`/seller/${seller.id}/profile`} className={navItem(false)}>
-              <span className="flex items-center gap-2.5"><IdCard className="h-4 w-4" />{t("sg.nav.profile")}</span>
-            </Link>
-            <Link href={`/seller/${seller.id}/billing`} className={navItem(false)}>
-              <span className="flex items-center gap-2.5"><CreditCard className="h-4 w-4" />{t("sg.nav.billing")}</span>
-              <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${isPro ? "bg-primary text-on-primary" : "bg-bg-subtle text-text-muted"}`}>{isPro ? "Pro" : t("sg.nav.free")}</span>
-            </Link>
-            {d.canManage && (
-              <Link href={`/seller/${seller.id}/verification`} className={navItem(false)}>
-                <span className="flex items-center gap-2.5"><ShieldCheck className="h-4 w-4" />{t("pages.sellerNav.verification")}</span>
-              </Link>
-            )}
-          </nav>
-        </aside>
-
-        {/* Main Business Workspace */}
-        <div className="min-w-0 space-y-6">
+      <div className="min-w-0 space-y-6">
+          <h1 className="text-2xl font-bold tracking-tight text-text">{heading}</h1>
           {view === "overview" && (
             <>
               {/* 4 Business KPI Cards */}
@@ -286,7 +197,6 @@ export default async function SellerDashboardPage({
             </div>
           )}
         </div>
-      </div>
     </main>
   );
 }

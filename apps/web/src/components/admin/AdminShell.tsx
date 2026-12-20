@@ -37,7 +37,8 @@ export function AdminShellView({ pathname, children, badges }: { pathname: strin
       <div className="border-b border-border bg-surface">
         <div className="mx-auto flex max-w-[90rem] items-center gap-3 px-4 py-2">
           <Badge variant="staff">{t("staff.badge")}</Badge>
-          <p className="text-sm text-text-muted">{t("staff.server.note")}</p>
+          <p className="min-w-0 truncate text-sm text-text-muted">{t("staff.server.note")}</p>
+          <Link href="/" className="ms-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border px-3 text-xs font-semibold text-text hover:bg-bg-subtle">← {t("studio.exit")}</Link>
         </div>
       </div>
       <div className="mx-auto flex max-w-[90rem] flex-col lg:flex-row">
