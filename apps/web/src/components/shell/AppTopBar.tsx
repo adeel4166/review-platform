@@ -9,9 +9,10 @@ import { HeaderAuth } from "@/components/HeaderAuth";
 import { CommandPaletteTrigger } from "@/components/CommandPaletteTrigger";
 import { MobileMenuSheet } from "./MobileMenuSheet";
 import { pageTitleFor } from "./nav";
+import { ModeSwitch } from "./ModeSwitch";
 
 /** Top-level destinations reachable from the bottom bar: no back arrow on phones. */
-const ROOTS = new Set(["/", "/products", "/search", "/create"]);
+const ROOTS = new Set(["/", "/shop", "/products", "/compare", "/search", "/create", "/bookmarks"]);
 
 /**
  * Sticky content header.
@@ -67,6 +68,7 @@ export function AppTopBar() {
         </div>
 
         <div className="flex shrink-0 items-center gap-0.5 md:gap-2.5">
+          <ModeSwitch />
           <form role="search" action="/search" className="hidden w-64 lg:block xl:w-80">
             <label htmlFor="hdr-q" className="sr-only">{t("shell.search.label")}</label>
             <div className="relative">

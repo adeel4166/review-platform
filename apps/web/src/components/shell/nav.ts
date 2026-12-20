@@ -14,6 +14,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { MessageKey } from "@/i18n/en";
+import type { Mode } from "./mode";
 
 export interface NavItem {
   key: string;
@@ -28,23 +29,33 @@ export interface NavItem {
   staff?: boolean;
   /** Only shown to members of a business (non-sellers get the "Become a Seller" call to action instead). */
   seller?: boolean;
+  /** Which side of the platform it belongs to; no value = shown in both. */
+  mode?: Mode;
 }
 
 const starts = (...prefixes: string[]) => (p: string) => prefixes.some((x) => p === x || p.startsWith(`${x}/`));
 
 /** Primary app navigation (ApexFans left sidebar). Profile href is resolved per user at render time. */
 export const NAV_ITEMS: readonly NavItem[] = [
-  { key: "home", label: "shell.nav.home", href: "/", icon: House, match: (p) => p === "/" },
-  { key: "explore", label: "shell.nav.shop", href: "/products", icon: ShoppingBag, match: starts("/products") },
+  // Social side
+  { key: "home", label: "shell.nav.home", href: "/", icon: House, match: (p) => p === "/", mode: "social" },
+  { key: "create", label: "shell.nav.create", href: "/create", icon: SquarePlus, match: starts("/create"), auth: true, mode: "social" },
+  // Shop side
+  { key: "shopHome", label: "shell.nav.shopHome", href: "/shop", icon: House, match: starts("/shop"), mode: "shop" },
+  { key: "explore", label: "shell.nav.shop", href: "/products", icon: ShoppingBag, match: starts("/products"), mode: "shop" },
+  { key: "compare", label: "shell.title.compare", href: "/compare", icon: Scale, match: starts("/compare"), mode: "shop" },
+  // Shared: one page each, in both modes
   { key: "search", label: "shell.nav.search", href: "/search", icon: Search, match: starts("/search") },
-  { key: "create", label: "shell.nav.create", href: "/create", icon: SquarePlus, match: starts("/create"), auth: true },
   { key: "saved", label: "shell.nav.saved", href: "/bookmarks", icon: Bookmark, match: starts("/bookmarks"), auth: true },
   { key: "notifications", label: "shell.nav.notifications", href: "/account/notifications", icon: Bell, match: starts("/account/notifications"), auth: true },
   { key: "profile", label: "shell.nav.profile", href: "/account/profile", icon: CircleUserRound, match: (p) => p.startsWith("/u/") || p === "/account/profile", auth: true },
   { key: "submissions", label: "shell.nav.submissions", href: "/account/submissions", icon: FileText, match: starts("/account/submissions"), auth: true },
-  { key: "seller", label: "shell.nav.seller", href: "/seller", icon: Store, match: (p) => p === "/seller" || p.startsWith("/seller/"), auth: true, seller: true },
+  { key: "seller", label: "shell.nav.seller", href: "/seller", icon: Store, match: (p) => p === "/seller" || p.startsWith("/seller/"), auth: true, seller: true, mode: "shop" },
   { key: "admin", label: "shell.nav.moderation", href: "/admin/moderation", icon: ShieldHalf, match: starts("/admin"), auth: true, staff: true },
 ];
+
+/** Items shown for a mode: the ones that belong to it plus the shared ones. */
+export const itemsForMode = (items: readonly NavItem[], mode: Mode): NavItem[] => items.filter((i) => !i.mode || i.mode === mode);
 
 /** `label` is a message key; translate with `t(label)` where it is rendered. */
 export interface PageTitle { label: MessageKey; icon: LucideIcon }
@@ -71,6 +82,7 @@ export function pageTitleFor(pathname: string): PageTitle {
     [/^\/business\/pricing/, "shell.title.plans", Store],
     [/^\/seller\/[^/]+\/analytics/, "shell.title.analytics", Store],
     [/^\/compare/, "shell.title.compare", Scale],
+    [/^\/shop(\/|$)/, "shell.nav.shopHome", House],
     [/^\/(trust|appeals|decisions)(\/|$)/, "shell.title.trustSafety", ShieldCheck],
   ];
   for (const [re, label, icon] of extra) if (re.test(pathname)) return { label, icon };

@@ -10,11 +10,12 @@ import { useSessionUser } from "@/lib/use-session-user";
 import { Avatar } from "@/components/ui/Avatar";
 import { SignOutButton } from "@/components/SignOutButton";
 import { useIsSeller } from "@/lib/use-is-seller";
-import { NAV_ITEMS } from "./nav";
+import { NAV_ITEMS, itemsForMode } from "./nav";
+import { useMode } from "./mode";
 import { ThemeSwitch } from "./ThemeSwitch";
 
 /** Items already one tap away in the phone bottom bar; everything else lives in this sheet. */
-const IN_BOTTOM_BAR = new Set(["home", "search", "create", "explore", "profile"]);
+const IN_BOTTOM_BAR = new Set(["home", "search", "create", "saved", "profile", "shopHome", "explore", "compare"]);
 
 /**
  * Phone "More" menu (Instagram settings-sheet pattern): opened from the top bar, slides up from the bottom.
@@ -35,7 +36,8 @@ export function MobileMenuSheet() {
   // Close after any navigation.
   useEffect(() => { setOpen(false); }, [pathname]);
 
-  const items = NAV_ITEMS.filter((i) => !IN_BOTTOM_BAR.has(i.key) && (!i.auth || signedIn) && (!i.staff || isStaff) && (!i.seller || isSeller === true));
+  const mode = useMode();
+  const items = itemsForMode(NAV_ITEMS, mode).filter((i) => !IN_BOTTOM_BAR.has(i.key) && (!i.auth || signedIn) && (!i.staff || isStaff) && (!i.seller || isSeller === true));
   const profileHref = signedIn && session.user.handle ? `/u/${session.user.handle}` : "/account/profile";
   const row = "flex min-h-12 items-center gap-3.5 rounded-md px-3 text-[0.95rem] font-medium text-text transition-colors hover:bg-bg active:bg-bg";
 

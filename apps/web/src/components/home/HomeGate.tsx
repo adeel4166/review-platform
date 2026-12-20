@@ -43,7 +43,7 @@ async function GuestHero() {
       <div className="mt-5 flex flex-wrap gap-2.5">
         <Link href="/register" className="apx-btn apx-btn-pill">{t("login.createAccount")}</Link>
         <Link href="/login" className="apx-btn-soft min-h-10 px-5 text-sm">{t("nav.signIn")}</Link>
-        <Link href="/products" className="inline-flex min-h-10 items-center px-2 text-sm font-semibold text-link hover:underline">{t("home.guest.browse")}</Link>
+        <Link href="/shop" className="inline-flex min-h-10 items-center px-2 text-sm font-semibold text-link hover:underline">{t("home.guest.browse")}</Link>
       </div>
     </section>
   );
@@ -78,6 +78,7 @@ export async function HomeGate({ searchParams }: { searchParams?: Promise<{ feed
   const beforeMs = Number(sp.before);
   const before = Number.isFinite(beforeMs) && beforeMs > 0 ? beforeMs : undefined;
   if (!session?.user?.id) {
+    const guestFeed: FeedFilter = sp.feed === "media" || sp.feed === "reviews" ? sp.feed : "all";
     const [categories, trendingRes] = await Promise.all([
       cached("home:categories", 60_000, () => listCategoryCounts(db, 8)),
       cached("home:trending", 60_000, () => listProducts(db, { page: 1, pageSize: 4, sort: "top" }, getImageResolver())).catch(() => ({ items: [] })),
@@ -89,6 +90,8 @@ export async function HomeGate({ searchParams }: { searchParams?: Promise<{ feed
             {/* The hero is the one place that asks a guest to join; the sidebar keeps a single "Sign in" and the scroll wall
                 covers deeper pages, so no second sign-up card here. Narrow screens get the trending list the right rail shows on xl. */}
             <GuestHero />
+            {/* Guests can read the public feed (published posts and reviews only); every action opens the sign-in wall. */}
+            <SocialFeed filter={guestFeed} before={before} />
             <div className="xl:hidden">
               <TrendingWidget trending={trendingRes.items} />
             </div>

@@ -10,7 +10,8 @@ import { BrandMark, BrandWordmark } from "@/components/BrandMark";
 import { SignOutButton } from "@/components/SignOutButton";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/primitives/dropdown-menu";
 import { useIsSeller } from "@/lib/use-is-seller";
-import { NAV_ITEMS } from "./nav";
+import { NAV_ITEMS, itemsForMode } from "./nav";
+import { useMode } from "./mode";
 import { ThemeSwitch } from "./ThemeSwitch";
 
 /**
@@ -31,7 +32,8 @@ export function AppSidebar() {
   const showBecomeSeller = !signedIn || isSeller === false;
   const profileHref = signedIn && session.user.handle ? `/u/${session.user.handle}` : "/account/profile";
 
-  const items = NAV_ITEMS.filter((i) => (!i.auth || signedIn) && (!i.staff || isStaff) && (!i.seller || isSeller === true));
+  const mode = useMode();
+  const items = itemsForMode(NAV_ITEMS, mode).filter((i) => (!i.auth || signedIn) && (!i.staff || isStaff) && (!i.seller || isSeller === true));
 
   return (
     <aside
