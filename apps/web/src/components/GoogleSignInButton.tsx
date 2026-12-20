@@ -24,6 +24,8 @@ export function GoogleSignInButton({ callbackUrl }: { callbackUrl: string }) {
         headers: { "Content-Type": "application/x-www-form-urlencoded", "X-Auth-Return-Redirect": "1" },
         body: new URLSearchParams({ csrfToken: csrf.csrfToken, callbackUrl: `/login/continue?next=${encodeURIComponent(callbackUrl)}` }),
       });
+      // 401 here means this browser is half signed in (2FA code still due): finish or cancel that first.
+      if (res.status === 401) return window.location.assign("/login/2fa");
       const { url } = (await res.json()) as { url?: string };
       if (!res.ok || !url) throw new Error("no url");
       window.location.assign(url);
