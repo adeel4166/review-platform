@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 
 export default function Home({ searchParams }: { searchParams?: Promise<{ feed?: string; before?: string }> }) {
   return (
-    <main className="bg-bg">
+    <main>
       <Suspense fallback={<HomeSkeleton />}>
         <HomeGate searchParams={searchParams} />
       </Suspense>

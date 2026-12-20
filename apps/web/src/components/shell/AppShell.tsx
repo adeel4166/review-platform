@@ -21,7 +21,7 @@ export function AppShell({ children, banner, footer, bottomNav }: { children: Re
   return (
     <div className="flex min-h-dvh">
       <AppSidebar />
-      <div className="flex min-w-0 flex-1 flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
+      <div className="flex min-w-0 flex-1 flex-col pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">
         <AppTopBar />
         {banner}
         <div id="main" tabIndex={-1} className="min-h-[60vh] flex-1 outline-hidden">{children}</div>

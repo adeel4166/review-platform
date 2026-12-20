@@ -7,6 +7,7 @@ import { auth } from "@/server/auth";
 import { getProduct } from "@/server/products";
 import { listPublishedReviews } from "@/server/reviews";
 import { listQuestions } from "@/server/product-qa";
+import { BuyBar } from "@/components/ui/BuyBar";
 import { ProductQA } from "@/components/ProductQA";
 import { getStorage } from "@/server/storage";
 import { HttpError } from "@/server/http";
@@ -227,6 +228,8 @@ export default async function ProductPage({ params, searchParams }: Props) {
             )}
             {isInsider && <p className="text-center text-xs text-text-muted">{t("product.insiderNote")}</p>}
           </div>
+
+          {buyUrl && <BuyBar href={buyUrl} title={product.name} label={t("pages.product.buyOn", { store: storeMeta?.storePlatform || t("pages.product.store") })} />}
 
           <ul className="mt-6 grid gap-3 rounded-lg bg-surface p-4 text-sm shadow-sm">
             <li className="flex items-center gap-3">

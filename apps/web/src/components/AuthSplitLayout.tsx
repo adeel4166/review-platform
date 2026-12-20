@@ -27,7 +27,7 @@ export async function AuthSplitLayout({
 }) {
   const t = await getT();
   return (
-    <section className="grid min-h-dvh w-full overflow-hidden bg-bg lg:grid-cols-2">
+    <section className="grid min-h-dvh w-full overflow-hidden lg:grid-cols-2">
       {/* Left visual panel */}
       <div className="relative hidden min-h-[600px] overflow-hidden bg-bg-inverse lg:flex lg:flex-col lg:justify-between">
         <img src={imageSrc} alt={imageAlt} className="absolute inset-0 h-full w-full object-cover object-center" />
@@ -41,7 +41,7 @@ export async function AuthSplitLayout({
 
         <div className="relative z-10 px-10 pb-14 xl:px-14">
           <p className="max-w-[90%] text-[clamp(1.8rem,3.2vw,2.8rem)] font-bold leading-[1.15] text-white">
-            <span className="font-extrabold text-[#b68fff]">{accentLine}</span>
+            <span className="font-extrabold text-[#8fb6ff]">{accentLine}</span>
             <span className="block">{headlineLines[0]}</span>
             <span className="block">{headlineLines[1]}</span>
           </p>
@@ -58,7 +58,7 @@ export async function AuthSplitLayout({
             <BrandWordmark inverted className="!text-[1.1rem]" />
           </Link>
           <p className="absolute inset-x-0 bottom-0 p-4 text-lg font-bold leading-tight text-white">
-            <span className="text-[#b68fff]">{accentLine}</span> {headlineLines[0]}
+            <span className="text-[#8fb6ff]">{accentLine}</span> {headlineLines[0]}
           </p>
         </div>
 

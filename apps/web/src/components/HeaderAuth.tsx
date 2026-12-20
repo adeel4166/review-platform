@@ -92,7 +92,7 @@ export function HeaderAuth() {
   if (s.kind === "out") {
     // Phones only: the sidebar carries sign-in on md+, the menu sheet carries "Create account".
     return (
-      <Link href="/login" className="inline-flex h-9 shrink-0 items-center rounded-full bg-primary px-4 text-sm font-bold text-on-primary transition-colors hover:bg-primary-hover md:hidden">
+      <Link href="/login" className="inline-flex h-9 shrink-0 items-center rounded-full bg-primary px-4 max-[374px]:hidden text-sm font-bold text-on-primary transition-colors hover:bg-primary-hover md:hidden">
         {t("nav.signIn")}
       </Link>
     );
@@ -105,7 +105,7 @@ export function HeaderAuth() {
       <Link
         href="/account/notifications"
         aria-label={unread > 0 ? t("notif.bellUnread", { label: t("notif.h1"), count: unread }) : t("notif.h1")}
-        className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-text transition-colors hover:bg-surface hover:text-link motion-reduce:transition-none md:h-11 md:w-11 md:bg-surface md:text-text-muted md:shadow-xs md:hover:bg-primary-subtle"
+        className="liquid relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-text transition-colors hover:bg-surface hover:text-link motion-reduce:transition-none md:h-11 md:w-11 md:bg-surface md:text-text-muted md:shadow-xs md:hover:bg-primary-subtle"
       >
         <Bell aria-hidden="true" className="h-6 w-6 md:h-5 md:w-5" strokeWidth={1.6} />
         {unread > 0 && (

@@ -14,7 +14,7 @@ const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
 // A colour spec: token name, or "token@backdrop" = token composited over backdrop token (for translucent tokens).
 const get = (mode, spec) => {
   const [tok, back] = spec.split('@'); let c = parse(t.color[mode][tok].value);
-  if (c.a < 1) c = over(c, parse(t.color[mode][back || 'bg'].value));
+  if (c.a < 1) { let under = parse(t.color[mode][back || 'bg'].value); if (under.a < 1) under = over(under, parse(t.color[mode].bg.value)); c = over(c, under); }
   return c;
 };
 // [fg, bg, min]: 4.5 text, 3 non-text / large text.

@@ -2,6 +2,7 @@
 @import "tailwindcss";
 @import "../../../../design/tailwind-theme.css";
 @import "tw-animate-css";
+@import "./glass.css";
 @source "../";
 
 /* v4 buttons no longer get a pointer cursor by default (ADR-0034 D3). */
@@ -59,17 +60,17 @@
 /* ApexFans-only accents that have no semantic token equivalent (decorative; never text-only carriers). */
 :root {
   --apx-scrollbar: rgb(15 23 42 / 0.18);
-  --apx-hover-sidebar: #ffffff;
+  --apx-hover-sidebar: rgb(255 255 255 / 0.7);
   --apx-like: #f9197f;
   --apx-share: #00bcd4;
   --apx-live: linear-gradient(0deg, #d62976, #dd2a7b);
   --apx-story-ring: linear-gradient(45deg, #f99b4a, #f47b20, #dd2a7b, #9b27b0);
   --apx-story-live-ring: linear-gradient(30deg, #d62976, #962fbf, #4f5bd5);
-  --apx-widget-gradient: linear-gradient(90deg, #e2d4f9 0%, #cbb3f7 100%);
-  --apx-widget-text: #3d1e6d;
+  --apx-widget-gradient: linear-gradient(90deg, #dbe8ff 0%, #bdd4ff 100%);
+  --apx-widget-text: #12357f;
   --apx-logo-coral: #ec595a;
   --apx-tile-purple-bg: var(--color-primary-subtle);
-  --apx-tile-purple-fg: #7c4ddb;
+  --apx-tile-purple-fg: #2456e6;
   --apx-tile-green-bg: #e6fcf5;
   --apx-tile-green-fg: #0ca678;
   --apx-tile-blue-bg: #e7f5ff;
@@ -86,9 +87,9 @@
   --apx-hover-sidebar: var(--color-surface);
   --apx-story-ring: linear-gradient(45deg, #ffa75b, #f68731, #e83687, #a934be);
   --apx-story-live-ring: linear-gradient(30deg, #e03783, #a53cd0, #5b68e4);
-  --apx-widget-gradient: linear-gradient(90deg, #543c80 0%, #392361 100%);
-  --apx-widget-text: #e5d9fc;
-  --apx-tile-purple-fg: #c4a5ff;
+  --apx-widget-gradient: linear-gradient(90deg, #1e3a8a 0%, #172554 100%);
+  --apx-widget-text: #dbe7ff;
+  --apx-tile-purple-fg: #93b8ff;
   --apx-tile-green-bg: rgb(12 166 120 / 0.15);
   --apx-tile-green-fg: #39e5a1;
   --apx-tile-blue-bg: rgb(34 139 230 / 0.15);
@@ -104,9 +105,9 @@
   :root:not([data-theme="light"]) {
     --apx-scrollbar: rgb(255 255 255 / 0.2);
     --apx-hover-sidebar: var(--color-surface);
-    --apx-widget-gradient: linear-gradient(90deg, #543c80 0%, #392361 100%);
-    --apx-widget-text: #e5d9fc;
-    --apx-tile-purple-fg: #c4a5ff;
+    --apx-widget-gradient: linear-gradient(90deg, #1e3a8a 0%, #172554 100%);
+    --apx-widget-text: #dbe7ff;
+    --apx-tile-purple-fg: #93b8ff;
     --apx-tile-green-bg: rgb(12 166 120 / 0.15);
     --apx-tile-green-fg: #39e5a1;
     --apx-tile-blue-bg: rgb(34 139 230 / 0.15);
@@ -128,7 +129,7 @@
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-sm);
   }
-  /* Purple button (btn-purple) and its pill variant (btn-lg-pill). */
+  /* Primary button and its pill variant (btn-lg-pill). */
   .apx-btn {
     display: inline-flex;
     align-items: center;

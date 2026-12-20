@@ -10,6 +10,7 @@ import { hasAffiliateTag, withAffiliateTag } from "@/server/pricing";
 import { hashIp, ipOf, limitStoreSearch } from "@/server/ratelimit";
 import { withPlatformReviews } from "@/server/product-import/insight";
 import { getStoreProduct, isAsin } from "@/server/find/item";
+import { BuyBar } from "@/components/ui/BuyBar";
 import { BuyerVerdictCard } from "@/components/BuyerVerdictCard";
 import { getT } from "@/i18n/server";
 import { WalmartCompare } from "@/components/find/WalmartCompare";
@@ -93,6 +94,8 @@ async function Item({ asin, compare }: { asin: string; compare: boolean }) {
           {p.bullets.length > 0 && <ul className="mt-4 list-disc space-y-1 pl-5 text-sm text-text">{p.bullets.map((b) => <li key={b}>{b}</li>)}</ul>}
         </div>
       </section>
+
+      <BuyBar href={buy} title={p.title} label={t("find.results.buy")} />
 
       <div className="mt-6"><BuyerVerdictCard data={verdict} /></div>
 

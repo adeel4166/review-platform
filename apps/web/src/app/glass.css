@@ -1,0 +1,97 @@
+/* iOS style liquid glass. The rule: content is solid and clean; glass is only for the layer that floats above it
+   (tab bar, header controls, strips on photos, buy bar, menus). Colours come from design/tokens.json.
+   `.liquid` elements get real refraction from components/shell/LiquidGlass.tsx (Chromium); others get the blur. */
+
+:root {
+  --glass-btn: #0b0d12;
+  --glass-btn-hover: #2a2f3b;
+  --glass-btn-text: #ffffff;
+  --liquid-fill: rgb(255 255 255 / 0.55);
+  --liquid-on: rgb(255 255 255 / 0.9);
+  --liquid-edge: inset 1px 1px 0 rgb(255 255 255 / 0.9), inset -1px -1px 0 rgb(255 255 255 / 0.55), inset 0 0 14px rgb(255 255 255 / 0.3), 0 0 0 1px rgb(15 23 42 / 0.05), 0 8px 28px rgb(15 23 42 / 0.16);
+}
+:root[data-theme="dark"] {
+  --glass-btn: #f4f5f8;
+  --glass-btn-hover: #ffffff;
+  --glass-btn-text: #0b0d12;
+  --liquid-fill: rgb(32 35 44 / 0.62);
+  --liquid-on: rgb(255 255 255 / 0.16);
+  --liquid-edge: inset 1px 1px 0 rgb(255 255 255 / 0.28), inset -1px -1px 0 rgb(255 255 255 / 0.12), inset 0 0 14px rgb(255 255 255 / 0.06), 0 8px 28px rgb(0 0 0 / 0.5);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --glass-btn: #f4f5f8;
+    --glass-btn-hover: #ffffff;
+    --glass-btn-text: #0b0d12;
+    --liquid-fill: rgb(32 35 44 / 0.62);
+    --liquid-on: rgb(255 255 255 / 0.16);
+    --liquid-edge: inset 1px 1px 0 rgb(255 255 255 / 0.28), inset -1px -1px 0 rgb(255 255 255 / 0.12), inset 0 0 14px rgb(255 255 255 / 0.06), 0 8px 28px rgb(0 0 0 / 0.5);
+  }
+}
+
+/* ---------- The material ---------- */
+.liquid {
+  background-color: var(--liquid-fill);
+  box-shadow: var(--liquid-edge);
+  -webkit-backdrop-filter: blur(14px) saturate(1.9);
+  backdrop-filter: var(--liquid, blur(14px)) saturate(1.9);
+}
+/* Over photos: always dark, so white text stays readable on any picture. */
+.liquid.liquid-dark {
+  background-color: rgb(12 14 20 / 0.46);
+  color: #fff;
+  box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.4), inset -1px -1px 0 rgb(255 255 255 / 0.18), 0 8px 24px rgb(0 0 0 / 0.28);
+}
+
+/* ---------- Header: no bar, only floating controls over a soft fade ---------- */
+header.sticky {
+  background-color: transparent;
+  background-image: linear-gradient(to bottom, var(--color-bg) 72%, color-mix(in srgb, var(--color-bg) 70%, transparent) 88%, transparent);
+  border-color: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* ---------- Phone tab bar: the current tab sits in its own lens ---------- */
+.tabbar-item[aria-current="page"] { background-color: var(--liquid-on); box-shadow: 0 2px 8px rgb(15 23 42 / 0.12); }
+
+/* ---------- Buttons: capsules; ink for the main action ---------- */
+:is(a, button):is(.bg-primary, .bg-primary-subtle, .bg-surface, .bg-danger-bg).rounded-md,
+.apx-btn,
+.apx-btn-soft { border-radius: 9999px; }
+
+:is(a, button).bg-primary,
+.apx-btn,
+.apx-pill:is([aria-current="page"], [aria-pressed="true"], [aria-selected="true"], [data-state="active"]) {
+  background-color: var(--glass-btn);
+  border-color: var(--glass-btn);
+  color: var(--glass-btn-text);
+}
+:is(a, button).bg-primary:hover,
+.apx-btn:hover,
+.apx-pill:hover { background-color: var(--glass-btn-hover); border-color: var(--glass-btn-hover); color: var(--glass-btn-text); }
+
+:is(a, button).bg-primary-subtle,
+.apx-btn-soft { background-color: var(--color-bg-subtle); color: var(--color-text); }
+:is(a, button).bg-primary-subtle:hover,
+.apx-btn-soft:hover { background-color: var(--color-border); color: var(--color-text); }
+
+:is(a, button):where([class*="rounded"]):active:not(:disabled) { scale: 0.97; }
+
+/* ---------- Menus, popovers, sticky bars: nearly opaque with blur ---------- */
+:is(.fixed, .sticky, .absolute):is(.bg-surface\/95, .bg-bg\/90):not(header),
+[role="menu"],
+[role="listbox"] {
+  -webkit-backdrop-filter: blur(20px) saturate(1.8);
+  backdrop-filter: blur(20px) saturate(1.8);
+}
+
+/* People who ask for less transparency, and forced colours, get solid surfaces. */
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .liquid, .liquid.liquid-dark {
+    background-color: Canvas;
+    color: CanvasText;
+    box-shadow: inset 0 0 0 1px CanvasText;
+  }
+  * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+}

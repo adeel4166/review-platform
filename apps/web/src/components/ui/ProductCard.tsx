@@ -78,7 +78,7 @@ export function ProductCard({ product: p, extra, priority = false, rank, t = enT
           {rank !== undefined && <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold tabular-nums text-on-primary shadow-glow"><span className="sr-only">{t("home.trending.rank")} </span>#{rank}</span>}
           {p.store && <StoreBadge store={p.store} />}
           {showVerified && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-surface/95 px-2 py-0.5 text-[0.7rem] font-bold text-success shadow-xs" data-testid="verified-rating">
+            <span className="liquid liquid-dark inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[0.7rem] font-bold" data-testid="verified-rating">
               <BadgeCheck aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />{t("product.verifiedRating.short", { rating: vAvg.toFixed(1) })}
             </span>
           )}

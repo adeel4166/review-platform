@@ -14,7 +14,7 @@ export function ModeSwitch({ className = "" }: { className?: string }) {
     { key: "shop", label: t("mode.shop"), Icon: ShoppingBag },
   ];
   return (
-    <nav aria-label={t("mode.label")} className={`inline-flex rounded-full bg-surface p-0.5 shadow-xs ${className}`}>
+    <nav aria-label={t("mode.label")} className={`liquid inline-flex rounded-full p-0.5 ${className}`}>
       {tabs.map(({ key, label, Icon }) => {
         const active = mode === key;
         return (
@@ -23,11 +23,11 @@ export function ModeSwitch({ className = "" }: { className?: string }) {
             href={MODE_HOME[key]}
             aria-current={active ? "page" : undefined}
             className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[0.8rem] font-semibold transition-colors motion-reduce:transition-none ${
-              active ? "bg-primary text-on-primary shadow-glow" : "text-text-muted hover:text-link"
+              active ? "bg-primary text-on-primary" : "text-text-muted hover:text-link"
             }`}
           >
             <Icon aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />
-            <span className="sr-only min-[440px]:not-sr-only">{label}</span>
+            <span className="sr-only min-[540px]:not-sr-only">{label}</span>
           </Link>
         );
       })}

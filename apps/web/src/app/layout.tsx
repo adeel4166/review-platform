@@ -12,6 +12,7 @@ import { SiteBanner } from "@/components/SiteBanner";
 import { SiteFooter } from "@/components/SiteFooter";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { AppShell } from "@/components/shell/AppShell";
+import { LiquidGlass } from "@/components/shell/LiquidGlass";
 import { ToastProvider } from "@/components/ui/Toast";
 import { Providers } from "@/components/Providers";
 import { auth } from "@/server/auth";
@@ -37,8 +38,8 @@ export const viewport = {
   width: "device-width",
   initialScale: 1,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f0f2f5" },
-    { media: "(prefers-color-scheme: dark)", color: "#0f172a" },
+    { media: "(prefers-color-scheme: light)", color: "#edf0f6" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b1020" },
   ],
 };
 
@@ -69,6 +70,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <AppShell banner={<><SiteBanner /><EmailVerificationBanner /></>} footer={<SiteFooter />} bottomNav={<MobileBottomNav />}>
             {children}
             <SoftWall signedIn={signedIn} />
+            <LiquidGlass />
           </AppShell>
         </ToastProvider>
         </SessionSeed>

@@ -41,12 +41,12 @@ export function AppTopBar() {
         <div className="flex min-w-0 flex-1 items-center gap-1 md:hidden">
           {isHome ? (
             <Link href="/" aria-label={t("shell.homeLink", { app: t("app.name") })} className="inline-flex shrink-0 items-center ps-1">
-              <BrandWordmark className="!text-[1.2rem]" />
+              <BrandWordmark className="!text-[1rem]" />
             </Link>
           ) : (
             <>
               {showBack && (
-                <button type="button" onClick={goBack} aria-label={t("shell.goBack")} className="-ms-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-text transition-colors hover:bg-surface">
+                <button type="button" onClick={goBack} aria-label={t("shell.goBack")} className="-ms-1 liquid inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-text">
                   <ChevronLeft aria-hidden="true" className="h-6 w-6" strokeWidth={1.8} />
                 </button>
               )}

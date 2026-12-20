@@ -45,7 +45,7 @@ export function MobileMenuSheet() {
     <D.Root open={open} onOpenChange={setOpen}>
       <D.Trigger
         aria-label={t("shell.openMenu")}
-        className="inline-flex h-10 w-10 items-center justify-center rounded-full text-text transition-colors hover:bg-surface focus-visible:ring-2 focus-visible:ring-focus outline-hidden"
+        className="liquid inline-flex h-10 w-10 items-center justify-center rounded-full text-text focus-visible:ring-2 focus-visible:ring-focus outline-hidden"
       >
         <Menu aria-hidden="true" className="h-6 w-6" strokeWidth={1.7} />
       </D.Trigger>

@@ -7,6 +7,7 @@ import { db } from "@/server/db";
 import { hashIp, ipOf, limitStoreSearch } from "@/server/ratelimit";
 import { getStoreProduct } from "@/server/find/item";
 import { fetchWalmartItem, findCachedItem, isStoreId } from "@/server/find/walmart-item";
+import { BuyBar } from "@/components/ui/BuyBar";
 import { BuyerVerdictCard } from "@/components/BuyerVerdictCard";
 import { CompareBar, CompareButton } from "@/components/find/ComparePick";
 import { StoreBadge } from "@/components/ui/StoreBadge";
@@ -81,6 +82,7 @@ async function Item({ id, q }: { id: string; q: string }) {
           {p.description && <p className="mt-4 max-w-reading text-sm text-text">{p.description}</p>}
         </div>
       </section>
+      <BuyBar href={buy} title={p.title} label={t("find.results.buy")} />
       {p.insight && result.item && (
         <div className="mt-6">
           <BuyerVerdictCard data={{ source: "walmart.com", url: buy, rating: p.rating, ratingCount: p.ratingCount, histogram: null, insight: p.insight, fetchedAt: result.fetchedAt.toISOString() }} />
