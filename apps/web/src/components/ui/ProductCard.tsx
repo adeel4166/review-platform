@@ -6,6 +6,7 @@ import type { T } from "@/i18n/format";
 import { Stars } from "../Stars";
 import { SafeImage } from "./SafeImage";
 import { StoreBadge } from "./StoreBadge";
+import { VerdictDial } from "./VerdictDial";
 
 export interface ProductImageData { url: string; width: number; height: number; alt: string }
 export interface ProductCardData {
@@ -21,6 +22,8 @@ export interface ProductCardData {
   store?: string | null;
   /** Amazon's rating from the import; never mixed with reviews written here. */
   amazon?: { rating: number; count: number } | null;
+  /** Buyer score out of 10, shown as a ring on the photo. */
+  verdictScore?: number | null;
 }
 
 /** Fixed-aspect box, so no layout shift. Letter fallback only when there is no published image. */
@@ -56,8 +59,8 @@ export function ProductCard({ product: p, extra, priority = false, rank, t = enT
   const showVerified = (p.verifiedRatingCount ?? 0) > 0 && Number.isFinite(vAvg);
   const second = p.gallery?.find((g) => g.url !== p.primaryImage?.url) ?? null;
   return (
-    <div className="group relative flex h-full flex-col" data-testid="product-card">
-      <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-surface shadow-sm transition-shadow duration-base group-hover:shadow-md" style={{ viewTransitionName: `product-img-${p.id}` }}>
+    <div className="group relative flex h-full flex-col overflow-hidden rounded-lg bg-surface shadow-sm transition-shadow duration-base hover:shadow-md" data-testid="product-card">
+      <div className="relative aspect-square w-full overflow-hidden bg-surface" style={{ viewTransitionName: `product-img-${p.id}` }}>
         {p.primaryImage ? (
           <>
             <SafeImage src={p.primaryImage.url} alt={p.primaryImage.alt || p.name} fill priority={priority}
@@ -83,11 +86,12 @@ export function ProductCard({ product: p, extra, priority = false, rank, t = enT
             </span>
           )}
         </div>
+        {p.verdictScore != null && <VerdictDial score={p.verdictScore} label={`${p.verdictScore}/10`} className="absolute bottom-2 end-2 z-10 h-11 w-11 text-[0.8rem]" />}
       </div>
 
       {extra && <div className="absolute end-2.5 top-2.5 z-20">{extra}</div>}
 
-      <div className="flex flex-1 flex-col px-0.5 pt-3">
+      <div className="flex flex-1 flex-col px-3 pb-3 pt-2.5">
         <p className="truncate text-[0.7rem] font-bold uppercase tracking-[0.08em] text-text-muted">{p.brandName || p.category.name}</p>
         <h3 className="mt-1 line-clamp-2 text-[0.95rem] font-semibold leading-snug text-text sm:text-base" title={p.name}>
           <Link href={`/products/${p.slug}`} className="after:absolute after:inset-0 after:z-[5] after:content-[''] group-hover:text-link focus-visible:outline-hidden">{p.name}</Link>

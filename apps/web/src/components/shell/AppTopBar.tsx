@@ -36,12 +36,12 @@ export function AppTopBar() {
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-bg/90 backdrop-blur-md supports-[backdrop-filter]:bg-bg/80">
-      <div className="mx-auto flex h-14 max-w-[1180px] items-center justify-between gap-2 px-3 md:h-[70px] md:gap-3 md:px-6 lg:px-8">
+      <div className="mx-auto flex h-14 max-w-[1180px] items-center justify-between gap-2 px-3 md:grid md:h-[70px] md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:gap-3 md:px-6 lg:px-8">
         {/* Phone left side */}
         <div className="flex min-w-0 flex-1 items-center gap-1 md:hidden">
           {isHome ? (
             <Link href="/" aria-label={t("shell.homeLink", { app: t("app.name") })} className="inline-flex shrink-0 items-center ps-1">
-              <BrandWordmark className="!text-[1rem]" />
+              <BrandWordmark className="!text-[1rem] max-[479px]:flex-col max-[479px]:!items-start max-[479px]:!gap-0.5 max-[479px]:!text-[0.8rem]" />
             </Link>
           ) : (
             <>
@@ -67,9 +67,10 @@ export function AppTopBar() {
           <p className="truncate text-[1.2rem] font-bold text-text">{label}</p>
         </div>
 
-        <div className="flex shrink-0 items-center gap-0.5 md:gap-2.5">
-          <ModeSwitch />
-          <form role="search" action="/search" className="hidden w-64 lg:block xl:w-80">
+        <ModeSwitch className="shrink-0 md:justify-self-center" />
+
+        <div className="flex shrink-0 items-center gap-0.5 md:min-w-0 md:shrink md:justify-end md:gap-2.5">
+          <form role="search" action="/search" className="hidden min-w-0 max-w-80 flex-1 lg:block">
             <label htmlFor="hdr-q" className="sr-only">{t("shell.search.label")}</label>
             <div className="relative">
               <input
@@ -78,7 +79,7 @@ export function AppTopBar() {
                 type="search"
                 maxLength={100}
                 placeholder={t("shell.search.placeholder")}
-                className="h-11 w-full rounded-[10px] border-0 bg-surface pe-11 ps-4 text-sm text-text shadow-xs outline-hidden transition-shadow placeholder:text-text-muted focus:ring-2 focus:ring-primary motion-reduce:transition-none"
+                className="h-11 w-full rounded-full border-0 bg-surface pe-11 ps-4 text-sm text-text shadow-xs outline-hidden transition-shadow placeholder:text-text-muted focus:ring-2 focus:ring-primary motion-reduce:transition-none"
               />
               <button type="submit" aria-label={t("nav.search")} className="absolute end-1.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-text-muted transition-colors hover:bg-primary-subtle hover:text-link">
                 <Search aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={1.75} />

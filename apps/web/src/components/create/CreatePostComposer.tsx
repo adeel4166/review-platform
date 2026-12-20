@@ -320,7 +320,7 @@ export function CreatePostComposer({
           <span className="hidden sm:inline">{t("shell.back")}</span>
         </Link>
 
-        <div role="tablist" aria-label={t("create.mode")} className="inline-flex rounded-full border border-border bg-bg-subtle p-1">
+        <div role="tablist" aria-label={t("create.mode")} className="inline-flex rounded-full bg-bg-subtle p-1">
           {(
             [
               { id: "PHOTO", label: t("feed.photo"), icon: ImagePlus },
@@ -335,7 +335,7 @@ export function CreatePostComposer({
               aria-selected={mode === id}
               onClick={() => switchMode(id)}
               className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors ${
-                mode === id ? "bg-surface text-text shadow-xs" : "text-text-muted hover:text-text"
+                mode === id ? "bg-[var(--liquid-on)] text-text shadow-sm" : "text-text-muted hover:text-text"
               }`}
             >
               <Icon aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={1.8} />
@@ -364,9 +364,9 @@ export function CreatePostComposer({
             setDragging(false);
             acceptFile(e.dataTransfer.files?.[0]);
           }}
-          className={`relative flex min-h-[340px] flex-col justify-between border-b border-border bg-black p-5 text-white transition-colors lg:col-span-7 lg:min-h-[540px] lg:border-b-0 lg:border-e ${
-            dragging ? "ring-2 ring-inset ring-primary" : ""
-          }`}
+          className={`relative flex min-h-[340px] flex-col justify-between border-b border-border p-5 transition-colors lg:col-span-7 lg:min-h-[540px] lg:border-b-0 lg:border-e ${
+            mediaPreview ? "bg-black text-white" : "bg-surface text-text"
+          } ${dragging ? "ring-2 ring-inset ring-primary" : ""}`}
         >
           <input
             ref={fileInputRef}
@@ -461,22 +461,22 @@ export function CreatePostComposer({
               </div>
             </>
           ) : (
-            <div className="flex flex-1 flex-col items-center justify-center px-4 py-10 text-center">
-              <div className="inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-surface/10 text-on-primary ring-1 ring-on-primary/15">
+            <div className="flex flex-1 flex-col items-center justify-center rounded-[26px] border-2 border-dashed border-border bg-bg-subtle px-4 py-10 text-center">
+              <div className="inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-surface text-text shadow-sm">
                 {mode === "REEL" ? (
                   <Film aria-hidden="true" className="h-7 w-7" strokeWidth={1.6} />
                 ) : (
                   <Upload aria-hidden="true" className="h-7 w-7" strokeWidth={1.6} />
                 )}
               </div>
-              <h1 className="mt-5 text-lg font-bold tracking-tight text-on-primary">
+              <h1 className="mt-5 text-lg font-bold tracking-tight text-text">
                 {mode === "PHOTO"
                   ? t("create.drop.photo")
                   : mode === "REEL"
                     ? t("create.drop.reel")
                     : t("create.drop.review")}
               </h1>
-              <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-on-primary/70">
+              <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-text-muted">
                 {mode === "PHOTO"
                   ? t("create.drop.photoHint")
                   : mode === "REEL"

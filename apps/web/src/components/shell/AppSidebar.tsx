@@ -38,8 +38,9 @@ export function AppSidebar() {
   return (
     <aside
       aria-label={t("nav.main")}
-      className="sticky top-0 z-30 hidden h-dvh w-[88px] shrink-0 flex-col border-e border-border py-5 md:flex lg:w-[260px]"
+      className="sticky top-0 z-30 hidden h-dvh w-[88px] shrink-0 p-2 md:flex lg:w-[260px] lg:p-3"
     >
+      <div className="panel-glass flex min-h-0 w-full flex-col rounded-[30px] py-4">
       <div className="flex h-14 shrink-0 items-center justify-center px-5 lg:justify-start">
         <Link href="/" aria-label={t("shell.homeLink", { app: t("app.name") })} className="inline-flex items-center rounded-md">
           <BrandMark className="h-10 w-10 lg:hidden" />
@@ -58,15 +59,15 @@ export function AppSidebar() {
                   href={resolved}
                   aria-current={active ? "page" : undefined}
                   title={t(label)}
-                  className={`group flex min-h-12 items-center justify-center gap-[18px] rounded-md px-[15px] text-[0.95rem] transition-colors duration-base motion-reduce:transition-none lg:justify-start ${
+                  className={`tabbar-item group flex min-h-11 items-center justify-center gap-[18px] rounded-full px-[15px] text-[0.95rem] transition-colors duration-base motion-reduce:transition-none lg:justify-start ${
                     active
-                      ? "bg-surface font-semibold text-link shadow-xs"
-                      : "font-medium text-text-muted hover:bg-[var(--apx-hover-sidebar)] hover:text-link"
+                      ? "font-semibold text-text"
+                      : "font-medium text-text-muted hover:bg-bg-subtle hover:text-text"
                   }`}
                 >
                   <Icon
                     aria-hidden="true"
-                    className={`h-[22px] w-[22px] shrink-0 transition-colors ${active ? "text-link" : "text-text-muted group-hover:text-link"}`}
+                    className={`h-[22px] w-[22px] shrink-0 transition-colors ${active ? "text-text" : "text-text-muted group-hover:text-text"}`}
                     strokeWidth={1.6}
                   />
                   <span className="sr-only lg:not-sr-only lg:truncate">{t(label)}</span>
@@ -141,6 +142,7 @@ export function AppSidebar() {
             </DropdownMenu>
           </div>
         )}
+      </div>
       </div>
     </aside>
   );

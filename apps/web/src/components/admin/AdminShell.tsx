@@ -77,7 +77,7 @@ export function AdminShellView({ pathname, children, badges }: { pathname: strin
   return (
     <div className="min-h-screen bg-bg-subtle">
       {/* Admin top bar: where you are and what the page is for, find a user, what is waiting, back to the public site. */}
-      <header className="sticky top-0 z-30 border-b border-border bg-surface">
+      <header className="sticky top-0 z-30">
         <div className="flex h-16 items-center gap-3 px-3 lg:px-5">
           <button type="button" aria-expanded={menu} aria-controls="admin-nav" onClick={() => setMenu((m) => !m)} className="grid h-10 w-10 shrink-0 place-items-center rounded-md border border-border lg:hidden">
             <Menu aria-hidden="true" className="h-5 w-5" /><span className="sr-only">Menu</span>
@@ -102,14 +102,14 @@ export function AdminShellView({ pathname, children, badges }: { pathname: strin
       </header>
       <div className="flex flex-col lg:flex-row">
         <nav id="admin-nav" aria-label={t("staff.nav.label")}
-          className={`${menu ? "block" : "hidden"} border-b border-border bg-surface lg:sticky lg:top-16 lg:block lg:h-[calc(100vh-4rem)] lg:w-64 lg:shrink-0 lg:overflow-y-auto lg:border-b-0 lg:border-r`}>
+          className={`${menu ? "block" : "hidden"} panel-glass m-2 rounded-[30px] lg:sticky lg:top-[4.5rem] lg:m-3 lg:mt-2 lg:block lg:h-[calc(100vh-5.25rem)] lg:w-64 lg:shrink-0 lg:overflow-y-auto`}>
           <div className="space-y-1 p-3">
             {STAFF_GROUPS.map(([name, links]) => {
               const open = ALWAYS_OPEN.includes(name) || name === group?.[0];
               const inside = links.reduce((s, [href]) => s + (badges?.[href] ?? 0), 0);
               return (
                 <details key={name} open={open} className="group">
-                  <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 rounded-md px-3 pt-1 text-[11px] font-bold uppercase tracking-wider text-text-muted hover:bg-bg-subtle [&::-webkit-details-marker]:hidden">
+                  <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 rounded-full px-3 pt-1 text-xs font-bold text-text-muted hover:bg-bg-subtle [&::-webkit-details-marker]:hidden">
                     {t(name)}
                     {inside > 0 && <span className={`${count} group-open:hidden`}>{inside}</span>}
                     <ChevronDown aria-hidden="true" className={`h-4 w-4 transition-transform group-open:rotate-180 ${inside > 0 ? "group-open:ms-auto" : "ms-auto"}`} />
@@ -120,8 +120,8 @@ export function AdminShellView({ pathname, children, badges }: { pathname: strin
                       return (
                         <li key={href}>
                           <Link href={href} aria-current={current ? "page" : undefined} onClick={() => setMenu(false)}
-                            className={`flex min-h-10 items-center gap-3 rounded-md px-3 text-sm ${current ? "bg-primary font-semibold text-on-primary" : "text-text hover:bg-bg-subtle"}`}>
-                            <Icon aria-hidden="true" className={`h-4 w-4 shrink-0 ${current ? "" : "text-text-muted"}`} strokeWidth={2} />
+                            className={`tabbar-item flex min-h-10 items-center gap-3 rounded-full px-3 text-sm ${current ? "font-semibold text-text" : "text-text hover:bg-bg-subtle"}`}>
+                            <Icon aria-hidden="true" className={`h-4 w-4 shrink-0 ${current ? "text-text" : "text-text-muted"}`} strokeWidth={2} />
                             <span className="min-w-0 truncate">{t(key)}</span>
                             {badges?.[href] ? <span className={count} aria-label={`${badges[href]} waiting`}>{badges[href]}</span> : null}
                           </Link>

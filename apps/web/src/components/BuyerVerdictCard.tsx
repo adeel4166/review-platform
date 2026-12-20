@@ -3,6 +3,7 @@
 import { ShieldCheck, Sparkles, ThumbsDown, ThumbsUp } from "lucide-react";
 import { useT } from "@/i18n/client";
 import type { MessageKey } from "@/i18n/en";
+import { VerdictDial } from "@/components/ui/VerdictDial";
 
 export interface BuyerVerdictData {
   source: string;
@@ -36,8 +37,13 @@ export function BuyerVerdictCard({ data }: { data: BuyerVerdictData | null | und
     <section aria-labelledby="bv-h" data-testid="buyer-verdict" className="mt-6 rounded-lg bg-surface p-4 shadow-sm first:mt-0 md:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="bv-h" className="text-xl font-semibold">{t("bv.title", { source: data.source })}</h2>
-        {i && <span className={`rounded-full px-3 py-1 text-sm font-bold ${tone[i.verdict]}`}>{t(`bv.verdict.${i.verdict}` as MessageKey)} · {i.score}/10</span>}
       </div>
+      {i && (
+        <div className="mt-3 flex items-center gap-4">
+          <VerdictDial score={i.score} className="h-20 w-20 text-2xl" />
+          <span className={`rounded-full px-4 py-1.5 text-base font-bold ${tone[i.verdict]}`}>{t(`bv.verdict.${i.verdict}` as MessageKey)} · {i.score}/10</span>
+        </div>
+      )}
 
       {data.rating !== null && (
         <div className="mt-3 flex flex-wrap items-start gap-6">

@@ -43,6 +43,15 @@
   box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.4), inset -1px -1px 0 rgb(255 255 255 / 0.18), 0 8px 24px rgb(0 0 0 / 0.28);
 }
 
+/* Side menus: the same glass without refraction, which is costly on large boxes. */
+.panel-glass {
+  background-color: var(--liquid-fill);
+  box-shadow: var(--liquid-edge);
+  -webkit-backdrop-filter: blur(20px) saturate(1.8);
+  backdrop-filter: blur(20px) saturate(1.8);
+}
+header.sticky { isolation: isolate; }
+
 /* ---------- Header: no bar, only floating controls over a soft fade ---------- */
 header.sticky {
   background-color: transparent;
@@ -88,7 +97,7 @@ header.sticky {
 
 /* People who ask for less transparency, and forced colours, get solid surfaces. */
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  .liquid, .liquid.liquid-dark {
+  .panel-glass, .liquid, .liquid.liquid-dark {
     background-color: Canvas;
     color: CanvasText;
     box-shadow: inset 0 0 0 1px CanvasText;
