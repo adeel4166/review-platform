@@ -1,16 +1,15 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { MessageSquareText, ShieldCheck, Store } from "lucide-react";
-import { t as enT } from "@/i18n/en";
-import type { T } from "@/i18n/format";
 import { getT } from "@/i18n/server";
 import { db } from "@/server/db";
 import { listSuggestedCreators } from "@/server/home";
 import { Avatar } from "../ui/Avatar";
 import { PostFollowButton } from "./PostFollowButton";
-import { SocialFeed, type FeedFilter } from "./SocialFeed";
+import { SocialFeed, SocialFeedFallback, type FeedFilter } from "./SocialFeed";
 
 /** Signed-out hero: says what the platform is and offers sign-up, above the public feed (no login wall). */
-async function GuestHero() {
+export async function GuestHero() {
   const t = await getT();
   return (
     <section aria-labelledby="home-h1" className="rounded-lg bg-surface p-5 shadow-sm sm:p-6">
@@ -43,20 +42,6 @@ async function GuestHero() {
   );
 }
 
-/**
- * Loading placeholder for `/` (kept neutral so neither guests nor members see the wrong screen while the session resolves).
- * Stays synchronous (it is a Suspense fallback); pass `t` from the page to translate it, English otherwise.
- */
-export function HomeSkeleton({ t = enT }: { t?: T } = {}) {
-  return (
-    <div className="mx-auto max-w-[680px] space-y-4 px-3 py-4 sm:px-4 md:py-8">
-      <h1 id="home-h1" className="sr-only">{t("app.name")}: {t("home.hero.title.pre")} {t("home.hero.title.accent")}</h1>
-      <div aria-hidden="true" className="h-40 rounded-lg bg-surface shadow-sm" />
-      <div aria-hidden="true" className="h-72 rounded-lg bg-surface shadow-sm" />
-    </div>
-  );
-}
-
 const widget = "rounded-lg bg-surface p-5 shadow-sm";
 const widgetTitle = "text-[1.05rem] font-bold text-text";
 
@@ -79,7 +64,10 @@ export async function HomeGate({ searchParams }: { searchParams?: Promise<{ feed
           {/* The hero is the one place that asks a guest to join; the sidebar keeps a single "Sign in" and the scroll wall
               covers deeper pages. Guests read the public feed (published posts and reviews only); actions open the wall. */}
           <GuestHero />
-          <SocialFeed filter={guestFeed} before={before} />
+          {/* The hero is the LCP element: it is sent with the first HTML; only the feed streams in after it. */}
+          <Suspense fallback={<SocialFeedFallback />}>
+            <SocialFeed filter={guestFeed} before={before} />
+          </Suspense>
         </div>
       </div>
     );
@@ -108,7 +96,9 @@ export async function HomeGate({ searchParams }: { searchParams?: Promise<{ feed
       <div className="grid items-start justify-center gap-7 xl:grid-cols-[minmax(0,1fr)_300px]">
         {/* Center feed */}
         <div className="mx-auto w-full min-w-0 max-w-[680px] xl:max-w-none">
-          <SocialFeed viewerId={viewerId} viewerName={viewerName} filter={feed} followedIds={followedIds} before={before} />
+          <Suspense fallback={<SocialFeedFallback />}>
+            <SocialFeed viewerId={viewerId} viewerName={viewerName} filter={feed} followedIds={followedIds} before={before} />
+          </Suspense>
         </div>
 
         {/* Right rail: people to follow */}
