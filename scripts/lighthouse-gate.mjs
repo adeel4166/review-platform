@@ -24,7 +24,12 @@ for (const [i, r] of routes.entries()) {
   const lcp = lhr.audits["largest-contentful-paint-element"]; const net = lhr.audits["network-requests"]?.details?.items ?? [];
   const img = net.filter((n) => n.resourceType === "Image").sort((a, b) => b.transferSize - a.transferSize)[0];
   if (img) { const ok = img.transferSize <= 120 * 1024; failed ||= !ok; line.push(`${ok ? "ok" : "FAIL"} largest image ${Math.round(img.transferSize / 1024)}KB/120KB`); }
-  void lcp; console.log(line.join("  "));
+  console.log(line.join("  "));
+  // Diagnostics only (no gate): FCP, the LCP element and its subparts, and the render-blocking requests.
+  const lcpNode = lhr.audits["lcp-breakdown-insight"]?.details?.items?.find((x) => x.type === "node") ?? lcp?.details?.items?.[0];
+  const parts = (lhr.audits["lcp-breakdown-insight"]?.details?.items?.find((x) => x.type === "table")?.items ?? []).map((p) => `${p.subpart}=${Math.round(p.duration)}`);
+  const blocking = (lhr.audits["render-blocking-insight"]?.details?.items ?? []).map((b) => `${b.url.split("/").pop()}:${Math.round(b.wastedMs ?? 0)}ms`);
+  console.log(`   fcp=${Math.round(lhr.audits["first-contentful-paint"].numericValue)} lcp-element="${(lcpNode?.nodeLabel ?? "?").replace(/\s+/g, " ")}" (${lcpNode?.selector ?? "?"}) ${parts.join(" ")} blocking=[${blocking.join(", ")}]`);
 }
 // INP: Lighthouse lab runs cannot measure it. Use the Playwright interaction timing in e2e (web-vitals) or field data (CrUX/RUM).
 process.exit(failed ? 1 : 0);
