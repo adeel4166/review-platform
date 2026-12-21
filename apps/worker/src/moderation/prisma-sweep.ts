@@ -6,6 +6,9 @@ import { runSweep, type SweepCase, type SweepPort, type SweepReport } from "./sw
 /** Legacy `state` values a staff decision (moderation-service) leaves behind while the M6 `status` can stay OPEN: the sweep keeps away from them. */
 const DECIDED_STATES = ["APPROVED", "REJECTED", "SUPERSEDED"];
 const PENDING_MEDIA = ["UPLOADING", "PROCESSING"];
+const ACTIVE_APPEAL = ["SUBMITTED", "IN_REVIEW"];
+/** Same value runSweep passes to bumpAppealOnce. */
+const APPEAL_BUMP = 1000;
 
 /**
  * Prisma adapter for `runSweep` (spec §4.3). Plain queries per table (no relation includes) so the fake db in tests runs the same code.
@@ -43,16 +46,17 @@ export function prismaSweepPort(db: any): SweepPort {
       });
     },
     async markPostReviewBreached(caseId, now) {
-      return (await db.moderationCase.updateMany({ where: { id: caseId, postReviewBreachedAt: null }, data: { postReviewBreachedAt: now, priority: { increment: 100 } } })).count === 1;
+      return (await db.moderationCase.updateMany({ where: { id: caseId, status: { not: "RESOLVED" }, lane: "POST_REVIEW", postReviewBreachedAt: null }, data: { postReviewBreachedAt: now, priority: { increment: 100 } } })).count === 1;
     },
     async bumpOnce(caseId, by) {
-      return (await db.moderationCase.updateMany({ where: { id: caseId, priority: { lt: by } }, data: { priority: { increment: by } } })).count === 1;
+      return (await db.moderationCase.updateMany({ where: { id: caseId, status: { not: "RESOLVED" }, priority: { lt: by } }, data: { priority: { increment: by } } })).count === 1;
     },
+    // Only appeals not bumped yet: already-bumped overdue ones would otherwise fill every batch and hide newer ones.
     async openAppeals(limit) {
-      return db.appeal.findMany({ where: { status: { in: ["SUBMITTED", "IN_REVIEW"] } }, orderBy: { slaDueAt: "asc" }, take: limit, select: { id: true, slaDueAt: true, priority: true } });
+      return db.appeal.findMany({ where: { status: { in: ACTIVE_APPEAL }, priority: { lt: APPEAL_BUMP } }, orderBy: { slaDueAt: "asc" }, take: limit, select: { id: true, slaDueAt: true, priority: true } });
     },
     async bumpAppealOnce(id, by) {
-      return (await db.appeal.updateMany({ where: { id, priority: { lt: by } }, data: { priority: { increment: by } } })).count === 1;
+      return (await db.appeal.updateMany({ where: { id, status: { in: ACTIVE_APPEAL }, priority: { lt: by } }, data: { priority: { increment: by } } })).count === 1;
     },
     // Deferred AI strikes have no table yet (the `moderation.strike_requested` WINDOW_CLOSE event goes to the trust queue), so nothing to issue here.
     async closedWindowStrikes() { return []; },
@@ -84,11 +88,28 @@ export function startModerationSweep(run: () => Promise<SweepReport>, intervalMs
       const r = await run();
       if (Object.values(r).some((n) => n > 0)) log({ msg: "maintenance.moderation-sweep", ...r });
     } catch (e) {
-      log({ msg: "maintenance.moderation-sweep.error", err: e instanceof Error ? e.message.slice(0, 200) : "unknown" });
+      log({ msg: "maintenance.moderation-sweep.error", err: e instanceof Error ? e.message.slice(0, 200) : "unknown", ...(e instanceof Error && e.stack ? { stack: e.stack.slice(0, 2000) } : {}) });
     } finally {
       busy = false;
     }
   };
   const t = setInterval(() => void tick(), intervalMs);
   return { tick, stop: () => clearInterval(t) };
+}
+
+/**
+ * Alerts like `reported_over_sla` repeat on every pass while a case stays overdue. This passes each (kind, case/appeal) through once
+ * per process and day, so the log shows a breach once instead of every minute. Bounded: the seen set is cleared when the day changes.
+ */
+export function oncePerDay(clock: Clock, send: (kind: string, d: Record<string, unknown>) => void): (kind: string, d: Record<string, unknown>) => void {
+  let day = "";
+  const seen = new Set<string>();
+  return (kind, d) => {
+    const today = clock.now().toISOString().slice(0, 10);
+    if (today !== day) { day = today; seen.clear(); }
+    const key = `${kind}:${String(d.caseId ?? d.appealId ?? "")}:${String(d.event ?? "")}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    send(kind, d);
+  };
 }

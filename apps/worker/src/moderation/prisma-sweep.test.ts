@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_MODERATION_CONFIG_RAW } from "@rp/core";
 import { FakeClock } from "@rp/core/testing";
 import { makeFakeDb } from "../test-fake-db";
-import { prismaSweepPort, runModerationSweep, startModerationSweep } from "./prisma-sweep";
+import { oncePerDay, prismaSweepPort, runModerationSweep, startModerationSweep } from "./prisma-sweep";
 import type { SweepReport } from "./sweep";
 
 const TABLES = ["moderationConfig", "moderationCase", "moderationDecision", "review", "sellerReply", "sellerMember", "mediaAsset", "appeal", "staffApprovalRequest", "auditLog", "outboxEvent"];
@@ -69,6 +69,18 @@ describe("moderation sweep over the database (worker wiring)", () => {
     expect(rows[0]).toMatchObject({ caseId: "c1", target: { type: "REVIEW", id: "r-c1" }, kind: "REVISION", lane: "HOLD", hasPendingMedia: true, targetStatus: "HIDDEN" });
   });
 
+  it("appeals: only not-yet-bumped active appeals are fetched; a decided appeal or resolved case is never bumped", async () => {
+    const s = setup();
+    const due = new Date(s.clock.now().getTime() - HOUR);
+    s.t.appeal!.push({ id: "old", status: "IN_REVIEW", priority: 1000, slaDueAt: due }, { id: "new", status: "SUBMITTED", priority: 0, slaDueAt: due }, { id: "done", status: "UPHELD", priority: 0, slaDueAt: due });
+    const port = prismaSweepPort(s.db);
+    expect((await port.openAppeals(200)).map((a) => a.id)).toEqual(["new"]);
+    expect(await port.bumpAppealOnce("done", 1000)).toBe(false);
+    s.held("c1", new Date(s.clock.now().getTime() + HOUR), { status: "RESOLVED" });
+    expect(await port.bumpOnce("c1", 1000)).toBe(false);
+    expect(await port.markPostReviewBreached("c1", s.clock.now())).toBe(false);
+  });
+
   it("expires pending four-eyes approvals and frees their open key", async () => {
     const s = setup();
     s.t.staffApprovalRequest!.push({ id: "a1", status: "PENDING", openKey: "role:u1:ADMIN", expiresAt: new Date(s.clock.now().getTime() - 1) }, { id: "a2", status: "PENDING", openKey: "role:u2:ADMIN", expiresAt: new Date(s.clock.now().getTime() + HOUR) });
@@ -99,9 +111,23 @@ describe("startModerationSweep timer", () => {
       sweep.stop();
       await vi.advanceTimersByTimeAsync(5000);
       expect(run).toHaveBeenCalledTimes(3);
-      expect(lines).toEqual([{ msg: "maintenance.moderation-sweep", ...empty, holdExpired: 2 }, { msg: "maintenance.moderation-sweep.error", err: "no_active_moderation_config" }]);
+      expect(lines).toEqual([{ msg: "maintenance.moderation-sweep", ...empty, holdExpired: 2 }, expect.objectContaining({ msg: "maintenance.moderation-sweep.error", err: "no_active_moderation_config", stack: expect.stringContaining("no_active_moderation_config") })]);
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("oncePerDay alert filter", () => {
+  it("passes each kind and case once per day, again the next day", () => {
+    const clock = new FakeClock();
+    const sent: string[] = [];
+    const alert = oncePerDay(clock, (k, d) => void sent.push(`${k}:${String(d.caseId)}`));
+    alert("reported_over_sla", { caseId: "c1" });
+    alert("reported_over_sla", { caseId: "c1" });
+    alert("reported_over_sla", { caseId: "c2" });
+    clock.advance(24 * HOUR);
+    alert("reported_over_sla", { caseId: "c1" });
+    expect(sent).toEqual(["reported_over_sla:c1", "reported_over_sla:c2", "reported_over_sla:c1"]);
   });
 });

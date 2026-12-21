@@ -9,7 +9,7 @@ import { reconcilePublication } from "./media/publish";
 import { startMediaHealth } from "./media/health";
 import { getMediaDeps, getPublishDeps, getScanner, securityAlert, markMediaFailed, processors, setEgressQueue, setNotificationsQueue, setProofCapRedis, setSummaryCapRedis, setSummaryQueue } from "./processors";
 import { setModerationCapRedis } from "./moderation/live";
-import { runModerationSweep, startModerationSweep } from "./moderation/prisma-sweep";
+import { oncePerDay, runModerationSweep, startModerationSweep } from "./moderation/prisma-sweep";
 import { scanStaffAnomalies, type ModeratorStats } from "./maintenance/staff-anomaly";
 import { isStaleCheckTime, staleQueues, staleSummary, type QueueAge } from "./maintenance/queue-stale";
 import { MODERATION_JOB_OPTIONS, escalateDeadLetter, isFinalFailure, type WorkerDb } from "./moderation";
@@ -216,7 +216,8 @@ const m8Timers = [
 
 // M6 moderation sweep (spec §4.3): expired AI holds take the timeout path (T7 HOLD_EXPIRED), lost assess jobs go to a human,
 // post-review lapse, hold/appeal reminders, approval expiry. Every minute; the delayed `moderation.hold-expire` jobs are not wired, so this is the timer.
-const moderationSweep = startModerationSweep(() => runModerationSweep(prisma, systemClock, (kind, d) => console.warn(JSON.stringify({ msg: "moderation.sweep.alert", kind, ...d }))));
+const sweepAlert = oncePerDay(systemClock, (kind, d) => console.warn(JSON.stringify({ msg: "moderation.sweep.alert", kind, ...d })));
+const moderationSweep = startModerationSweep(() => runModerationSweep(prisma, systemClock, sweepAlert));
 
 // T40: mobile push (FCM). Off until FCM_PROJECT_ID / FCM_CLIENT_EMAIL / FCM_PRIVATE_KEY are set.
 const fcm = createFcmSender(process.env);
