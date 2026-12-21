@@ -1,6 +1,6 @@
 import { prisma } from "@rp/db";
 import { expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
-import { PRODUCT_SLUG, enrolTwoFactor, newUser, registerUser, signInInContext, uniqueTag, type TestUser, type Totp } from "./helpers";
+import { PRODUCT_SLUG, USER_PASSWORD, enrolTwoFactor, newUser, resetSharedIpBudgets, registerUser, signInInContext, uniqueTag, type TestUser, type Totp } from "./helpers";
 
 /** A published review by a fresh author, written straight to the database (moderation is covered by review-flow.spec.ts). */
 export async function seedPublishedReview(slug = PRODUCT_SLUG) {
@@ -14,9 +14,15 @@ export async function seedPublishedReview(slug = PRODUCT_SLUG) {
   return { author, reviewId: review.id, title };
 }
 
-/** Marks an API-registered account as email-verified (DB write on the test's own row), so vote/report are allowed. */
-export async function verifyEmailInDb(email: string) {
-  return prisma.user.update({ where: { email }, data: { emailVerifiedAt: new Date() } });
+/**
+ * Marks an API-registered account as email-verified (DB write on the test's own row), so vote/report are allowed.
+ * Confirming an email ends the account's existing sessions (`sessionVersion` in server/auth.ts), so a signed-in context is
+ * passed in and signed in again.
+ */
+export async function verifyEmailInDb(email: string, context?: BrowserContext) {
+  const row = await prisma.user.update({ where: { email }, data: { emailVerifiedAt: new Date() } });
+  if (context) await signInInContext(context, email, USER_PASSWORD);
+  return row;
 }
 
 export interface StaffActor { context: BrowserContext; page: Page; user: TestUser; id: string; totp: Totp }
@@ -37,6 +43,7 @@ export async function makeStaffWith2fa(browser: Browser, baseURL: string | undef
 
 /** Fresh step-up (password + current TOTP) through the same endpoint the UI uses; needed for role grant and approval. */
 export async function stepUpViaApi(s: StaffActor): Promise<void> {
+  await resetSharedIpBudgets();
   const res = await s.context.request.post("/api/auth/step-up", { data: { password: s.user.password, code: await s.totp.next() } });
   expect(res.ok(), `step-up ${res.status()} ${await res.text()}`).toBeTruthy();
 }

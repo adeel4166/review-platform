@@ -59,8 +59,8 @@ test.describe("account erasure (DEF-LIVE-03)", () => {
     expect(ok.status(), await ok.text()).toBe(202);
     const { erasureRequestId } = (await ok.json()) as { erasureRequestId: string };
 
-    const session = (await (await context.request.get("/api/auth/session")).json()) as { user?: unknown };
-    expect(session.user, "session ended").toBeFalsy();
+    const session = (await (await context.request.get("/api/auth/session")).json()) as { user?: unknown } | null; // Auth.js answers null when signed out
+    expect(session?.user, "session ended").toBeFalsy();
     await expect.poll(async () => (await prisma.user.findFirst({ where: { email: user.email } })) === null, { timeout: 90_000, intervals: [2_000, 3_000, 5_000], message: "worker anonymises the e-mail" }).toBe(true);
     expect(await prisma.erasureRequest.findUnique({ where: { id: erasureRequestId } })).not.toBeNull();
     await page.goto("/login");
@@ -85,8 +85,8 @@ test.describe("account erasure (DEF-LIVE-03)", () => {
     await dialog.getByLabel("Current password").fill(user.password);
     await submit.click();
     await expect(page).toHaveURL(/\/$/, { timeout: 30_000 });
-    const session = (await (await context.request.get("/api/auth/session")).json()) as { user?: unknown };
-    expect(session.user, "signed out").toBeFalsy();
+    const session = (await (await context.request.get("/api/auth/session")).json()) as { user?: unknown } | null; // Auth.js answers null when signed out
+    expect(session?.user, "signed out").toBeFalsy();
     expect((await prisma.erasureRequest.count({ where: { user: { email: user.email } } })) + (await prisma.user.count({ where: { email: user.email, status: "DELETED" } }))).toBeGreaterThan(0);
     await context.close();
   });

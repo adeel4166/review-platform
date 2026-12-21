@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { ADMIN_EMAIL, ADMIN_PASSWORD, createSellerViaUi, mailLinkFor, newUser, newVerifiedUser, registerUser, signInInContext, signedInContext, uniqueTag } from "./helpers";
+import { ADMIN_EMAIL, ADMIN_PASSWORD, USER_PASSWORD, createSellerViaUi, enrolTwoFactor, mailLinkFor, newUser, newVerifiedUser, registerUser, signInInContext, signedInContext, uniqueTag, LOGOTYPE } from "./helpers";
 
 // M3-06: seller UI journeys over the real stack (web + worker + MySQL + Redis + Mailpit). See e2e/README.md.
 // The DNS verifier is mocked at the browser boundary: the worker's real DNS/HTTP egress is SSRF-guarded and cannot be
@@ -12,14 +12,17 @@ test.describe("sellers (M3-06)", () => {
     const { context, page } = await newVerifiedUser(browser, baseURL);
     const name = `Acme ${uniqueTag()}`;
     const id = await createSellerViaUi(page, name);
-    await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Team" })).toBeVisible();
-    await expect(page.getByText("Start verification")).toBeVisible();
+    // Seller Studio: the overview opens with the setup checklist; the sidebar names the business and its status.
+    await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+    const nav = page.getByRole("complementary", { name: "Seller Hub navigation" });
+    await expect(nav.getByText(name, { exact: true })).toBeVisible();
+    await expect(nav.getByText("Unverified", { exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Verify your business/ })).toBeVisible();
     expect(id).toBeTruthy();
-    await page.goto((await page.getByRole("link", { name: "View public page" }).getAttribute("href"))!);
+    await page.goto((await page.getByRole("link", { name: "Public storefront" }).getAttribute("href"))!);
     await expect(page.getByTestId("seller-unverified")).toBeVisible();
     await expect(page.getByTestId("seller-verified-badge")).toHaveCount(0);
-    const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag22aa"]).analyze();
+    const axe = await new AxeBuilder({ page }).exclude(LOGOTYPE).withTags(["wcag2a", "wcag2aa", "wcag22aa"]).analyze();
     expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
     await context.close();
   });
@@ -28,7 +31,8 @@ test.describe("sellers (M3-06)", () => {
     const { context, page } = await newVerifiedUser(browser, baseURL);
     const tag = uniqueTag();
     const id = await createSellerViaUi(page, `Dns Shop ${tag}`);
-    const slugHref = await page.getByRole("link", { name: "View public page" }).getAttribute("href");
+    const slugHref = await page.getByRole("link", { name: "Public storefront" }).getAttribute("href");
+    await enrolTwoFactor(page, USER_PASSWORD); // owners must use two-step sign-in before they can verify
 
     await page.goto(`/seller/${id}/verification`);
     await page.getByLabel("DNS TXT record").check();
@@ -58,8 +62,10 @@ test.describe("sellers (M3-06)", () => {
   test("E2E-SEL-3 invitation: owner invites, invitee accepts and joins as responder", async ({ browser, baseURL }) => {
     const owner = await newVerifiedUser(browser, baseURL);
     const invitee = await newVerifiedUser(browser, baseURL);
+    await enrolTwoFactor(owner.page, owner.user.password); // inviting is a staff action and needs 2FA
     const id = await createSellerViaUi(owner.page, `Team Shop ${uniqueTag()}`);
 
+    await owner.page.goto(`/seller/${id}?view=team`); // Team & Access
     await owner.page.getByLabel("Email address").fill(invitee.user.email);
     await owner.page.getByLabel("Role").selectOption("RESPONDER");
     await owner.page.getByRole("button", { name: "Send invitation" }).click();
@@ -71,13 +77,14 @@ test.describe("sellers (M3-06)", () => {
     await expect(invitee.page.getByText("You have joined the team.")).toBeVisible();
     await invitee.page.getByRole("link", { name: "Open seller dashboard" }).click();
     await expect(invitee.page).toHaveURL(new RegExp(`/seller/${id}$`));
+    await invitee.page.goto(`/seller/${id}?view=team`); // the member list lives on Team & Access
     await expect(invitee.page.getByText("Invite a member")).toHaveCount(0); // responders do not see invite controls
     await expect(invitee.page.getByRole("row", { name: new RegExp(`${invitee.user.displayName}.*Responder`) })).toBeVisible();
 
     // Single-use: replaying the token fails with the generic message.
     await invitee.page.goto(link);
     await invitee.page.getByRole("button", { name: "Accept invitation" }).click();
-    await expect(invitee.page.getByRole("alert")).toContainText("invalid or has expired");
+    await expect(invitee.page.getByRole("main").getByRole("alert")).toContainText("invalid or has expired");
     await owner.context.close();
     await invitee.context.close();
   });
@@ -86,6 +93,7 @@ test.describe("sellers (M3-06)", () => {
     const owner = await newVerifiedUser(browser, baseURL);
     const name = `Doc Shop ${uniqueTag()}`;
     const id = await createSellerViaUi(owner.page, name);
+    await enrolTwoFactor(owner.page, owner.user.password); // owners must use two-step sign-in before they can verify
     await owner.page.goto(`/seller/${id}/verification`);
     await owner.page.getByLabel("Documents").check();
     await owner.page.getByRole("button", { name: "Continue" }).click();

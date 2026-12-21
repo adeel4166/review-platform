@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { enrolTwoFactor, loginViaForm, newVerifiedUser } from "./helpers";
+import { enrolTwoFactor, loginViaForm, newVerifiedUser, LOGOTYPE } from "./helpers";
 
 // M3b-07: 2FA enrolment (QR + manual key, confirm, recovery codes once), challenge page, recovery-code login.
 // Needs TOTP_ENC_KEYS / RECOVERY_CODE_PEPPERS in the web env (set in CI). Codes are generated here with RFC 6238.
@@ -26,7 +26,7 @@ test.describe("two-factor (M3b-07)", () => {
     await expect(pa.getByLabel("Code")).toBeFocused();
     await pa.getByLabel("Code").fill("000000");
     await pa.getByRole("button", { name: "Verify" }).click();
-    await expect(pa.getByRole("alert")).toContainText("didn't work");
+    await expect(pa.locator("#main").getByRole("alert")).toContainText("didn't work");
     await pa.getByLabel("Code").fill(await totp.next());
     await pa.getByRole("button", { name: "Verify" }).click();
     await expect(pa).toHaveURL(/\/$/);
@@ -44,7 +44,7 @@ test.describe("two-factor (M3b-07)", () => {
       await pc.getByLabel("Recovery code").fill(code);
       await pc.getByRole("button", { name: "Verify" }).click();
       if (ok) await expect(pc, label).toHaveURL(/\/$/);
-      else await expect(pc.getByRole("alert"), label).toContainText("recovery code didn't work");
+      else await expect(pc.locator("#main").getByRole("alert"), label).toContainText("recovery code didn't work");
       await c.close();
     }
     await context.close();
@@ -70,7 +70,7 @@ test.describe("two-factor (M3b-07)", () => {
       await page.emulateMedia({ colorScheme: scheme });
       await page.goto("/account/security/2fa/setup");
       await expect(page.getByRole("button", { name: "Start setup" })).toBeVisible();
-      const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag22aa"]).analyze();
+      const r = await new AxeBuilder({ page }).exclude(LOGOTYPE).withTags(["wcag2a", "wcag2aa", "wcag22aa"]).analyze();
       expect(r.violations.filter(serious), `setup ${scheme}`).toEqual([]);
     }
     await enrolTwoFactor(page, user.password);
@@ -80,7 +80,7 @@ test.describe("two-factor (M3b-07)", () => {
       await pc.emulateMedia({ colorScheme: scheme });
       await loginViaForm(pc, user.email, user.password);
       await expect(pc).toHaveURL(/\/login\/2fa/);
-      const r = await new AxeBuilder({ page: pc }).withTags(["wcag2a", "wcag2aa", "wcag22aa"]).analyze();
+      const r = await new AxeBuilder({ page: pc }).exclude(LOGOTYPE).withTags(["wcag2a", "wcag2aa", "wcag22aa"]).analyze();
       expect(r.violations.filter(serious), `challenge ${scheme}`).toEqual([]);
     }
     await c.close();

@@ -10,10 +10,10 @@ test.describe("M6 conflict of interest", () => {
     await prisma.review.update({ where: { id: s.reviewId }, data: { authorId: mod.id } });
     const p = await mod.context.newPage();
     await p.goto("/admin/moderation");
-    await p.locator("li", { hasText: s.title }).getByRole("button", { name: /Open/ }).click();
+    await p.locator("li", { hasText: s.title }).getByRole("button", { name: /Review case/ }).click();
     await expect(p.getByTestId("coi-banner")).toBeVisible();
-    await expect(p.getByRole("button", { name: "Approve" })).toHaveCount(0);
-    await expect(p.getByRole("button", { name: "Reject" })).toHaveCount(0);
+    await expect(p.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
+    await expect(p.getByRole("button", { name: "Reject", exact: true })).toHaveCount(0);
     for (const action of ["approve", "reject"]) {
       const res = await mod.context.request.post(`/api/admin/moderation/${s.caseId}/${action}`, { data: { reason: "own review attempt" } });
       expect(res.status()).toBe(403);

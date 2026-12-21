@@ -79,7 +79,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: SP 
                 <h2 className="sr-only">{t("products.category.label")}</h2>
                 <ul className="apx-strip apx-fade-end flex gap-2 overflow-x-auto pe-6">
                   <li className="shrink-0">
-                    <Link href={qsFor({ verified: q.verified ? "" : "1", page: undefined })} aria-pressed={q.verified ? "true" : "false"} title={t("products.verifiedHint")}
+                    <Link href={qsFor({ verified: q.verified ? "" : "1", page: undefined })} aria-current={q.verified ? "true" : undefined} title={t("products.verifiedHint")}
                       className={`inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-[0.85rem] font-semibold transition-colors ${q.verified ? "bg-primary text-on-primary" : "bg-surface text-text-muted shadow-xs hover:text-text"}`}>
                       <ShieldCheck aria-hidden="true" className="h-4 w-4" strokeWidth={2} />{t("feed.verified")}
                     </Link>

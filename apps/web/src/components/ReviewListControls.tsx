@@ -59,8 +59,10 @@ export async function ReviewListControls({ base, state, histogram }: { base: str
         {[5, 4, 3, 2, 1].map((n) => {
           const count = histogram?.[String(n)] ?? null;
           return (
-            <Link key={n} href={go({ stars: n })} scroll={false} aria-current={state.stars === n ? "true" : undefined} aria-label={count != null ? t("reviews.filter.starsCount", { n, count }) : t("reviews.filter.stars", { n })} className={state.stars === n ? on : off}>
-              {n}<Star aria-hidden="true" className="h-3.5 w-3.5 fill-current" strokeWidth={1.5} />{count != null ? <span className="opacity-70">{count}</span> : null}
+            // Name in sr-only text, not aria-label: the visible "5★1" is not part of "5 star reviews (1)" (axe label-content-name-mismatch).
+            <Link key={n} href={go({ stars: n })} scroll={false} aria-current={state.stars === n ? "true" : undefined} className={state.stars === n ? on : off}>
+              <span aria-hidden="true" className="contents">{n}<Star className="h-3.5 w-3.5 fill-current" strokeWidth={1.5} />{count != null ? <span className="opacity-70">{count}</span> : null}</span>
+              <span className="sr-only">{count != null ? t("reviews.filter.starsCount", { n, count }) : t("reviews.filter.stars", { n })}</span>
             </Link>
           );
         })}

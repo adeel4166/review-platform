@@ -117,7 +117,8 @@ export async function createTransfer(db: Db, actor: Actor, sellerId: string, inp
       data: {
         sellerId, kind: input.kind, status: remove ? "ACCEPTED" : "PENDING", initiatorId: actor.id, targetUserId: input.targetUserId, initiatorOutcome, targetOutcome,
         openKey: sellerId, executeAfter: new Date(now.getTime() + OWNERSHIP_CHANGE.delayMs), acceptBy: new Date(now.getTime() + OWNERSHIP_CHANGE.acceptWindowMs),
-        acceptedAt: remove ? now : null,
+        // Same clock as executeAfter: a default createdAt is a few ms later, which puts the gap under 72 h and trips chk_transfer_delay.
+        createdAt: now, acceptedAt: remove ? now : null,
       },
       select: { id: true, status: true, executeAfter: true, acceptBy: true },
     });
