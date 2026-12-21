@@ -12,6 +12,7 @@ import { SiteBanner } from "@/components/SiteBanner";
 import { SiteFooter } from "@/components/SiteFooter";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { AppShell } from "@/components/shell/AppShell";
+import { NavCommitWatchdog } from "@/components/shell/NavCommitWatchdog";
 import { LiquidGlass } from "@/components/shell/LiquidGlass";
 import { ToastProvider } from "@/components/ui/Toast";
 import { Providers } from "@/components/Providers";
@@ -71,6 +72,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             {children}
             <SoftWall signedIn={signedIn} />
             <LiquidGlass />
+            <NavCommitWatchdog />
           </AppShell>
         </ToastProvider>
         </SessionSeed>

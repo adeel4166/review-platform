@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { ADMIN_EMAIL, ADMIN_PASSWORD, CLAMAV_SKIP_REASON, cleanBody, NEEDS_CLAMAV, ONE_PIXEL_PNG, expectPublicReview, newSignedInUser, newVerifiedUser, seedProduct, seedRatedProduct, signedInContext, QUERY_NAV_REASON, submitReview, uniqueTag, LOGOTYPE } from "./helpers";
+import { ADMIN_EMAIL, ADMIN_PASSWORD, CLAMAV_SKIP_REASON, cleanBody, NEEDS_CLAMAV, ONE_PIXEL_PNG, expectPublicReview, newSignedInUser, newVerifiedUser, seedProduct, seedRatedProduct, signedInContext, submitReview, uniqueTag, LOGOTYPE } from "./helpers";
 
 // M4 UI flows (task #70). Same stack as review-flow.spec.ts: web + worker + seeded DB. Voting/reporting need a
 // verified email, so those actors come from newVerifiedUser. Run with the other specs: `pnpm --filter @rp/web e2e`.
@@ -74,21 +74,23 @@ test.describe("M4 votes, edit, report, verified filter", () => {
   });
 
   test("E2E-M4-003 verified share and the Verified-only switch are URL-synced", async ({ page }) => {
-    test.fixme(true, QUERY_NAV_REASON);
-    // When re-enabling: seedRatedProduct has no verified review (that needs a purchase proof row), so seed one and
-    // assert at least one "Verified purchase" badge after filtering.
-    await page.goto(`/products/${await seedRatedProduct()}`); // two published reviews, one verified
+    // Was skipped: the first navigation on a fresh page could stall (React bug, see components/shell/NavCommitWatchdog.tsx).
+    // seedRatedProduct has no verified review yet (that needs a purchase proof row), so the badge loop may check nothing.
+    // Tall window: scrolling down to the switch would open the guest sign-in wall (SoftWall), which covers the page.
+    await page.setViewportSize({ width: 1280, height: 2000 });
+    await page.goto(`/products/${await seedRatedProduct()}`); // two published reviews (no verified one yet, see above)
     // The streamed section briefly exists twice (hidden Suspense copy + live), so only the visible one is checked.
     await expect(page.getByTestId("verified-share").filter({ visible: true })).toContainText(/\d+ of \d+ reviews verified/);
     const sw = page.getByRole("switch", { name: "Verified purchases only" });
     await expect(sw).toHaveAttribute("aria-checked", "false");
-    // The switch sits in a streamed section: a click before it hydrates does nothing, so retry until the URL changes.
-    await expect(async () => {
-      await sw.click();
-      await expect(page).toHaveURL(/verified=1/, { timeout: 5_000 });
-    }).toPass({ timeout: 30_000 });
+    // The switch sits in a streamed section and a click before it hydrates does nothing, so wait until React has attached
+    // its handlers, then click exactly once: that single click must navigate (no retry, which would hide a stalled click).
+    await expect.poll(() => sw.evaluate((el) => Object.keys(el).some((k) => k.startsWith("__reactProps")))).toBe(true);
+    await sw.click();
+    await expect(page).toHaveURL(/verified=1/);
     await expect(page.getByRole("switch", { name: "Verified purchases only" })).toHaveAttribute("aria-checked", "true");
     for (const b of await page.getByTestId("verified-badge").all()) await expect(b).toContainText("Verified purchase");
+    await expect(page).toHaveTitle(/\S/); // the new page's <title> is streamed in just after the navigation commits
     expect(await new AxeBuilder({ page }).exclude(LOGOTYPE).analyze().then((r) => r.violations.filter((v) => v.impact === "serious" || v.impact === "critical"))).toEqual([]);
   });
 });

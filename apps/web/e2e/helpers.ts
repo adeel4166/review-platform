@@ -13,12 +13,6 @@ import { expect, request as playwrightRequest, test, type Browser, type BrowserC
  */
 export const PALETTE_REDESIGN_REASON = "palette rebuilt as live search without combobox, focus trap, input label or guest search (see helpers.ts)";
 
-/**
- * Found while fixing CI: on a freshly loaded page, the first client navigation that only changes the query string
- * (category chip, "Verified purchases only" switch) fetches the RSC payload (200) but never commits; the URL and the
- * list stay. Reloading and clicking again works. Users hit this on the first filter click.
- */
-export const QUERY_NAV_REASON = "first query-only navigation on a fresh page is dropped in the production build (filters do nothing on first click)";
 
 /** Seeded admin (packages/db/prisma/seed.ts). The password must match SEED_ADMIN_PASSWORD used when seeding. */
 export const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL ?? "admin@example.com";
