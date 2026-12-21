@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { PRODUCT_SLUG } from "./helpers";
+import { PRODUCT_SLUG, tickCompare } from "./helpers";
 
 // DEF-LIVE-03: product search and comparison, through the real pages (anonymous visitors may use both).
 
@@ -20,8 +20,8 @@ test.describe("product search and compare (DEF-LIVE-03)", () => {
 
   test("E2E-CMP-1 select two products on the list and compare them side by side", async ({ page }) => {
     await page.goto("/products?q=Acme");
-    await page.getByRole("checkbox", { name: /Noise-Cancelling Headphones/ }).check();
-    await page.getByRole("checkbox", { name: /Espresso Maker/ }).check();
+    await tickCompare(page, /Noise-Cancelling Headphones/);
+    await tickCompare(page, /Espresso Maker/);
     await page.getByRole("button", { name: /compare/i }).click();
     await expect(page).toHaveURL(/\/compare\?/);
     const table = page.getByRole("table");

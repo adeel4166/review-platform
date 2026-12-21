@@ -10,7 +10,7 @@ const EICAR_PNG = Buffer.concat([ONE_PIXEL_PNG, Buffer.from(EICAR)]);
 
 async function fillReview(page: import("@playwright/test").Page, title: string) {
   await page.goto(`/products/${await seedProduct()}/review`); // own product: avoids the PRODUCT_BURST hold (see seedProduct)
-  await page.getByRole("radio", { name: "5 stars" }).check({ force: true }); // visually hidden under its star icon
+  await page.getByRole("radio", { name: "5 stars" }).evaluate((el: HTMLInputElement) => el.click()); // visually hidden under its star icon
   await page.getByLabel("Title").fill(title);
   await page.getByLabel("Your review").fill(cleanBody());
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { DialogRoot, DialogContent, DialogTitle } from "./ui/primitives/dialog";
 
 /**
@@ -9,11 +9,18 @@ import { DialogRoot, DialogContent, DialogTitle } from "./ui/primitives/dialog";
  * Public API unchanged: mounted while open, `onClose` unmounts it.
  */
 export function Dialog({ titleId, title, onClose, children, wide = false }: { titleId: string; title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  // No Radix Trigger is used, so Radix has nothing to return focus to on close; remember what had focus when we opened.
+  const returnTo = useRef<HTMLElement | null>(typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null));
   return (
     <DialogRoot open onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent
         aria-describedby={undefined}
+        // DialogTitle gets our `titleId`, which replaces the id Radix generated, so point the label at it explicitly.
+        aria-labelledby={titleId}
         className={wide ? "max-w-3xl" : "max-w-lg"}
+        onCloseAutoFocus={(e) => {
+          if (returnTo.current?.isConnected) { e.preventDefault(); returnTo.current.focus(); }
+        }}
         onOpenAutoFocus={(e) => {
           const el = (e.currentTarget as HTMLElement).querySelector<HTMLElement>("[data-autofocus]");
           if (el) { e.preventDefault(); el.focus(); }

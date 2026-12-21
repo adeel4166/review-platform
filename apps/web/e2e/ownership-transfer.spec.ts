@@ -9,7 +9,8 @@ test.describe("ownership transfer (M3b-07)", () => {
     const manager = await newVerifiedUser(browser, baseURL);
     await enrolTwoFactor(manager.page, manager.user.password); // the target must have 2FA before a request is accepted
     const { totp } = await enrolTwoFactor(owner.page, owner.user.password);
-    await createSellerViaUi(owner.page, `Own Shop ${uniqueTag()}`);
+    const sellerId = await createSellerViaUi(owner.page, `Own Shop ${uniqueTag()}`);
+    await owner.page.goto(`/seller/${sellerId}?view=team`); // Team & Access holds the invite form and the ownership panel
 
     await owner.page.getByLabel("Email address").fill(manager.user.email);
     await owner.page.getByLabel("Role").selectOption("MANAGER");
@@ -22,6 +23,7 @@ test.describe("ownership transfer (M3b-07)", () => {
     await expect(manager.page.getByText("You have joined the team.")).toBeVisible();
 
     await owner.page.reload();
+    await owner.page.getByText(/^Advanced/).click(); // the ownership panel sits in a collapsed "Advanced" section
     const panel = owner.page.getByRole("region", { name: "Ownership" }).or(owner.page.locator("section[aria-labelledby=own-h]"));
     await expect(panel.getByText("No ownership change in progress.")).toBeVisible();
     await panel.getByLabel("Change", { exact: true }).selectOption("ADD_OWNER");

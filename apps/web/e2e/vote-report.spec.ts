@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
+import { prisma } from "@rp/db";
 import { PRODUCT_SLUG, newSignedInUser } from "./helpers";
 import { makeStaffWith2fa, seedPublishedReview, verifyEmailInDb } from "./social-helpers";
 
 // DEF-LIVE-03: helpful vote (including own-review refusal) and report -> moderation queue.
 
 test.describe("vote and report (DEF-LIVE-03)", () => {
-  test("E2E-VOTE-1 a verified reader votes helpful, the count updates, and pressing again retracts it", async ({ browser, baseURL }) => {
+  test("E2E-VOTE-1 a verified reader votes helpful, the vote is kept, and pressing again retracts it", async ({ browser, baseURL }) => {
     const r = await seedPublishedReview();
     const { context, user } = await newSignedInUser(browser, baseURL);
     await verifyEmailInDb(user.email, context);
@@ -13,21 +14,23 @@ test.describe("vote and report (DEF-LIVE-03)", () => {
     await page.goto(`/products/${PRODUCT_SLUG}`);
     const card = page.locator("article, li").filter({ has: page.getByRole("heading", { level: 3, name: r.title, exact: true }) }).last();
     const yes = card.getByRole("button", { name: /^Helpful, \d+ so far$/ });
+    // The vote is stored, but a new account's vote on a shared IP (every test user is on 127.0.0.1) has weight 0 and does not
+    // move the public count (TRS-001, SEC-M7-04). So the spec checks the pressed state and that it persists, not the number.
     await expect(yes).toHaveAttribute("aria-pressed", "false");
     await yes.click();
     await expect(yes).toHaveAttribute("aria-pressed", "true");
-    await expect(yes).toHaveAccessibleName("Helpful, 1 so far");
     await page.reload();
-    await expect(card.getByRole("button", { name: "Helpful, 1 so far" })).toHaveAttribute("aria-pressed", "true"); // persisted
-    await card.getByRole("button", { name: "Helpful, 1 so far" }).click();
-    await expect(card.getByRole("button", { name: "Helpful, 0 so far" })).toHaveAttribute("aria-pressed", "false");
+    await expect(yes).toHaveAttribute("aria-pressed", "true"); // persisted
+    expect(await prisma.reviewVote.count({ where: { reviewId: r.reviewId, value: "HELPFUL" } })).toBe(1);
+    await yes.click();
+    await expect(yes).toHaveAttribute("aria-pressed", "false");
+    await expect.poll(() => prisma.reviewVote.count({ where: { reviewId: r.reviewId } })).toBe(0);
     await context.close();
   });
 
   test("E2E-VOTE-2 voting on your own review is refused (SELF_VOTE) with a visible message", async ({ browser, baseURL }) => {
     const { context, user } = await newSignedInUser(browser, baseURL);
     const me = await verifyEmailInDb(user.email, context);
-    const { prisma } = await import("@rp/db");
     const product = await prisma.product.findFirstOrThrow({ where: { slug: PRODUCT_SLUG }, select: { id: true } });
     const title = `Own review ${me.id.slice(-6)}`;
     const own = await prisma.review.create({ data: { productId: product.id, authorId: me.id, rating: 5, title, body: "Comfortable for long flights and the noise cancelling blocks the engine hum well.", status: "PUBLISHED", publishedVersion: 1, publishedAt: new Date() } });

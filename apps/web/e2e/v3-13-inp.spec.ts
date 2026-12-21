@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { PRODUCT_SLUG, REVIEW_PATH, newSignedInUser } from "./helpers";
+import { PALETTE_REDESIGN_REASON, PRODUCT_SLUG, REVIEW_PATH, newSignedInUser } from "./helpers";
 
 /**
  * V3-13 / DEF-V3-08: INP interaction trace, budget 200 ms (ADR-0034 D10).
@@ -37,12 +37,14 @@ test.describe("V3-13 INP (budget 200 ms)", () => {
     await startTrace(page);
     const summary = page.getByTestId("ai-summary");
     if (await summary.count()) await summary.getByRole("button").click();
-    for (const b of (await page.getByRole("button").all()).slice(0, 6)) { if (await b.isVisible() && await b.isEnabled()) await b.click({ trial: false }).catch(() => undefined); }
+    // Buttons inside the page content only: header buttons (theme, sign-in, menu) can navigate away and reset the trace.
+    for (const b of (await page.getByRole("main").getByRole("button").all()).slice(0, 6)) { if (await b.isVisible() && await b.isEnabled()) await b.click({ timeout: 2_000 }).catch(() => undefined); }
     await page.keyboard.press("End");
     await assertInp(page, "product page");
   });
 
   test("INP-2 command palette: open, type, arrow, close", async ({ page }) => {
+    test.fixme(true, PALETTE_REDESIGN_REASON);
     await page.goto("/");
     await page.waitForLoadState("networkidle");
     await startTrace(page);

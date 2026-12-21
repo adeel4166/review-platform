@@ -217,7 +217,8 @@ export async function SocialFeed({
                     </Link>
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <Link href={`/u/${r.author.handle}`} className="truncate text-[0.95rem] font-semibold text-link hover:text-primary-hover">
+                        {/* block + leading-6: a 24px tap target (WCAG 2.5.8) */}
+                        <Link href={`/u/${r.author.handle}`} className="block truncate text-[0.95rem] font-semibold leading-6 text-link hover:text-primary-hover">
                           @{r.author.handle}
                         </Link>
                         {isVerified && (
@@ -227,8 +228,9 @@ export async function SocialFeed({
                           </span>
                         )}
                       </div>
-                      <p className="truncate text-xs text-text-muted">
-                        <Link href={`/products/${r.product.slug}`} className="hover:underline">{r.product.name}</Link>
+                      <p className="truncate text-xs leading-6 text-text-muted">
+                        {/* leading-6 + inline-block: a 24px tap target (WCAG 2.5.8) */}
+                        <Link href={`/products/${r.product.slug}`} className="inline-block hover:underline">{r.product.name}</Link>
                         {date ? ` · ${date}` : ""}
                       </p>
                     </div>

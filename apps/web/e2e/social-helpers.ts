@@ -1,6 +1,6 @@
 import { prisma } from "@rp/db";
 import { expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
-import { PRODUCT_SLUG, USER_PASSWORD, enrolTwoFactor, newUser, registerUser, signInInContext, uniqueTag, type TestUser, type Totp } from "./helpers";
+import { PRODUCT_SLUG, USER_PASSWORD, enrolTwoFactor, newUser, resetSharedIpBudgets, registerUser, signInInContext, uniqueTag, type TestUser, type Totp } from "./helpers";
 
 /** A published review by a fresh author, written straight to the database (moderation is covered by review-flow.spec.ts). */
 export async function seedPublishedReview(slug = PRODUCT_SLUG) {
@@ -43,6 +43,7 @@ export async function makeStaffWith2fa(browser: Browser, baseURL: string | undef
 
 /** Fresh step-up (password + current TOTP) through the same endpoint the UI uses; needed for role grant and approval. */
 export async function stepUpViaApi(s: StaffActor): Promise<void> {
+  await resetSharedIpBudgets();
   const res = await s.context.request.post("/api/auth/step-up", { data: { password: s.user.password, code: await s.totp.next() } });
   expect(res.ok(), `step-up ${res.status()} ${await res.text()}`).toBeTruthy();
 }

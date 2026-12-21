@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { prisma } from "@rp/db";
 import {
+  HELD_QUEUE_REASON,
   ADMIN_EMAIL,
   ADMIN_PASSWORD,
   cleanBody,
@@ -46,7 +47,7 @@ test.describe("review moderation flow", () => {
   test("E2E-MOD-002 unsure review waits for a human and is published after admin approval", async ({ browser, baseURL }) => {
     // Known bug: a review the worker holds (T4) keeps case state PENDING, but the queue's "Waiting for you" view lists only
     // NEEDS_HUMAN, so the held review never shows there. See e2e/QUARANTINE.md.
-    test.fixme(true, "AI-held reviews are missing from the admin 'Waiting for you' queue (case state stays PENDING)");
+    test.fixme(true, HELD_QUEUE_REASON);
     const slug = await seedProduct();
     const title = `E2E needs-human ${uniqueTag()}`;
     const { context: author } = await newSignedInUser(browser, baseURL);
@@ -85,7 +86,7 @@ test.describe("review moderation flow", () => {
   test("E2E-MOD-004 admin rejection of an unsure review keeps it hidden", async ({ browser, baseURL }) => {
     // Known bug: a review the worker holds (T4) keeps case state PENDING, but the queue's "Waiting for you" view lists only
     // NEEDS_HUMAN, so the held review never shows there. See e2e/QUARANTINE.md.
-    test.fixme(true, "AI-held reviews are missing from the admin 'Waiting for you' queue (case state stays PENDING)");
+    test.fixme(true, HELD_QUEUE_REASON);
     const slug = await seedProduct();
     const title = `E2E admin-reject ${uniqueTag()}`;
     const { context: author } = await newSignedInUser(browser, baseURL);
