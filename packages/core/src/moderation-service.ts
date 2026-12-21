@@ -16,6 +16,9 @@ export interface CaseRow {
   state: ModerationState;
   /** Absent means SUBMISSION. EDIT cases on a PUBLISHED review take the revision path (m4-m5-spec 3.2). */
   trigger?: "SUBMISSION" | "EDIT" | "USER_REPORT";
+  /** M6 workflow columns (ADR-0025). A case the AI held (lane HOLD) is closed here too when staff decide it. */
+  status?: "OPEN" | "IN_REVIEW" | "ESCALATED" | "RESOLVED";
+  lane?: "HOLD" | "POST_REVIEW" | "REPORTED" | null;
 }
 export interface ModerationTx {
   moderationCase: {
@@ -135,6 +138,9 @@ export async function transitionCase(db: ModerationDb, input: TransitionInput): 
 
     const now = systemClock.now();
     const terminal = input.to === "APPROVED" || input.to === "REJECTED" || input.to === "SUPERSEDED";
+    // An AI hold (M6 T4/R4) waits in the HOLD lane. A staff decision ends it: resolve the case and free its open key,
+    // so the hold timer becomes a no-op and a later hold on the same content can open a new case.
+    const closesHold = input.actor.type === "STAFF" && (input.to === "APPROVED" || input.to === "REJECTED") && c.lane === "HOLD" && c.status !== "RESOLVED";
     const res = await tx.moderationCase.updateMany({
       where: { id: c.id, state: c.state },
       data: {
@@ -145,6 +151,7 @@ export async function transitionCase(db: ModerationDb, input: TransitionInput): 
         ...(input.reason !== undefined ? { decisionReason: input.reason } : {}),
         ...(input.actor.type === "STAFF" ? { decidedById: input.actor.id } : {}),
         ...(terminal ? { decidedAt: now } : {}),
+        ...(closesHold ? { status: "RESOLVED", resolvedAt: now, openKey: null, outcome: input.to === "APPROVED" ? "APPROVE" : "REMOVE" } : {}),
       },
     });
     if (res.count !== 1) throw new TransitionConflictError();
