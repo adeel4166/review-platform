@@ -25,8 +25,9 @@ describe("NUDGE_DELAYS_MS", () => {
 
 describe("instrumentation-client", () => {
   it("fires the event the watchdog listens for", async () => {
-    const { NAV_START_EVENT } = await import("./nav-commit");
+    const { NAV_START_EVENT, NAV_START_GLOBAL } = await import("./nav-commit");
     const src = await import("node:fs").then((fs) => fs.readFileSync(new URL("../../instrumentation-client.ts", import.meta.url), "utf8"));
     expect(src).toContain(`"${NAV_START_EVENT}"`);
+    expect(src).toContain(`.${NAV_START_GLOBAL} =`);
   });
 });

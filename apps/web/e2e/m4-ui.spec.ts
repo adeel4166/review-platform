@@ -83,13 +83,14 @@ test.describe("M4 votes, edit, report, verified filter", () => {
     await expect(page.getByTestId("verified-share").filter({ visible: true })).toContainText(/\d+ of \d+ reviews verified/);
     const sw = page.getByRole("switch", { name: "Verified purchases only" });
     await expect(sw).toHaveAttribute("aria-checked", "false");
-    // The switch sits in a streamed section: a click before it hydrates does nothing, so retry until the URL changes.
-    await expect(async () => {
-      await sw.click();
-      await expect(page).toHaveURL(/verified=1/, { timeout: 5_000 });
-    }).toPass({ timeout: 30_000 });
+    // The switch sits in a streamed section and a click before it hydrates does nothing, so wait until React has attached
+    // its handlers, then click exactly once: that single click must navigate (no retry, which would hide a stalled click).
+    await expect.poll(() => sw.evaluate((el) => Object.keys(el).some((k) => k.startsWith("__reactProps")))).toBe(true);
+    await sw.click();
+    await expect(page).toHaveURL(/verified=1/);
     await expect(page.getByRole("switch", { name: "Verified purchases only" })).toHaveAttribute("aria-checked", "true");
     for (const b of await page.getByTestId("verified-badge").all()) await expect(b).toContainText("Verified purchase");
+    await expect(page).toHaveTitle(/\S/); // the new page's <title> is streamed in just after the navigation commits
     expect(await new AxeBuilder({ page }).exclude(LOGOTYPE).analyze().then((r) => r.violations.filter((v) => v.impact === "serious" || v.impact === "critical"))).toEqual([]);
   });
 });
