@@ -3,12 +3,38 @@
 import { useRef, useState } from "react";
 import { TurnstileWidget } from "./TurnstileWidget";
 import Link from "next/link";
-import { AlertCircle, Eye, EyeOff } from "lucide-react";
 import { useT } from "@/i18n/client";
 
 const MIN_PASSWORD = 10;
 const field = "mt-2 block h-12 w-full rounded-[18px] border border-transparent bg-surface px-4 text-[0.9rem] text-text transition-shadow placeholder:text-text-muted/80 focus:outline-hidden focus:ring-2 focus:ring-primary motion-reduce:transition-none";
 const button = "inline-flex h-12 w-full items-center justify-center rounded-md bg-primary px-4 text-[0.95rem] font-bold text-on-primary transition-[background-color,box-shadow,transform] hover:-translate-y-px hover:bg-primary-hover hover:shadow-glow focus-visible:ring-2 focus-visible:ring-focus outline-hidden motion-reduce:transition-none motion-reduce:hover:translate-y-0";
+
+// Inline copies of the three lucide icons (same paths and stroke defaults): importing lucide-react here pulled its ~1.3 KB
+// runtime into the /login and /register first load, which the 150 KB auth bundle budget cannot fit.
+function Svg({ className, strokeWidth = 2, children }: { className?: string; strokeWidth?: number; children: React.ReactNode }) {
+  return (
+    <svg aria-hidden="true" className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+      {children}
+    </svg>
+  );
+}
+const AlertCircle = ({ className }: { className?: string }) => (
+  <Svg className={className}><circle cx="12" cy="12" r="10" /><line x1="12" x2="12" y1="8" y2="12" /><line x1="12" x2="12.01" y1="16" y2="16" /></Svg>
+);
+const Eye = ({ className, strokeWidth }: { className?: string; strokeWidth?: number }) => (
+  <Svg className={className} strokeWidth={strokeWidth}>
+    <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+    <circle cx="12" cy="12" r="3" />
+  </Svg>
+);
+const EyeOff = ({ className, strokeWidth }: { className?: string; strokeWidth?: number }) => (
+  <Svg className={className} strokeWidth={strokeWidth}>
+    <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" />
+    <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />
+    <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" />
+    <path d="m2 2 20 20" />
+  </Svg>
+);
 
 type Errors = Partial<Record<"email" | "password" | "displayName" | "handle" | "terms", string>>;
 
@@ -38,12 +64,12 @@ function PasswordField({ id, autoComplete, placeholder, error, hint }: { id: str
           onClick={() => setShown((s) => !s)}
           className="absolute end-1 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-primary-subtle hover:text-link motion-reduce:transition-none"
         >
-          {shown ? <EyeOff aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} /> : <Eye aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />}
+          {shown ? <EyeOff className="h-4 w-4" strokeWidth={1.75} /> : <Eye className="h-4 w-4" strokeWidth={1.75} />}
         </button>
       </div>
       {error && (
         <p id={`${id}-error`} className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-danger">
-          <AlertCircle aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+          <AlertCircle className="h-3.5 w-3.5 shrink-0" />
           <span>{error}</span>
         </p>
       )}
@@ -73,7 +99,7 @@ function TextField({ id, name, label, type = "text", autoComplete, placeholder, 
       />
       {error && (
         <p id={`${id}-error`} className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-danger">
-          <AlertCircle aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+          <AlertCircle className="h-3.5 w-3.5 shrink-0" />
           <span>{error}</span>
         </p>
       )}
@@ -120,7 +146,7 @@ function Summary({ s }: { s: ReturnType<typeof useAuthState> }) {
     <div ref={s.summaryRef} tabIndex={-1} className="focus:outline-none">
       {s.formError && (
         <p role="alert" className="flex items-start gap-2 rounded-md bg-danger-bg px-3.5 py-2.5 text-sm text-danger">
-          <AlertCircle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{s.formError}</span>
         </p>
       )}

@@ -12,6 +12,8 @@ export interface CaseRec {
   assignedToId: string | null; leaseExpiresAt: Date | null; holdExpiresAt: Date | null; postReviewDueAt: Date | null;
   slaDueAt: Date | null; appealableUntil: Date | null; resolutionCode: string | null; legalHold: boolean; priority: number;
   openKey: string | null; humanDeciderIds: readonly string[]; configVersion?: string | null; rescanCount?: number;
+  /** Legacy M3 column the admin queue, badges and decide API still read (ADR-0025 step 2). Kept in step for the HOLD lane only. */
+  state?: "PENDING" | "AI_REVIEW" | "NEEDS_HUMAN" | "APPROVED" | "REJECTED" | "SUPERSEDED";
 }
 export type CasePatch = Partial<Omit<CaseRec, "id">> & { outcome?: string; resolvedAt?: Date | null };
 export interface CaseGuard { notResolved?: boolean; lane?: Lane; assignedToId?: string; leaseAfter?: Date; version?: number }
@@ -130,7 +132,8 @@ export async function transition(deps: TransitionDeps, req: TransitionRequest): 
       switch (e) {
         case "openHold": {
           const d = holdDeadline(now, deps.config);
-          Object.assign(casePatch, { lane: "HOLD", status: "OPEN", holdExpiresAt: d, openKey: openKeyFor("HOLD", req.target) });
+          // state NEEDS_HUMAN: the admin "Waiting for you" queue, badges and decide API key on the legacy column.
+          Object.assign(casePatch, { lane: "HOLD", status: "OPEN", holdExpiresAt: d, openKey: openKeyFor("HOLD", req.target), state: "NEEDS_HUMAN" });
           outbox.push({ topic: "moderation.hold_started", payload: { ...ids, deadlineMs: d.getTime() } });
           break;
         }
@@ -163,6 +166,8 @@ export async function transition(deps: TransitionDeps, req: TransitionRequest): 
           else if (e.startsWith("trust:")) outbox.push({ topic: "trust.signal", payload: { ...ids, type: e.slice(6) } });
       }
     }
+    // Leaving the HOLD lane (re-scan, staff, timer) closes the legacy state too, so the case drops out of the human queue.
+    if (row.lane === "HOLD" && row.decision) casePatch.state = row.decision.outcome === "APPROVE" ? "APPROVED" : "REJECTED";
     if (zt && c) {
       Object.assign(casePatch, { status: "ESCALATED", legalHold: true, openKey: `ZT:${keyPart[req.target.type]}:${req.target.id}`, resolutionCode: "ZERO_TOLERANCE" });
       outbox.push({ topic: "enforcement.zero_tolerance_hold", payload: ids });

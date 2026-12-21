@@ -1,9 +1,19 @@
 # Extends the default ruleset. Deliberately NO path allowlist for tests/fixtures: a secret planted there must fail CI.
+# NOTE: CI pins gitleaks v8.21.2, which only reads the singular [allowlist] table ([[allowlists]] is ignored there).
+# In this table `paths` and `regexes` are OR'd, so keep every entry exact.
 title = "review-platform gitleaks config"
 
 [extend]
 useDefault = true
 
-[[allowlists]]
-description = "Throwaway local-dev defaults documented in .env.example (explicitly not real secrets)"
-paths = ['''^\.env\.example$''']
+[allowlist]
+description = "Known non-secrets (see each entry)"
+regexTarget = "match"
+paths = [
+  # Throwaway local-dev defaults documented in .env.example (explicitly not real secrets)
+  '''^\.env\.example$''',
+]
+regexes = [
+  # Amazon category key (slug + browse node id) in apps/web/src/server/trending/trending.test.ts, not a credential
+  '''^key: "electronics-172541"$''',
+]

@@ -14,6 +14,7 @@ export class FakeModerationDb {
   revisions: Row[] = [];
   replies: Row[] = [];
   audit: Row[] = [];
+  decisions: Row[] = [];
   private seq = 0;
   /** Test hook: runs right before a case updateMany, to simulate a concurrent writer. */
   beforeCaseUpdate?: () => void;
@@ -101,6 +102,10 @@ export class FakeModerationDb {
       const { where, data } = a as { where: Row; data: Row };
       return this.patch(this.revisions, where, data);
     },
+  };
+  moderationDecision = {
+    findFirst: async (a: unknown) => [...this.decisions].reverse().find((d) => matches(d, (a as { where: Row }).where)) as never,
+    create: async (a: unknown) => { this.decisions.push((a as { data: Row }).data); return {}; },
   };
   auditLog = {
     create: async (a: unknown) => {

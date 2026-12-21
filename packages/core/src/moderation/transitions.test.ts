@@ -281,3 +281,27 @@ describe("timers through transition() (TMR-003/006/008/010/013, CFG-003)", () =>
     expect(addDays(new Date("2027-10-30T12:00:00Z"), 2).toISOString()).toBe("2027-11-01T12:00:00.000Z");
   });
 });
+
+describe("legacy state for the admin queue (HOLD lane)", () => {
+  it("T4/R4 hold puts the case in the human queue (state NEEDS_HUMAN)", async () => {
+    for (const id of ["T4", "R4"]) {
+      const a = arrange(ROWS.find((r) => r.id === id)!, new FakeClock());
+      expect((await transition(a.deps, a.req)).applied).toBe(true);
+      expect(a.store.cases.get("c1")!.state).toBe("NEEDS_HUMAN");
+    }
+  });
+  it.each([["T4r", "APPROVED"], ["T4v", "REJECTED"], ["T5", "APPROVED"], ["T6", "REJECTED"], ["T7", "REJECTED"], ["R5", "APPROVED"], ["R6", "REJECTED"], ["R7", "REJECTED"]])(
+    "%s leaving the hold sets state %s",
+    async (id, state) => {
+      const a = arrange(ROWS.find((r) => r.id === id)!, new FakeClock());
+      a.store.cases.get("c1")!.state = "NEEDS_HUMAN";
+      expect((await transition(a.deps, a.req)).applied).toBe(true);
+      expect(a.store.cases.get("c1")!.state).toBe(state);
+    },
+  );
+  it("T2 (no hold) leaves the legacy state alone", async () => {
+    const a = arrange(ROWS.find((r) => r.id === "T2")!, new FakeClock());
+    await transition(a.deps, a.req);
+    expect(a.store.cases.get("c1")!.state).toBeUndefined();
+  });
+});
