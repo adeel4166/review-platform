@@ -17,7 +17,7 @@ export async function makeStaff(browser: Browser, baseURL: string | undefined): 
   return { context, user, id: row.id, page, totp };
 }
 
-/** An author with a PENDING review and an OPEN hold-lane case (UNSURE verdict). `holdExpiresAt` is absolute UTC. */
+/** An author with a review in an AI hold, as T4 leaves it (review HIDDEN, OPEN hold-lane case, UNSURE verdict). `holdExpiresAt` is absolute UTC. */
 export async function seedHeldReview(browser: Browser, baseURL: string | undefined, holdExpiresAt: Date) {
   const context = await browser.newContext({ baseURL });
   const author = await registerUser(context.request, newUser(`au${uniqueTag()}`));
@@ -25,7 +25,7 @@ export async function seedHeldReview(browser: Browser, baseURL: string | undefin
   await signInInContext(context, author.email, author.password);
   const product = await prisma.product.findFirstOrThrow({ where: { slug: PRODUCT_SLUG }, select: { id: true } });
   const title = `Held review ${uniqueTag()}`;
-  const review = await prisma.review.create({ data: { productId: product.id, authorId: a.id, rating: 3, title, body: "Honestly this feels like a scam next to the brand's own site, but the sound is decent.", status: "PENDING" } });
+  const review = await prisma.review.create({ data: { productId: product.id, authorId: a.id, rating: 3, title, body: "Honestly this feels like a scam next to the brand's own site, but the sound is decent.", status: "HIDDEN" } });
   const c = await prisma.moderationCase.create({
     data: { reviewId: review.id, version: 1, state: "NEEDS_HUMAN", status: "OPEN", lane: "HOLD", holdExpiresAt, aiVerdict: "UNSURE", openKey: `HOLD:R:${review.id}` },
   });

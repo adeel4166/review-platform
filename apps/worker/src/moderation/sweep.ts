@@ -40,7 +40,9 @@ export async function runSweep(d: SweepDeps): Promise<SweepReport> {
       return r.applied;
     } catch (e) {
       if (e instanceof Error && (e.message.startsWith("invalid_transition") || e.message === "not_found")) return false; // decided meanwhile
-      throw e;
+      // Anything else (a DB error on one case) must not stop every other expiry: report it and move on; the next pass retries.
+      d.alert?.("moderation_sweep_case_failed", { caseId: c.caseId, event, err: e instanceof Error ? e.message.slice(0, 200) : "unknown" });
+      return false;
     }
   };
   let after: string | undefined;
