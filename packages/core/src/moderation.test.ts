@@ -66,12 +66,26 @@ describe("transitionCase side effects", () => {
     expect(r.status).toBe("PUBLISHED");
     expect(c).toMatchObject({ state: "APPROVED", status: "RESOLVED", openKey: null, outcome: "APPROVE" });
     expect((c as Record<string, unknown>).resolvedAt).toBeInstanceOf(Date);
+    expect((c as Record<string, unknown>).appealableUntil).toBeUndefined();
+    expect(f.decisions.at(-1)).toMatchObject({ caseId: c.id, transition: "T5", source: "HUMAN", moderatorId: "admin1", outcome: "APPROVE", contentVersion: 1 });
+  });
+  it("a staff rejection of an AI hold opens the appeal window and records a human decision", async () => {
+    const f = new FakeModerationDb();
+    const r = f.addReview({ status: "HIDDEN" });
+    const c = Object.assign(f.addCase(r.id as string, "NEEDS_HUMAN"), { lane: "HOLD", status: "OPEN" });
+    f.decisions.push({ caseId: c.id, transition: "T4", source: "AI", policyVersion: "v9", configVersion: "cfg-9" });
+    await transitionCase(asDb(f), { caseId: c.id, to: "REJECTED", actor: staff, reason: "spam" });
+    expect(r.status).toBe("REJECTED");
+    const until = (c as Record<string, unknown>).appealableUntil as Date;
+    expect(until.getTime() - Date.now()).toBeGreaterThan(29 * 86_400_000);
+    expect(f.decisions.at(-1)).toMatchObject({ transition: "T6", source: "HUMAN", outcome: "REMOVE", policyVersion: "v9", configVersion: "cfg-9" });
   });
   it("a staff decision on a case outside the HOLD lane leaves the workflow status alone", async () => {
     const f = new FakeModerationDb();
     const c = Object.assign(f.addCase(f.addReview({ status: "HIDDEN" }).id as string, "NEEDS_HUMAN"), { status: "OPEN" });
     await transitionCase(asDb(f), { caseId: c.id, to: "REJECTED", actor: staff });
     expect(c).toMatchObject({ state: "REJECTED", status: "OPEN" });
+    expect(f.decisions).toHaveLength(0);
   });
   it("loses cleanly to a concurrent writer and rolls back", async () => {
     const f = new FakeModerationDb();

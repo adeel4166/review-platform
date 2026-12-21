@@ -1,6 +1,8 @@
 import { systemClock } from "./clock";
 import { IllegalTransitionError, REVIEW_STATUS_FOR, assertTransition, type ModerationState } from "./moderation-state";
 import { assertAuditMetadataClean } from "./audit-metadata";
+import { addDays } from "./clock";
+import { DEFAULT_MODERATION_CONFIG_RAW } from "./moderation/default-config";
 
 /**
  * DB-backed moderation transitions. Written against a structural client type so core stays free of Prisma;
@@ -37,6 +39,11 @@ export interface ModerationTx {
   /** Optional: media versions (m4-m5-spec 3.4). An asset not READY when its version is approved is detached in that version. */
   mediaAsset?: { updateMany(args: unknown): Promise<{ count: number }>; findMany?(args: unknown): Promise<{ id: string }[]> };
   outboxEvent?: { create(args: unknown): Promise<unknown> };
+  /** M6 decision log. Needed when staff decide an AI hold, so the author can appeal a rejection (appeals read the latest decision). */
+  moderationDecision?: {
+    findFirst(args: unknown): Promise<{ policyVersion: string; configVersion: string | null } | null>;
+    create(args: unknown): Promise<unknown>;
+  };
   /** Only needed for SELLER_REPLY cases. */
   sellerReply?: {
     findUnique(args: unknown): Promise<{ id: string; authorId?: string; status: string; version: number } | null>;
@@ -152,9 +159,23 @@ export async function transitionCase(db: ModerationDb, input: TransitionInput): 
         ...(input.actor.type === "STAFF" ? { decidedById: input.actor.id } : {}),
         ...(terminal ? { decidedAt: now } : {}),
         ...(closesHold ? { status: "RESOLVED", resolvedAt: now, openKey: null, outcome: input.to === "APPROVED" ? "APPROVE" : "REMOVE" } : {}),
+        // Same appeal window as M6 T6/R6, so a held review that staff reject can still be appealed.
+        ...(closesHold && input.to === "REJECTED" ? { appealableUntil: addDays(now, DEFAULT_MODERATION_CONFIG_RAW.timers.appealWindowDays) } : {}),
       },
     });
     if (res.count !== 1) throw new TransitionConflictError();
+    if (closesHold && tx.moderationDecision && input.actor.type === "STAFF") {
+      // Record the human decision like M6 T5/T6 (R5/R6 for a revision): appeals and the author notice read the latest decision.
+      const prev = await tx.moderationDecision.findFirst({ where: { caseId: c.id }, orderBy: { createdAt: "desc" }, select: { policyVersion: true, configVersion: true } });
+      const approve = input.to === "APPROVED";
+      await tx.moderationDecision.create({
+        data: {
+          caseId: c.id, transition: isRevision ? (approve ? "R5" : "R6") : approve ? "T5" : "T6", contentVersion: c.version,
+          source: "HUMAN", moderatorId: input.actor.id, outcome: approve ? "APPROVE" : "REMOVE",
+          policyVersion: prev?.policyVersion ?? DEFAULT_MODERATION_CONFIG_RAW.policyVersion, configVersion: prev?.configVersion ?? null, createdAt: now,
+        },
+      });
+    }
 
     const status = REVIEW_STATUS_FOR[input.to];
     if (isRevision) {
