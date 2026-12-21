@@ -4,7 +4,7 @@ User se Roman Urdu mein baat karein. Jawab chhote rakhein.
 
 ## Abhi kya chal raha hai (har task ke baad update karein)
 
-- **21 Dec 2026 (PR, deploy baqi): AI-held reviews admin queue mein.** M6 hold (T4/R4) ab case `state` NEEDS_HUMAN karta hai, hold se nikalne par APPROVED/REJECTED (`core/moderation/transition.ts`); staff decision held case ko RESOLVED + `openKey` null karta hai (`moderation-service.ts`). Pehle ke held cases (state PENDING) ka data fix baqi/faisla.
+- **21 Dec 2026 (PR, deploy baqi): AI-held reviews admin queue mein.** M6 hold (T4/R4) ab case `state` NEEDS_HUMAN karta hai, hold se nikalne par APPROVED/REJECTED (`core/moderation/transition.ts`); staff decision held case ko RESOLVED + `openKey` null karta hai (`moderation-service.ts`). Purane held cases ke liye data migration `20270609000000_backfill_held_case_state` (user ki ijazat se; deploy par chalegi).
 
 - **21 Dec 2026: `main` c28b910 VPS par LIVE** (security audit, bug report fixes, find/seller/admin APIs, web design; neeche ke "deploy baqi" notes is se purane). Nginx `X-Forwarded-For $remote_addr` theek (rate limit asli IP par). Safai ho gayi: disk 42% (56G khali), sirf `pre-fde008b` + `pre-c28b910` rakhe, build cache 3G. Docker log hadd (pushed, deploy baqi): `docker-compose.staging.yml` mein `x-logging` anchor (json-file 10m × 3) sab 12 services par; deploy par saare containers (mysql bhi) ek dafa recreate honge. VPS-only `host-nginx` file ki services par ye nahi lagta. Cloud Projects mein 3 threads PR bana rahe hain (gitleaks, LCP, e2e): merge ke baad local folder GitHub se sync karna hai.
 
