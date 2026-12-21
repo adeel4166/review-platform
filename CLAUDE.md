@@ -4,7 +4,7 @@ User se Roman Urdu mein baat karein. Jawab chhote rakhein.
 
 ## Abhi kya chal raha hai (har task ke baad update karein)
 
-- **21 Dec 2026 (PR, merge baqi): Lighthouse LCP fix.** LCP text h1 tha (image nahi); `app/loading.tsx` + `products/loading.tsx` + `products/[slug]/loading.tsx` ka Suspense React 19 mein 300ms throttle se reveal hota tha, Lantern ise JS ke baad ginta. Ye 3 loading files hatayin (find/shop/sellers/compare/bookmarks ko apna `PageSkeleton` loading diya), home par sirf feed Suspense mein. Local LCP ~4.0s → ~1.1s. Root loading.tsx wapas na lagayein.
+- **21 Dec 2026 (PR, merge baqi): Lighthouse LCP fix.** LCP text h1 tha (image nahi); `app/loading.tsx` + `products/loading.tsx` + `products/[slug]/loading.tsx` ka Suspense React 19 mein 300ms throttle se reveal hota tha, Lantern ise JS ke baad ginta. Ye 3 loading files hatayin (baqi har top-level route + review page ko apna `PageSkeleton` loading.tsx diya), home par sirf feed Suspense mein. Local LCP ~4.0s → ~1.1s. Root loading.tsx wapas na lagayein.
 
 - **21 Dec 2026 (pushed, deploy baqi): Bug report fixes** (`Downloads\Review Platform bug report.docx`): Price Finder default `dailyCredits` 500 → 30 (`store-search.ts`; DB mein saved setting ho to wahi chalti hai), login per-email 30/h (`RATE_LOGIN_EMAIL_PER_HOUR`), app Google login per-IP 60/h (`limitGoogleMobile`, `RATE_GOOGLE_MOBILE_PER_HOUR`), `mail-relay.ts` (sirf host log, password reset email, 3 fail ke baad event skip). Baqi (VPS/faisla): disk prune schedule + Docker log cap, Turnstile keys, domain email + SPF/DKIM/DMARC (devenum.com par MX/SPF/DMARC nahi), session 90 → 30 din.
 

@@ -3,7 +3,7 @@ import { Skeleton, SkeletonRegion } from "./Skeleton";
 /**
  * Generic page skeleton for route `loading.tsx` files. It used to be `app/loading.tsx`, but a root loading boundary wraps
  * every page, so `/`, `/products` and `/products/[slug]` streamed their heading late and failed the Lighthouse LCP gate.
- * Those three now render without a loading boundary; other data pages keep this skeleton through their own loading.tsx.
+ * Those three now render without a loading boundary; every other top-level route keeps this skeleton through its own loading.tsx.
  */
 export function PageSkeleton() {
   return (
