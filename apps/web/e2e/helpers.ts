@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { prisma } from "@rp/db";
 import Redis from "ioredis";
-import { expect, request as playwrightRequest, test, type Browser, type BrowserContext, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, request as playwrightRequest, test, type Browser, type BrowserContext, type APIRequestContext, type Page, type Response } from "@playwright/test";
 
 /**
  * The Ctrl+K palette was rebuilt as a live people/posts/products search ("Search Review Platform"). It no longer has the
@@ -12,9 +12,6 @@ import { expect, request as playwrightRequest, test, type Browser, type BrowserC
  * rewritten for the new design).
  */
 export const PALETTE_REDESIGN_REASON = "palette rebuilt as live search without combobox, focus trap, input label or guest search (see helpers.ts)";
-
-/** Held items keep case state PENDING, so the admin queue (state NEEDS_HUMAN) never lists them. Fix: PR #4. */
-export const HELD_QUEUE_REASON = "AI-held items are missing from the admin 'Waiting for you' queue (case state stays PENDING); fixed in PR #4";
 
 /**
  * Found while fixing CI: on a freshly loaded page, the first client navigation that only changes the query string
@@ -206,17 +203,25 @@ export async function submitReview(
   await page.goto(`/products/${review.slug ?? PRODUCT_SLUG}/review`);
   // The radio is visually hidden under its star icon (which takes the pointer), so it is clicked through the DOM.
   const star = page.getByRole("radio", { name: `${review.rating} star${review.rating === 1 ? "" : "s"}` });
-  await star.evaluate((el: HTMLInputElement) => el.click());
-  await expect(star).toBeChecked();
-  await page.getByLabel("Title").fill(review.title);
-  await page.getByLabel("Your review").fill(review.body);
-  if (review.photo) {
-    await page.locator("#photos").setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: ONE_PIXEL_PNG });
-  }
-  const [created] = await Promise.all([
-    page.waitForResponse((r) => r.request().method() === "POST" && /\/api\/products\/[^/]+\/reviews$/.test(new URL(r.url()).pathname)),
-    page.getByRole("button", { name: "Submit review" }).click(),
-  ]);
+  // On a cold page the first inputs can land before the form hydrates: the box looks checked but React never saw it and
+  // the form answers "Choose a rating". So fill and submit again until the POST goes out.
+  let created: Response | undefined;
+  await expect(async () => {
+    await star.evaluate((el: HTMLInputElement) => el.click());
+    await expect(star).toBeChecked();
+    await page.getByLabel("Title").fill(review.title);
+    await page.getByLabel("Your review").fill(review.body);
+    if (review.photo) {
+      await page.locator("#photos").setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: ONE_PIXEL_PNG });
+    }
+    const posted = page.waitForResponse((r) => r.request().method() === "POST" && /\/api\/products\/[^/]+\/reviews$/.test(new URL(r.url()).pathname), { timeout: 60_000 });
+    await page.getByRole("button", { name: "Submit review" }).click();
+    // Either the POST goes out (moderation can make it slow) or the form's own check stops it: only the latter is retried.
+    const outcome = await Promise.race([posted, page.getByText("Please fix the following before submitting:").waitFor({ timeout: 60_000 }).then(() => "invalid" as const)]);
+    if (outcome === "invalid") { posted.catch(() => undefined); throw new Error("form rejected the input before hydration; retrying"); }
+    created = outcome;
+  }).toPass({ timeout: 90_000 });
+  if (!created) throw new Error("review POST not sent");
   expect(created.status()).toBe(201);
   await expect(page.getByRole("heading", { name: "Thanks! Your review is pending moderation" })).toBeVisible();
   return ((await created.json()) as { id: string }).id;

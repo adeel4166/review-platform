@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser } from "@playwright/test";
-import { ADMIN_EMAIL, ADMIN_PASSWORD, HELD_QUEUE_REASON, UNSURE_BODY, cleanBody, createSellerViaUi, enrolTwoFactor, expectPublicReview, newVerifiedUser, seedProduct, signedInContext, submitReview, uniqueTag, LOGOTYPE } from "./helpers";
+import { ADMIN_EMAIL, ADMIN_PASSWORD, UNSURE_BODY, cleanBody, createSellerViaUi, enrolTwoFactor, expectPublicReview, newVerifiedUser, seedProduct, signedInContext, submitReview, uniqueTag, LOGOTYPE } from "./helpers";
 
 // M3b-07: seller reply composer, 'pending moderation' state, admin queue entry, public display.
 // Setup: the owner enrols 2FA, claims the seeded product (SELLER + PRODUCT scope claims), and an admin approves both claims.
@@ -22,11 +22,12 @@ async function approveClaims(browser: Browser, baseURL: string | undefined, sell
 
 test.describe("seller replies (M3b-07)", () => {
   test("E2E-REPLY-1 submit a reply, see it pending, approve in the admin queue, see it public", async ({ browser, baseURL }) => {
-    test.fixme(true, HELD_QUEUE_REASON);
+    test.setTimeout(240_000); // long journey: review, seller setup, two claims, reply moderation
     const tag = uniqueTag();
     const sellerName = `Reply Shop ${tag}`;
     const reviewer = await newVerifiedUser(browser, baseURL);
     const title = `Reply target ${tag}`;
+    const replyBody = `${UNSURE_BODY} Ref ${tag}.`; // unique, so the queue card is found even with other held items
     const slug = await seedProduct(); // own product: no PRODUCT_BURST hold, and the claim is never contested
     await submitReview(reviewer.page, { rating: 4, title, body: cleanBody(), slug });
     await expectPublicReview(reviewer.page, title, slug);
@@ -54,7 +55,7 @@ test.describe("seller replies (M3b-07)", () => {
     await card.getByRole("button", { name: "Post reply" }).click();
     await expect(card.getByTestId("seller-reply-box").getByRole("alert")).toContainText("Write a reply first.");
     // Wording that the mock moderation provider sends to a human, so it lands in the admin queue.
-    await card.getByLabel("Your reply").fill(UNSURE_BODY);
+    await card.getByLabel("Your reply").fill(replyBody);
     await card.getByRole("button", { name: "Post reply" }).click();
     await expect(card.getByTestId("reply-status")).toHaveText("Pending moderation");
     await expect(card.getByText("Your reply is pending moderation.")).toBeVisible();
@@ -70,21 +71,24 @@ test.describe("seller replies (M3b-07)", () => {
     const admin = await adminCtx.newPage();
     await admin.goto("/admin/moderation");
     await admin.getByRole("button", { name: "Seller replies" }).click();
-    const item = admin.getByRole("listitem").filter({ hasText: UNSURE_BODY.slice(0, 30) });
+    // Held reviews (same mock UNSURE wording) also sit in the queue, so match the reply card by its label and tag.
+    const item = admin.getByRole("listitem")
+      .filter({ has: admin.getByRole("button", { name: /^Seller reply to a review/ }) })
+      .filter({ hasText: `Ref ${tag}` });
     await expect(async () => {
       await admin.getByRole("button", { name: "Reviews", exact: true }).click();
       await admin.getByRole("button", { name: "Seller replies" }).click();
       await expect(item).toBeVisible({ timeout: 3_000 });
     }).toPass({ timeout: 90_000, intervals: [2_000, 3_000, 5_000] });
-    await item.getByRole("button", { name: /^Review case/ }).click();
-    await expect(admin.getByTestId("mod-reply-body")).toHaveText(UNSURE_BODY);
+    await item.getByRole("button", { name: /Review case/ }).click();
+    await expect(admin.getByTestId("mod-reply-body")).toHaveText(replyBody);
     await admin.getByRole("button", { name: "Approve", exact: true }).click();
     await expect(admin.getByText("Case approved.")).toBeVisible();
 
     // Public display after approval.
     await expect(async () => {
       await ap.goto(`/products/${slug}`);
-      await expect(ap.getByTestId("public-reply").filter({ hasText: UNSURE_BODY })).toBeVisible({ timeout: 3_000 });
+      await expect(ap.getByTestId("public-reply").filter({ hasText: replyBody })).toBeVisible({ timeout: 3_000 });
     }).toPass({ timeout: 60_000, intervals: [2_000, 3_000] });
     await expect(ap.getByTestId("public-reply")).toContainText(`Reply from ${sellerName}`);
     for (const scheme of ["light", "dark"] as const) {

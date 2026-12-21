@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { prisma } from "@rp/db";
 import {
-  HELD_QUEUE_REASON,
   ADMIN_EMAIL,
   ADMIN_PASSWORD,
   cleanBody,
@@ -28,7 +27,7 @@ async function openCaseInQueue(admin: import("@playwright/test").Page, title: st
     await admin.reload();
     await expect(item).toBeVisible({ timeout: 3_000 });
   }).toPass({ timeout: 90_000, intervals: [2_000, 3_000, 5_000] });
-  await item.getByRole("button", { name: "Review case" }).click();
+  await item.getByRole("button", { name: /Review case/ }).click();
   return item;
 }
 
@@ -45,9 +44,7 @@ test.describe("review moderation flow", () => {
   });
 
   test("E2E-MOD-002 unsure review waits for a human and is published after admin approval", async ({ browser, baseURL }) => {
-    // Known bug: a review the worker holds (T4) keeps case state PENDING, but the queue's "Waiting for you" view lists only
-    // NEEDS_HUMAN, so the held review never shows there. See e2e/QUARANTINE.md.
-    test.fixme(true, HELD_QUEUE_REASON);
+    test.setTimeout(240_000); // slow path: AI hold + queue polling + publish
     const slug = await seedProduct();
     const title = `E2E needs-human ${uniqueTag()}`;
     const { context: author } = await newSignedInUser(browser, baseURL);
@@ -56,7 +53,7 @@ test.describe("review moderation flow", () => {
     const adminCtx = await signedInContext(browser, baseURL, ADMIN_EMAIL, ADMIN_PASSWORD);
     const admin = await adminCtx.newPage();
     const item = await openCaseInQueue(admin, title);
-    await admin.getByLabel("Reason", { exact: true }).fill("Checked: a fair opinion, not a violation");
+    await admin.getByLabel(/reason/i).fill("Checked: a fair opinion, not a violation");
     await admin.getByRole("button", { name: "Approve", exact: true }).click();
     await expect(item).toBeHidden();
 
@@ -84,9 +81,7 @@ test.describe("review moderation flow", () => {
   });
 
   test("E2E-MOD-004 admin rejection of an unsure review keeps it hidden", async ({ browser, baseURL }) => {
-    // Known bug: a review the worker holds (T4) keeps case state PENDING, but the queue's "Waiting for you" view lists only
-    // NEEDS_HUMAN, so the held review never shows there. See e2e/QUARANTINE.md.
-    test.fixme(true, HELD_QUEUE_REASON);
+    test.setTimeout(240_000); // slow path: AI hold + queue polling + publish
     const slug = await seedProduct();
     const title = `E2E admin-reject ${uniqueTag()}`;
     const { context: author } = await newSignedInUser(browser, baseURL);
@@ -95,7 +90,7 @@ test.describe("review moderation flow", () => {
     const adminCtx = await signedInContext(browser, baseURL, ADMIN_EMAIL, ADMIN_PASSWORD);
     const admin = await adminCtx.newPage();
     const item = await openCaseInQueue(admin, title);
-    await admin.getByLabel("Reason", { exact: true }).fill("Unverified accusation against the seller");
+    await admin.getByLabel(/reason/i).fill("Unverified accusation against the seller");
     await admin.getByRole("button", { name: "Reject", exact: true }).click();
     await expect(item).toBeHidden();
 
