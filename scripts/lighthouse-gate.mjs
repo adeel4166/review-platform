@@ -32,6 +32,7 @@ for (const [i, r] of routes.entries()) {
   console.log(`   fcp=${Math.round(lhr.audits["first-contentful-paint"].numericValue)} lcp-element="${(lcpNode?.nodeLabel ?? "?").replace(/\s+/g, " ")}" (${lcpNode?.selector ?? "?"}) ${parts.join(" ")} blocking=[${blocking.join(", ")}]`);
   const m = lhr.audits.metrics?.details?.items?.[0] ?? {};
   const reqs = net.filter((n) => n.networkRequestTime != null).map((n) => `${n.url.split("/").pop().slice(0, 28)}(${n.resourceType},${Math.round(n.networkRequestTime)}-${Math.round(n.networkEndTime)})`);
+  if (i === 0) console.log(`   lighthouse=${lhr.lighthouseVersion} browser=${lhr.environment?.hostUserAgent ?? "?"}`);
   console.log(`   observed fcp=${Math.round(m.observedFirstContentfulPaint ?? -1)} lcp=${Math.round(m.observedLargestContentfulPaint ?? -1)} navStart=${Math.round(m.observedNavigationStart ?? 0)} requests: ${reqs.join(" ")}`);
 }
 // INP: Lighthouse lab runs cannot measure it. Use the Playwright interaction timing in e2e (web-vitals) or field data (CrUX/RUM).
