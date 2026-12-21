@@ -104,12 +104,13 @@ export function HeaderAuth() {
     <>
       <Link
         href="/account/notifications"
-        aria-label={unread > 0 ? t("notif.bellUnread", { label: t("notif.h1"), count: unread }) : t("notif.h1")}
         className="liquid relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-text transition-colors hover:bg-surface hover:text-link motion-reduce:transition-none md:h-11 md:w-11 md:bg-surface md:text-text-muted md:shadow-xs md:hover:bg-primary-subtle"
       >
+        {/* Name from content, not aria-label: the visible count badge then never mismatches the label (axe label-content-name-mismatch). */}
+        <span className="sr-only">{unread > 0 ? t("notif.bellUnread", { label: t("notif.h1"), count: unread }) : t("notif.h1")}</span>
         <Bell aria-hidden="true" className="h-6 w-6 md:h-5 md:w-5" strokeWidth={1.6} />
         {unread > 0 && (
-          <span className="absolute end-0.5 top-0.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#f9197f] px-1 text-[10px] font-bold leading-none tabular-nums text-white ring-2 ring-bg md:-end-0.5 md:-top-0.5">
+          <span aria-hidden="true" className="absolute end-0.5 top-0.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#f9197f] px-1 text-[10px] font-bold leading-none tabular-nums text-white ring-2 ring-bg md:-end-0.5 md:-top-0.5">
             {unread > 9 ? "9+" : unread}
           </span>
         )}
