@@ -28,9 +28,21 @@ export async function handleNotificationRequested(db: any, ports: NotificationPo
   else if (p.targetType === "USER" && type === "NEW_FOLLOWER" && p.targetId) recipientId = (await db.user.findFirst({ where: { id: p.targetId, status: "ACTIVE" }, select: { id: true } }))?.id ?? null;
   if (!recipientId) return "SKIPPED";
   const isUser = p.targetType === "USER";
-  // NEW_FOLLOWER: the web app writes the in-app row itself when the follow is created (server/social.ts, with the follower's
-  // name and the block check). A second row here showed every follow twice, so this path only sends the (daily grouped) e-mail.
-  const via: NotificationPorts = type === "NEW_FOLLOWER" ? { ...ports, insertInApp: async () => true } : ports;
+  // NEW_FOLLOWER: the web app writes the in-app row right after the follow (server/social.ts notifyUser, group key
+  // `follow:<actor>`). Writing the same key here keeps one row (a second key showed every follow twice) and still covers a
+  // failed web write. Always "inserted", so the (daily grouped) e-mail goes out whichever side wrote the row.
+  const actorId = p.actorId;
+  const via: NotificationPorts = type !== "NEW_FOLLOWER" ? ports : {
+    ...ports,
+    async insertInApp(row) {
+      if (!actorId) return true;
+      const blocked = await db.userBlock.findFirst({ where: { OR: [{ blockerId: recipientId, blockedId: actorId }, { blockerId: actorId, blockedId: recipientId }] }, select: { blockerId: true } });
+      if (blocked) return true;
+      const actor = await db.user.findUnique({ where: { id: actorId }, select: { handle: true, displayName: true } });
+      await ports.insertInApp({ ...row, entityType: "User", entityId: actorId, groupKey: `follow:${actorId}`, data: actor ? { actorHandle: actor.handle, actorName: actor.displayName } : null });
+      return true;
+    },
+  };
   const r = await dispatch(via, { eventId, type, recipientId, actorId: isUser ? p.actorId ?? null : undefined, entityType: isUser ? "User" : p.targetType === "REVIEW" ? "Review" : "SellerReply", entityId: p.targetId ?? undefined, at: clock.now() });
   return r.duplicate ? "DUPLICATE" : "DELIVERED";
 }

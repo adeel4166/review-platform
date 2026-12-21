@@ -75,6 +75,8 @@ test.describe("M4 votes, edit, report, verified filter", () => {
 
   test("E2E-M4-003 verified share and the Verified-only switch are URL-synced", async ({ page }) => {
     test.fixme(true, QUERY_NAV_REASON);
+    // When re-enabling: seedRatedProduct has no verified review (that needs a purchase proof row), so seed one and
+    // assert at least one "Verified purchase" badge after filtering.
     await page.goto(`/products/${await seedRatedProduct()}`); // two published reviews, one verified
     // The streamed section briefly exists twice (hidden Suspense copy + live), so only the visible one is checked.
     await expect(page.getByTestId("verified-share").filter({ visible: true })).toContainText(/\d+ of \d+ reviews verified/);

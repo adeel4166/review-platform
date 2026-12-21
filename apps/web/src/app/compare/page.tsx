@@ -109,7 +109,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
               <AiAdvice items={live.flatMap((i) => (facts.has(i.id) ? [{ id: i.id, name: i.name ?? "", specs: i.specs ?? null, facts: facts.get(i.id)! }] : []))} />
             </Suspense>
           )}
-          {live.length >= 2 && <p className="mt-3"><Link href={diffHref} className="apx-btn-soft inline-flex h-9 items-center rounded-full px-4 text-sm font-semibold" aria-current={diffOnly ? "true" : undefined}>{diffOnly ? t("compare.showAll") : t("compare.diffOnly")}</Link></p>}
+          {live.length >= 2 && <p className="mt-3"><Link href={diffHref} className="apx-btn-soft inline-flex h-9 items-center rounded-full px-4 text-sm font-semibold">{diffOnly ? t("compare.showAll") : t("compare.diffOnly")}</Link></p>}
           {/* Desktop / tablet: real table; header row sticks under the site header while the page scrolls. */}
           <div className="mt-4 hidden rounded-lg bg-surface shadow-sm md:block">
             <table className="w-full text-left">
