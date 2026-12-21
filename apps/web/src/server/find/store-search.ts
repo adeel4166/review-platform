@@ -114,7 +114,8 @@ export function parseWalmart(body: unknown): StoreItem[] {
 }
 
 export const settingsInput = z.object({ enabled: z.boolean(), dailyCredits: z.number().int().min(0).max(100_000) }).strict();
-const DEFAULTS = { enabled: true, dailyCredits: 500 };
+// ScraperAPI Free plan: 1000 credits a month, 5 per call. 30 a day keeps a month inside the plan; admins raise it in /admin/store-search.
+const DEFAULTS = { enabled: true, dailyCredits: 30 };
 
 export async function getStoreSettings(db: Db) {
   const row = await db.siteSetting.findUnique({ where: { key: SETTING } });

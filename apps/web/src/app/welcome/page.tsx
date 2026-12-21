@@ -2,6 +2,7 @@ import { db } from "@/server/db";
 import { getT } from "@/i18n/server";
 import { getOnboarding } from "@/server/onboarding";
 import { pageUser } from "@/server/page-auth";
+import { safeWelcomeNext } from "@/lib/callback-url";
 import { ProfileAvatarUploader, ProfileCoverBanner } from "@/components/profile/ProfileMediaControls";
 import { WelcomeForm } from "@/components/auth/WelcomeForm";
 
@@ -16,8 +17,8 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
   const t = await getT();
   const u = await pageUser("/welcome");
   const o = await getOnboarding(db, u.id);
-  const raw = (await searchParams).next ?? "/";
-  const next = raw.startsWith("/") && !raw.startsWith("//") && !raw.startsWith("/welcome") ? raw : "/";
+  // Open-redirect guard: `/\evil.com` passed the old startsWith("/") check and the form then did window.location.replace(next).
+  const next = safeWelcomeNext((await searchParams).next);
   return (
     <main className="mx-auto max-w-[560px] px-4 py-6 md:py-10">
       <h1 className="text-2xl font-bold tracking-tight text-text">{t("welcome.title")}</h1>

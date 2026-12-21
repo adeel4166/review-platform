@@ -4,6 +4,10 @@ User se Roman Urdu mein baat karein. Jawab chhote rakhein.
 
 ## Abhi kya chal raha hai (har task ke baad update karein)
 
+- **21 Dec 2026 (pushed, deploy baqi): Bug report fixes** (`Downloads\Review Platform bug report.docx`): Price Finder default `dailyCredits` 500 → 30 (`store-search.ts`; DB mein saved setting ho to wahi chalti hai), login per-email 30/h (`RATE_LOGIN_EMAIL_PER_HOUR`), app Google login per-IP 60/h (`limitGoogleMobile`, `RATE_GOOGLE_MOBILE_PER_HOUR`), `mail-relay.ts` (sirf host log, password reset email, 3 fail ke baad event skip). Baqi (VPS/faisla): disk prune schedule + Docker log cap, Turnstile keys, domain email + SPF/DKIM/DMARC (devenum.com par MX/SPF/DMARC nahi), session 90 → 30 din.
+
+- **21 Dec 2026 (pushed, deploy baqi): Security audit** report `docs/security/audit-2026-12-21.md`. Fixed: `/admin` pages ab verified 2FA maangte hain (`page-auth.ts` → 2FA setup), seller/billing admin bypass sirf `isVerifiedAdmin` (`server/verified-staff.ts`; seller pages actor mein `twoFactor`), `/welcome?next=` open redirect (`safeWelcomeNext`), login per-IP 100/h (`RATE_LOGIN_IP_PER_HOUR`), profile photo bytes check + upload limit, Google JWKS refetch 1/min, `readOptionalJson`. Faisla baqi: posts/comments par verified email ya Turnstile on, review-request unsubscribe (migration), app release keystore.
+
 - **21 Dec 2026 (pushed, deploy baqi): App ke liye naye GET APIs:** /api/find/item (Amazon/Walmart item + verdict + Walmart offers), /api/find/compare (picks, Our pick, AI mashwara), /api/sellers/[id]/overview (checklist, attention, latest reviews). Sab additive, 	wo-factor-gate.test PUBLIC list mein find/* add.
 
 - **21 Dec 2026 (push baqi): Mobile admin console ke liye naye additive GETs** `/api/admin/{dashboard,users,users/[id],sellers,sellers/[id],products,categories,announcements,reports,fraud,billing,enforcement,team}` (`admin-authz.test` matrix mein add; tsc pass; shapes `docs/api-mobile.md`). Web behaviour nahi badla.

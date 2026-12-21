@@ -107,6 +107,12 @@ export const rateLimitEnvSchema = z.object({
   RATE_LIMIT_ENABLED: z.enum(["true", "false"]).default("true").transform((v) => v === "true"),
   RATE_LOGIN_PER_MIN: int(5),
   RATE_LOGIN_PER_HOUR: int(20),
+  /** Sign-in attempts per client IP across ALL emails (password spraying / credential stuffing from one address). */
+  RATE_LOGIN_IP_PER_HOUR: int(100),
+  /** Sign-in attempts for ONE email across all IPs (slow guessing spread over many addresses). */
+  RATE_LOGIN_EMAIL_PER_HOUR: int(30),
+  /** App Google sign-in callbacks per client IP (each costs a Google key lookup and DB work). */
+  RATE_GOOGLE_MOBILE_PER_HOUR: int(60),
   RATE_REGISTER_PER_HOUR: int(5),
   RATE_REVIEW_USER_PER_HOUR: int(10),
   RATE_REVIEW_USER_PER_DAY: int(30),

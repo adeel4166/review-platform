@@ -3,6 +3,7 @@ import type { SellerMemberRole } from "@rp/core";
 import type { Db } from "./db";
 import { requireSellerPermission } from "./sellers";
 import type { Actor } from "./session";
+import { isVerifiedAdmin } from "./verified-staff";
 
 /**
  * Read models for the seller pages. Everything the UI shows about verification (badge, domain, status) is derived here, on the
@@ -57,7 +58,7 @@ export async function listSellerClaims(db: Pick<Db, "user" | "sellerMember" | "e
 export async function getSellerDashboard(db: Db, actor: Actor, sellerId: string) {
   const seller = await db.seller.findUnique({ where: { id: sellerId }, select: { id: true, slug: true, name: true, status: true, verifiedDomain: true, verifiedAt: true, closedAt: true } });
   const me = await db.sellerMember.findUnique({ where: { sellerId_userId: { sellerId, userId: actor.id } }, select: { role: true } });
-  const staff = actor.role === "admin" || actor.role === "super_admin";
+  const staff = isVerifiedAdmin(actor); // m3b-spec 2.9: no staff bypass without a verified second factor
   if (!seller || seller.closedAt || (!me && !staff)) return null; // non-members cannot tell whether the seller exists
   const role = (me?.role as SellerMemberRole | undefined) ?? null;
   const canManage = role === "OWNER" || role === "MANAGER";

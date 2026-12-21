@@ -40,7 +40,7 @@ export default async function SellerDashboardPage({
   const sp = await searchParams;
   const s = await auth();
   if (!s?.user?.id) redirect(`/login?callbackUrl=${encodeURIComponent(`/seller/${id}`)}`);
-  const d = await getSellerDashboard(db, { id: s.user.id, role: s.user.role }, id);
+  const d = await getSellerDashboard(db, { id: s.user.id, role: s.user.role, twoFactor: s.user.twoFactor }, id);
   if (!d) notFound();
   // The Seller Hub is for paying businesses: no active subscription -> Billing.
 
@@ -52,7 +52,7 @@ export default async function SellerDashboardPage({
   const resolver = getImageResolver();
 
   const hub = await loadSellerHubData(db, seller.id, resolver);
-  const actor = { id: s.user.id, role: s.user.role };
+  const actor = { id: s.user.id, role: s.user.role, twoFactor: s.user.twoFactor };
   const isPro = await sellerHasAccess(db, actor, seller.id);
   const { reviews: brandReviews, starCounts, amazonImport } = hub;
   const totalClicks = hub.kpis.clicks;
@@ -69,7 +69,7 @@ export default async function SellerDashboardPage({
   return (
     <main className="mx-auto max-w-[1220px] px-4 py-6 md:px-6 md:py-8">
       <div className="min-w-0 space-y-6">
-          <h1 className="text-2xl font-bold tracking-tight text-text">{heading}</h1>
+          <h1 className="text-[1.75rem] font-bold tracking-tight text-text">{heading}</h1>
           {view === "overview" && (
             <>
               {facts && <SetupChecklist sellerId={seller.id} facts={facts} canManage={d.canManage} />}
@@ -81,28 +81,28 @@ export default async function SellerDashboardPage({
                     <Package aria-hidden="true" className="h-3.5 w-3.5 text-link" />
                     {t("pages.sellerHub.listed")}
                   </p>
-                  <p className="mt-2 text-2xl font-bold tabular-nums text-text">{products.length}</p>
+                  <p className="mt-2 text-[2rem] font-bold leading-tight tabular-nums text-text">{products.length}</p>
                 </div>
                 <div className="rounded-lg bg-surface p-4 shadow-sm">
                   <p className="flex items-center gap-1.5 text-xs font-medium text-text-muted">
                     <MousePointerClick aria-hidden="true" className="h-3.5 w-3.5 text-link" />
                     {t("pages.sellerHub.clicks")}
                   </p>
-                  <p className="mt-2 text-2xl font-bold tabular-nums text-text">{totalClicks}</p>
+                  <p className="mt-2 text-[2rem] font-bold leading-tight tabular-nums text-text">{totalClicks}</p>
                 </div>
                 <div className="rounded-lg bg-surface p-4 shadow-sm">
                   <p className="flex items-center gap-1.5 text-xs font-medium text-text-muted">
                     <Star aria-hidden="true" className="h-3.5 w-3.5 text-star" />
                     {t("pages.analytics.avgRating")}
                   </p>
-                  <p className="mt-2 text-2xl font-bold tabular-nums text-text">{avgRating > 0 ? avgRating.toFixed(1) : "—"}</p>
+                  <p className="mt-2 text-[2rem] font-bold leading-tight tabular-nums text-text">{avgRating > 0 ? avgRating.toFixed(1) : "—"}</p>
                 </div>
                 <div className="rounded-lg bg-surface p-4 shadow-sm">
                   <p className="flex items-center gap-1.5 text-xs font-medium text-text-muted">
                     <BadgeCheck aria-hidden="true" className="h-3.5 w-3.5 text-success" />
                     {t("pages.sellerHub.totalReviews")}
                   </p>
-                  <p className="mt-2 text-2xl font-bold tabular-nums text-text">{totalReviews}</p>
+                  <p className="mt-2 text-[2rem] font-bold leading-tight tabular-nums text-text">{totalReviews}</p>
                 </div>
               </section>
 

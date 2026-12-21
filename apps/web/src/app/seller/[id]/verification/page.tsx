@@ -19,7 +19,7 @@ export default async function SellerVerificationPage({ params }: { params: Promi
   const { id } = await params;
   const s = await auth();
   if (!s?.user?.id) redirect(`/login?callbackUrl=${encodeURIComponent(`/seller/${id}/verification`)}`);
-  const d = await getSellerDashboard(db, { id: s.user.id, role: s.user.role }, id);
+  const d = await getSellerDashboard(db, { id: s.user.id, role: s.user.role, twoFactor: s.user.twoFactor }, id);
   if (!d || !d.canManage) notFound();
 
   const navItem = (active: boolean) =>

@@ -52,14 +52,14 @@ export default async function WriteReviewPage({ params, searchParams }: { params
           <p className="mt-2 text-sm text-text-muted">{t("form.lead")}</p>
           <div className="mt-6">
             {blocked ? (
-              <p role="status" className="rounded-2xl border border-border bg-surface p-6 shadow-sm">
+              <p role="status" className="rounded-[26px] bg-surface shadow-sm p-6">
                 {blocked === "insider" ? t("product.insiderNote") : t("form.error.already_reviewed")}{" "}
                 <Link className="font-semibold text-link hover:underline" href={blocked === "already" ? `${href}#your-review` : href}>{t("form.pending.back", { product: product.name })}</Link>
               </p>
             ) : viewerId ? (
               <ReviewForm productId={product.id} productName={product.name} productHref={href} inviteToken={inviteToken} captchaSiteKey={turnstileSiteKey()} />
             ) : (
-              <div role="status" className="rounded-2xl border border-border bg-surface p-8 text-center shadow-sm">
+              <div role="status" className="rounded-[26px] bg-surface shadow-sm p-8 text-center">
                 <p className="text-text">{t("form.signin.required")}</p>
                 <Link className="apx-btn apx-btn-pill mt-4 inline-flex min-h-11 items-center px-6" href={signInHref}>{t("form.signin.link")}</Link>
               </div>
@@ -68,7 +68,7 @@ export default async function WriteReviewPage({ params, searchParams }: { params
         </div>
 
         <aside aria-label={t("form.aside")} className="space-y-4 lg:sticky lg:top-24">
-          <Link href={href} className="flex items-center gap-4 rounded-2xl border border-border bg-surface p-4 shadow-sm transition-colors hover:border-primary">
+          <Link href={href} className="flex items-center gap-4 rounded-[26px] bg-surface shadow-sm p-4 transition-colors hover:border-primary">
             <span className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-bg">
               {product.primaryImage
                 ? <img src={product.primaryImage.url} alt="" className="h-full w-full object-contain" />
@@ -82,7 +82,7 @@ export default async function WriteReviewPage({ params, searchParams }: { params
               </span>
             </span>
           </Link>
-          <section className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+          <section className="rounded-[26px] bg-surface shadow-sm p-5">
             <h2 className="flex items-center gap-2 text-sm font-bold text-text"><Lightbulb aria-hidden="true" className="h-4 w-4 text-link" strokeWidth={2} />{t("form.tips.title")}</h2>
             <ul className="mt-3 space-y-2.5 text-sm text-text-muted">
               {(["form.tips.1", "form.tips.2", "form.tips.3", "form.tips.4"] as const).map((k) => (

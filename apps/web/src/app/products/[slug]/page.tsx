@@ -8,6 +8,7 @@ import { getProduct } from "@/server/products";
 import { listPublishedReviews } from "@/server/reviews";
 import { listQuestions } from "@/server/product-qa";
 import { BuyBar } from "@/components/ui/BuyBar";
+import { VerdictDial } from "@/components/ui/VerdictDial";
 import { ProductQA } from "@/components/ProductQA";
 import { getStorage } from "@/server/storage";
 import { HttpError } from "@/server/http";
@@ -135,7 +136,9 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const verifiedCount = product.verifiedRatingCount ?? 0;
   const hasVerified = verifiedCount > 0 && product.verifiedRatingAverage != null;
   const buyUrl = storeMeta?.purchaseUrl ? `/api/products/${product.id}/go` : null;
-  const accordion = "group rounded-lg bg-surface shadow-sm [&_summary::-webkit-details-marker]:hidden";
+  const stripScore = product.external?.insight?.score ?? null;
+  const stripSub = product.external?.rating != null ? `${product.external.rating.toFixed(1)} · ${(product.external.ratingCount ?? 0).toLocaleString("en-US")} ${product.external.source}` : product.ratingCount > 0 ? `${avg.toFixed(1)} · ${t("products.reviews", { count: product.reviewCount })}` : null;
+  const accordion = "group rounded-[26px] bg-surface shadow-sm [&_summary::-webkit-details-marker]:hidden";
   const summaryCls = "flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-5 text-[0.95rem] font-bold text-text";
   // schema.org Product for search results. Google's review-snippet rules: only real, moderated reviews, and never reviews given in
   // exchange for something (even disclosed ones are left out of the markup); the aggregate is the moderated published average.
@@ -176,7 +179,16 @@ export default async function ProductPage({ params, searchParams }: Props) {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-12">
         <div className="min-w-0">
-          <ProductGallery name={product.name} images={product.gallery.length > 0 ? product.gallery : product.primaryImage ? [product.primaryImage] : []} transitionName={`product-img-${product.id}`} />
+          <ProductGallery name={product.name} images={product.gallery.length > 0 ? product.gallery : product.primaryImage ? [product.primaryImage] : []} transitionName={`product-img-${product.id}`} overlay={stripScore !== null || buyUrl ? (
+            <>
+              {stripScore !== null && <VerdictDial score={stripScore} className="h-12 w-12 text-[0.9rem]" />}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-bold sm:text-base">{product.name}</span>
+                {stripSub && <span className="block truncate text-xs text-white/75">{stripSub}</span>}
+              </span>
+              {buyUrl && <a href={buyUrl} target="_blank" rel="noopener noreferrer sponsored" className="hidden h-10 shrink-0 items-center rounded-full bg-white px-5 text-sm font-bold text-[#101828] lg:inline-flex">{t("pages.product.buyOn", { store: storeMeta?.storePlatform || t("pages.product.store") })}</a>}
+            </>
+          ) : undefined} />
         </div>
 
         {/* Buy box */}
@@ -231,7 +243,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
 
           {buyUrl && <BuyBar href={buyUrl} title={product.name} label={t("pages.product.buyOn", { store: storeMeta?.storePlatform || t("pages.product.store") })} />}
 
-          <ul className="mt-6 grid gap-3 rounded-lg bg-surface p-4 text-sm shadow-sm">
+          <ul className="mt-6 grid gap-3 rounded-[26px] bg-surface p-5 text-sm shadow-sm">
             <li className="flex items-center gap-3">
               <span className="apx-tile apx-tile-green h-10 w-10 rounded-[10px]"><BadgeCheck aria-hidden="true" className="h-5 w-5" strokeWidth={1.8} /></span>
               <span><span className="font-semibold text-text">{verifiedCount > 0 ? t(verifiedCount === 1 ? "pages.product.verifiedRatingsOne" : "pages.product.verifiedRatingsMany", { count: verifiedCount }) : t("pages.product.verifiedBadges")}</span><span className="block text-text-muted">{t("pages.product.receiptsChecked")}</span></span>

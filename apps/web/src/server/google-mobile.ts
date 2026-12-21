@@ -15,16 +15,22 @@ type Fetch = (url: string) => Promise<{ ok: boolean; json(): Promise<unknown> }>
 
 export type GoogleTokenDeps = { audiences: string[]; fetchFn?: Fetch; nowMs?: () => number };
 
-let cache: { keys: Jwk[]; until: number } | null = null;
+let cache: { keys: Jwk[]; until: number; fetchedAt: number } | null = null;
 /** Test hook. */
 export const resetGoogleKeyCache = () => { cache = null; };
 
+/**
+ * An unknown `kid` forces a refetch (Google rotates its keys), but at most once a minute: otherwise every forged token with a random kid
+ * (the google-mobile sign-in is unauthenticated) would make this server call Google's JWKS endpoint again.
+ */
+export const FORCED_REFETCH_MS = 60_000;
+
 async function keys(fetchFn: Fetch, now: number, force: boolean): Promise<Jwk[]> {
-  if (!force && cache && cache.until > now) return cache.keys;
+  if (cache && cache.until > now && (!force || now - cache.fetchedAt < FORCED_REFETCH_MS)) return cache.keys;
   const res = await fetchFn(JWKS_URL);
   if (!res.ok) throw new Error("google jwks unavailable");
   const body = (await res.json()) as { keys?: Jwk[] };
-  cache = { keys: Array.isArray(body.keys) ? body.keys : [], until: now + 60 * 60_000 };
+  cache = { keys: Array.isArray(body.keys) ? body.keys : [], until: now + 60 * 60_000, fetchedAt: now };
   return cache.keys;
 }
 

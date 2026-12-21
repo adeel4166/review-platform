@@ -19,7 +19,7 @@ export default async function SellerAnalyticsPage({ params }: { params: Promise<
   const { id } = await params;
   const s = await auth();
   if (!s?.user?.id) redirect(`/login?callbackUrl=${encodeURIComponent(`/seller/${id}/analytics`)}`);
-  const full = await loadSellerAnalytics(db, { id: s.user.id, role: s.user.role }, id);
+  const full = await loadSellerAnalytics(db, { id: s.user.id, role: s.user.role, twoFactor: s.user.twoFactor }, id);
   if (!full) notFound();
   const { plan, planUntil, ...a } = full;
   const d = { seller: full.seller };

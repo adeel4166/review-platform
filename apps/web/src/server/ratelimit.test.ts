@@ -54,6 +54,35 @@ describe("429 + Retry-After after the configured threshold", () => {
     }
     expect(ok).toBe(20);
   });
+  it("login: one IP spraying many emails hits the per-IP hourly cap; other IPs unaffected", async () => {
+    configureRateLimit(new FakeRateLimitRedis(), { RATE_LIMIT_ENABLED: true, RATE_LOGIN_IP_PER_HOUR: 3 });
+    const r: number[] = [];
+    for (const u of ["a", "b", "c", "d"]) r.push((await authPost(loginReq(`${u}@x.io`))).status);
+    expect(r).toEqual([200, 200, 200, 429]);
+    expect((await authPost(loginReq("e@x.io", "198.51.100.1"))).status).toBe(200);
+  });
+  it("login: one email guessed from many IPs hits the per-email hourly cap; other emails unaffected", async () => {
+    configureRateLimit(new FakeRateLimitRedis(), { RATE_LIMIT_ENABLED: true, RATE_LOGIN_EMAIL_PER_HOUR: 3 });
+    const r: number[] = [];
+    for (const ip of ["198.51.100.1", "198.51.100.2", "198.51.100.3", "198.51.100.4"]) r.push((await authPost(loginReq("victim@x.io", ip))).status);
+    expect(r).toEqual([200, 200, 200, 429]);
+    expect((await authPost(loginReq("other@x.io", "198.51.100.5"))).status).toBe(200);
+  });
+  it("app Google sign-in: per-IP hourly cap; other IPs and the credentials callback unaffected", async () => {
+    configureRateLimit(new FakeRateLimitRedis(), { RATE_LIMIT_ENABLED: true, RATE_GOOGLE_MOBILE_PER_HOUR: 2 });
+    const google = (ip: string) => mk("http://t/api/auth/callback/google-mobile", "POST", new URLSearchParams({ idToken: "t" }), { "x-forwarded-for": ip, "content-type": "application/x-www-form-urlencoded" });
+    const r: number[] = [];
+    for (let i = 0; i < 3; i++) r.push((await authPost(google("203.0.113.7"))).status);
+    expect(r).toEqual([200, 200, 429]);
+    expect((await authPost(google("198.51.100.9"))).status).toBe(200);
+    expect((await authPost(loginReq("a@x.io", "203.0.113.7"))).status).toBe(200);
+  });
+  it("login: no per-IP bucket when the client IP is unknown (no shared global cap)", async () => {
+    configureRateLimit(new FakeRateLimitRedis(), { RATE_LIMIT_ENABLED: true, RATE_LOGIN_IP_PER_HOUR: 1, TRUSTED_PROXY_HOPS: 0 });
+    const r: number[] = [];
+    for (const u of ["a", "b", "c"]) r.push((await authPost(loginReq(`${u}@x.io`))).status);
+    expect(r).toEqual([200, 200, 200]);
+  });
   it("register: 5/h per IP", async () => {
     const body = { email: "n@x.io", handle: "nn", displayName: "N", password: "correct horse battery", acceptTerms: true };
     const r = await burst(6, () => register(jsonReq("POST", body)));

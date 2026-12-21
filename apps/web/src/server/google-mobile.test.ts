@@ -1,6 +1,6 @@
 import { generateKeyPairSync, createSign } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { googleMobileAudiences, resetGoogleKeyCache, verifyGoogleIdToken } from "./google-mobile";
+import { FORCED_REFETCH_MS, googleMobileAudiences, resetGoogleKeyCache, verifyGoogleIdToken } from "./google-mobile";
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const jwk = { ...publicKey.export({ format: "jwk" }), kid: "k1", alg: "RS256", use: "sig" };
@@ -34,9 +34,16 @@ describe("verifyGoogleIdToken", () => {
     expect(await verifyGoogleIdToken("garbage", deps)).toBeNull();
   });
 
-  it("refetches keys once for an unknown kid", async () => {
-    expect(await verifyGoogleIdToken(token({}, { alg: "RS256", kid: "k9" }), deps)).toBeNull();
+  it("refetches keys once for an unknown kid when the cached keys are over a minute old", async () => {
+    expect(await verifyGoogleIdToken(token({ email: "x@y.z" }), deps)).not.toBeNull(); // fills the cache
+    const later = { ...deps, nowMs: () => NOW + FORCED_REFETCH_MS + 1 };
+    expect(await verifyGoogleIdToken(token({}, { alg: "RS256", kid: "k9" }), later)).toBeNull();
     expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not refetch for forged kids while the keys are fresh (no JWKS amplification)", async () => {
+    for (const kid of ["k7", "k8", "k9"]) expect(await verifyGoogleIdToken(token({}, { alg: "RS256", kid }), deps)).toBeNull();
+    expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 
   it("is off without a configured audience", async () => {

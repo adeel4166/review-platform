@@ -6,9 +6,11 @@ import type { Actor } from "./session";
 import { effectivePlan } from "./business-plans";
 import { createInvite } from "./review-invites";
 import { authorizeSellerProducts } from "./seller-products";
+import { isVerifiedAdmin } from "./verified-staff";
 
 const DAY = 24 * 60 * 60 * 1000;
-const isStaff = (a: Actor) => a.role === "admin" || a.role === "super_admin";
+/** Staff bypass needs a verified second factor (m3b-spec 2.9), like requireAdmin. */
+const isStaff = (a: Actor) => isVerifiedAdmin(a);
 
 /** Monthly review-request allowance (rolling 30 days). Email costs us sending reputation, so Free is small. */
 export const REQUEST_LIMITS = { FREE: { email: 50, link: 300 }, PRO: { email: 1000, link: 3000 } } as const;

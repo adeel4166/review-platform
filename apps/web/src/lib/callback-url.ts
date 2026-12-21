@@ -18,3 +18,12 @@ export function safeCallbackUrl(raw: string | string[] | null | undefined): stri
     return "/";
   }
 }
+
+/**
+ * Target after the new-account setup (/welcome?next=). Same rules as safeCallbackUrl, so `/\evil.com` (a browser reads the backslash as
+ * a slash: `//evil.com`) or an absolute URL never leaves the site; /welcome itself falls back to "/" (no loop).
+ */
+export function safeWelcomeNext(raw: string | string[] | null | undefined): string {
+  const v = safeCallbackUrl(raw);
+  return v === "/welcome" || v.startsWith("/welcome/") || v.startsWith("/welcome?") ? "/" : v;
+}

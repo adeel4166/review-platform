@@ -15,7 +15,7 @@ export default async function SellerWorkspaceLayout({ children, params }: { chil
   const { id } = await params;
   const s = await auth();
   if (!s?.user?.id) return <>{children}</>;
-  const actor = { id: s.user.id, role: s.user.role };
+  const actor = { id: s.user.id, role: s.user.role, twoFactor: s.user.twoFactor };
   const d = await getSellerDashboard(db, actor, id).catch(() => null);
   if (!d) return <>{children}</>;
   const [t, isPro] = await Promise.all([getT(), sellerHasAccess(db, actor, id).catch(() => false)]);

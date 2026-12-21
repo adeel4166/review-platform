@@ -36,11 +36,22 @@ async function enforce(checks: Check[]) {
 }
 
 export const limitLogin = (req: Request, email: string) => {
-  const c = rateConfig(), who = `${ipOf(req)}:${email.trim().toLowerCase()}`;
+  const c = rateConfig(), ip = ipOf(req), mail = email.trim().toLowerCase(), who = `${ip}:${mail}`;
   return enforce([
     closed({ key: `login:m:${who}`, rule: rule(c.RATE_LOGIN_PER_MIN, MIN) }),
     closed({ key: `login:h:${who}`, rule: rule(c.RATE_LOGIN_PER_HOUR, HOUR) }),
+    // One account guessed from many IPs: each new IP would otherwise get a fresh IP+email budget.
+    ...(mail ? [closed({ key: `login:e:h:${mail}`, rule: rule(c.RATE_LOGIN_EMAIL_PER_HOUR, HOUR) })] : []),
+    // One IP trying many accounts (spraying). Skipped for "unknown": without a trusted proxy header every visitor shares that bucket.
+    ...(ip === "unknown" ? [] : [closed({ key: `login:ip:h:${ip}`, rule: rule(c.RATE_LOGIN_IP_PER_HOUR, HOUR) })]),
   ]);
+};
+
+/** App Google sign-in: per client IP (a valid Google token is still required; this caps key lookups and DB work). */
+export const limitGoogleMobile = (req: Request) => {
+  const ip = ipOf(req);
+  if (ip === "unknown") return Promise.resolve();
+  return enforce([closed({ key: `gmobile:ip:h:${ip}`, rule: rule(rateConfig().RATE_GOOGLE_MOBILE_PER_HOUR, HOUR) })]);
 };
 
 export const limitRegister = (req: Request) =>

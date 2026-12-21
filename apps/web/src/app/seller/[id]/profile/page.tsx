@@ -19,7 +19,7 @@ export default async function SellerProfilePage({ params }: { params: Promise<{ 
   const { id } = await params;
   const s = await auth();
   if (!s?.user?.id) redirect(`/login?callbackUrl=${encodeURIComponent(`/seller/${id}/profile`)}`);
-  const p = await loadSellerProfile(db, { id: s.user.id, role: s.user.role }, id).catch((e) => { if (e instanceof HttpError && e.status === 404) return null; throw e; });
+  const p = await loadSellerProfile(db, { id: s.user.id, role: s.user.role, twoFactor: s.user.twoFactor }, id).catch((e) => { if (e instanceof HttpError && e.status === 404) return null; throw e; });
   if (!p) notFound();
   return (
     <main className="mx-auto max-w-[800px] space-y-6 px-4 py-6 md:px-6 md:py-8">

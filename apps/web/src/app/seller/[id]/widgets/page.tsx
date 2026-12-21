@@ -21,7 +21,7 @@ export default async function SellerWidgetsPage({ params }: { params: Promise<{ 
   const { id } = await params;
   const s = await auth();
   if (!s?.user?.id) redirect(`/login?callbackUrl=${encodeURIComponent(`/seller/${id}/widgets`)}`);
-  const d = await getSellerDashboard(db, { id: s.user.id, role: s.user.role }, id);
+  const d = await getSellerDashboard(db, { id: s.user.id, role: s.user.role, twoFactor: s.user.twoFactor }, id);
   if (!d) notFound();
   const product = await db.product.findFirst({ where: { sellerId: id, status: "ACTIVE" }, orderBy: { reviewCount: "desc" }, select: { slug: true, name: true } });
   const iframe = (src: string, h: number) => `<iframe src="${src}" title="Reviews" width="100%" height="${h}" style="border:0;max-width:640px" loading="lazy"></iframe>`;

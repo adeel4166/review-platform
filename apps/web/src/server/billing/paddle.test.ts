@@ -105,9 +105,11 @@ describe("paddle billing service", () => {
     expect(String(fetchImpl.mock.calls[0]?.[0])).toBe("https://sandbox-api.paddle.com/subscriptions/sub_9/cancel");
     expect(JSON.parse(String(fetchImpl.mock.calls[0]?.[1].body))).toEqual({ effective_from: "next_billing_period" });
   });
-  it("dashboard access: 402 without an active subscription; admins exempt", async () => {
+  it("dashboard access: 402 without an active subscription; admins with a verified second factor exempt", async () => {
     expect(await code(assertSellerSubscribed(fakeDb() as unknown as Db, user, "s1", now))).toBe("subscription_required");
     expect(await code(assertSellerSubscribed(fakeDb({ seller: { plan: "PRO", planUntil: new Date("2027-01-01") } }) as unknown as Db, user, "s1", now))).toBe("ok");
-    expect(await code(assertSellerSubscribed(fakeDb() as unknown as Db, { id: "a", role: "admin" }, "s1", now))).toBe("ok");
+    expect(await code(assertSellerSubscribed(fakeDb() as unknown as Db, { id: "a", role: "admin", twoFactor: { enrolled: true, verified: true } }, "s1", now))).toBe("ok");
+    // m3b-spec 2.9 (security audit Dec 2026): no staff bypass without 2FA.
+    expect(await code(assertSellerSubscribed(fakeDb() as unknown as Db, { id: "a", role: "admin" }, "s1", now))).toBe("subscription_required");
   });
 });

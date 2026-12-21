@@ -2,7 +2,7 @@ import { verifyPassword } from "@rp/db";
 import { z } from "zod";
 import { rotateCookie } from "./auth";
 import { db } from "./db";
-import { json, readJson, HttpError } from "./http";
+import { json, readJson, readOptionalJson, HttpError } from "./http";
 import { requirePendingSession } from "./pending-session";
 import { limit2fa } from "./ratelimit";
 import { requireTwoFactor, requireUser } from "./session";
@@ -35,7 +35,7 @@ export async function statusRoute() {
 }
 
 export async function enrolRoute(req: Request) {
-  const body = z.object({ currentCode: z.string().max(32).optional() }).parse(await readJson(req).catch(() => ({})));
+  const body = z.object({ currentCode: z.string().max(32).optional() }).parse((await readOptionalJson(req)) ?? {});
   const a = await requireUser();
   return json(await startEnrolment(tf, deps(req), { userId: a.id, stepUpAt: a.stepUpAt ?? null, currentCode: body.currentCode }), 200, { "Cache-Control": "no-store" });
 }
@@ -50,13 +50,13 @@ export async function confirmRoute(req: Request) {
 }
 
 export async function regenerateRoute(req: Request) {
-  await readJson(req).catch(() => undefined);
+  await readOptionalJson(req); // body unused; still refuses cross-origin calls
   const a = requireTwoFactor(await requireUser());
   return json(await regenerateRecoveryCodes(tf, deps(req), { userId: a.id, stepUpAt: a.stepUpAt ?? null }), 200, { "Cache-Control": "no-store" });
 }
 
 export async function disableRoute(req: Request) {
-  await readJson(req).catch(() => undefined);
+  await readOptionalJson(req); // body unused; still refuses cross-origin calls
   const a = requireTwoFactor(await requireUser());
   if (!a.sid) throw new HttpError(401, "unauthenticated", "Sign in required");
   return json(await disableTwoFactor(tf, deps(req), { userId: a.id, sid: a.sid, stepUpAt: a.stepUpAt ?? null }));

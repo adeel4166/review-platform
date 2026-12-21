@@ -6,13 +6,15 @@ import { HttpError } from "../http";
 import type { Actor } from "../session";
 import { effectivePlan } from "../business-plans";
 import { cancelPaddleSubscription, planTypeForPrice, type PaddleConfig, type PaddleEvent, type PlanType } from "./paddle";
+import { isVerifiedAdmin } from "../verified-staff";
 
 const DAY = 24 * 60 * 60 * 1000;
 /** Days of access kept after the paid period ends, while Paddle retries a failed renewal. */
 const GRACE_DAYS = 3;
 const LIVE = ["ACTIVE", "TRIALING", "PAST_DUE"];
 
-const isStaff = (actor: Actor) => actor.role === "admin" || actor.role === "super_admin";
+/** Platform admins (with a verified second factor, m3b-spec 2.9) are exempt from the plan and membership checks. */
+const isStaff = (actor: Actor) => isVerifiedAdmin(actor);
 
 /**
  * Pro access (the seller dashboard itself is free): an active (or trialing / in-grace) subscription, which shows as

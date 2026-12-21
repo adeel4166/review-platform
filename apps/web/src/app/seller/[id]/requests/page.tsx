@@ -23,7 +23,7 @@ export default async function SellerRequestsPage({ params, searchParams }: { par
   const page = Math.max(1, Math.min(500, Number((await searchParams).page) || 1));
   const s = await auth();
   if (!s?.user?.id) redirect(`/login?callbackUrl=${encodeURIComponent(`/seller/${id}/requests`)}`);
-  const actor = { id: s.user.id, role: s.user.role };
+  const actor = { id: s.user.id, role: s.user.role, twoFactor: s.user.twoFactor };
   const d = await getSellerDashboard(db, actor, id);
   if (!d) notFound();
   const [data, products] = await Promise.all([

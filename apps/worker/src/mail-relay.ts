@@ -8,6 +8,7 @@ if (existsSync(rootEnv) && typeof process.loadEnvFile === "function") process.lo
 import {
   sendAccountExistsEmail,
   sendClaimBusinessEmail,
+  sendPasswordResetEmail,
   sendSecurityAlertEmail,
   sendSellerInvitationEmail,
   sendVerificationEmail,
@@ -24,6 +25,7 @@ import { sendReviewRequestEmail } from "./seller-growth";
  */
 const EMAIL_EVENT_TYPES = [
   "user.email_verification_requested",
+  "user.password_reset_requested",
   "user.registration_conflict",
   "seller.invitation_created",
   "seller.review_request_created",
@@ -34,9 +36,26 @@ const EMAIL_EVENT_TYPES = [
 const mail = createMailProvider();
 const pollMs = Math.max(1000, Number(process.env.OUTBOX_POLL_INTERVAL_MS ?? 3000));
 
+/** Failed sends per event. After MAX_TRIES an event is skipped (in this process), so a few broken ones cannot block newer mail. */
+const MAX_TRIES = 3;
+const failures = new Map<bigint, number>();
+const givenUp = () => [...failures].filter(([, n]) => n >= MAX_TRIES).map(([id]) => id);
+
+/** Host only: the URL form of SMTP_URL carries the password. */
+function smtpHostForLog(env: { SMTP_HOST?: string; SMTP_URL?: string }): string {
+  if (env.SMTP_HOST) return env.SMTP_HOST;
+  if (!env.SMTP_URL) return "127.0.0.1:1025";
+  try {
+    return new URL(env.SMTP_URL).host;
+  } catch {
+    return "(unparsable SMTP_URL)";
+  }
+}
+
 async function pollOnce() {
+  const skip = givenUp();
   const events = await prisma.outboxEvent.findMany({
-    where: { publishedAt: null, type: { in: [...EMAIL_EVENT_TYPES] } },
+    where: { publishedAt: null, type: { in: [...EMAIL_EVENT_TYPES] }, ...(skip.length ? { id: { notIn: skip } } : {}) },
     orderBy: { id: "asc" },
     take: 20,
   });
@@ -47,6 +66,7 @@ async function pollOnce() {
     try {
       let outcome = "SKIPPED";
       if (ev.type === "user.email_verification_requested" && p.tokenId) outcome = await sendVerificationEmail(deps, p.tokenId, key);
+      else if (ev.type === "user.password_reset_requested" && p.tokenId) outcome = await sendPasswordResetEmail(deps, p.tokenId, key);
       else if (ev.type === "user.registration_conflict" && p.userId) outcome = await sendAccountExistsEmail(deps, p.userId, key);
       else if (ev.type === "seller.invitation_created" && p.invitationId) outcome = await sendSellerInvitationEmail(deps, p.invitationId, key);
       else if (ev.type === "seller.review_request_created" && (p as { requestId?: string }).requestId) outcome = await sendReviewRequestEmail({ db: prisma, mail, now: systemClock.now() }, String((p as { requestId?: string }).requestId), key);
@@ -55,12 +75,14 @@ async function pollOnce() {
       await prisma.outboxEvent.updateMany({ where: { id: ev.id, publishedAt: null }, data: { publishedAt: systemClock.now() } });
       console.log(JSON.stringify({ msg: "mail.relay.done", eventId: String(ev.id), type: ev.type, outcome }));
     } catch (e) {
-      console.error(JSON.stringify({ msg: "mail.relay.error", eventId: String(ev.id), type: ev.type, err: e instanceof Error ? e.message : String(e) }));
+      const tries = (failures.get(ev.id) ?? 0) + 1;
+      failures.set(ev.id, tries);
+      console.error(JSON.stringify({ msg: "mail.relay.error", eventId: String(ev.id), type: ev.type, tries, givenUp: tries >= MAX_TRIES, err: e instanceof Error ? e.message : String(e) }));
     }
   }
 }
 
-console.log(JSON.stringify({ msg: "mail.relay.started", pollMs, host: process.env.SMTP_HOST ?? process.env.SMTP_URL ?? "smtp://127.0.0.1:1025" }));
+console.log(JSON.stringify({ msg: "mail.relay.started", pollMs, host: smtpHostForLog(process.env) }));
 void pollOnce();
 const timer = setInterval(() => { void pollOnce(); }, pollMs);
 const stop = async () => { clearInterval(timer); await prisma.$disconnect(); process.exit(0); };

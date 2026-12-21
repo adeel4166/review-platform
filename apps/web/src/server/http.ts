@@ -31,6 +31,19 @@ export async function readJson(req: Request): Promise<unknown> {
 }
 
 /**
+ * For endpoints whose body is optional (`{}` or nothing): a missing or malformed body is `undefined`, but a cross-origin request is
+ * still refused. `readJson(req).catch(() => undefined)` swallowed that 403 along with the parse errors.
+ */
+export async function readOptionalJson(req: Request): Promise<unknown> {
+  try {
+    return await readJson(req);
+  } catch (e) {
+    if (e instanceof HttpError && e.code === "cross_origin") throw e;
+    return undefined;
+  }
+}
+
+/**
  * Validation errors reach people through forms that show `error.message`, so it must read as plain language: a schema's own custom
  * message ("Product name is required") is kept; zod's generic wording ("Too small: expected string…") becomes "Please check …".
  */

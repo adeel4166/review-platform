@@ -22,7 +22,7 @@ export default async function SellerBillingPage({ params }: { params: Promise<{ 
   const { id } = await params;
   const s = await auth();
   if (!s?.user?.id) redirect(`/login?callbackUrl=${encodeURIComponent(`/seller/${id}/billing`)}`);
-  const b = await loadBillingStatus(db, { id: s.user.id, role: s.user.role }, id);
+  const b = await loadBillingStatus(db, { id: s.user.id, role: s.user.role, twoFactor: s.user.twoFactor }, id);
   if (!b) notFound();
   const sub = b.subscription;
   const day = (iso: string | null) => (iso ? iso.slice(0, 10) : "");
