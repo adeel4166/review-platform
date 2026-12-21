@@ -4,6 +4,8 @@ User se Roman Urdu mein baat karein. Jawab chhote rakhein.
 
 ## Abhi kya chal raha hai (har task ke baad update karein)
 
+- **21 Dec 2026 (PR, PR #5 ke upar): Pehla filter click fix.** Asal wajah React 19.2 (Next 15.5 ke andar) ka bug: load ke foran baad navigation ka ping gum, navigation commit nahi hoti (react/react #37830, #38029; fix React 19.3 = Next 16). Workaround `components/shell/NavCommitWatchdog.tsx` + `src/instrumentation-client.ts` (URL na badle to khali re-render). E2E-M4-003 + category filter un-skip.
+
 - **21 Dec 2026 (PR, merge baqi): Lighthouse LCP fix.** LCP text h1 tha (image nahi); `app/loading.tsx` + `products/loading.tsx` + `products/[slug]/loading.tsx` ka Suspense React 19 mein 300ms throttle se reveal hota tha, Lantern ise JS ke baad ginta. Ye 3 loading files hatayin (baqi har top-level route + review page ko apna `PageSkeleton` loading.tsx diya), home par sirf feed Suspense mein. Local LCP ~4.0s → ~1.1s. CI mein asal masla: Node 20 par `npx lighthouse` = v12.8.2 (text LCP par JS bhi ginta); lighthouse job ab Node 22 (v13) par, CI LCP 0.87/0.76/0.86s pass. Root loading.tsx wapas na lagayein.
 
 - **21 Dec 2026 (PR, deploy baqi): AI-held reviews admin queue mein.** M6 hold (T4/R4) ab case `state` NEEDS_HUMAN karta hai, hold se nikalne par APPROVED/REJECTED (`core/moderation/transition.ts`); staff decision held case ko RESOLVED + `openKey` null karta hai (`moderation-service.ts`). Purane held cases ke liye data migration `20270609000000_backfill_held_case_state` (user ki ijazat se; deploy par chalegi).

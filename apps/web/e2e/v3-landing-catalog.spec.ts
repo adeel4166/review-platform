@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { PRODUCT_SLUG, LOGOTYPE, QUERY_NAV_REASON, seedRatedProduct } from "./helpers";
+import { PRODUCT_SLUG, LOGOTYPE, seedRatedProduct } from "./helpers";
 
 /** V3-05: landing, catalog and product page redesign. */
 const serious = (r: { violations: { impact?: string | null }[] }) => r.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
@@ -17,8 +17,7 @@ test.describe("V3-05 landing, catalog, product page", () => {
   });
 
   test("category filter on the catalog narrows the list and marks the active chip", async ({ page }) => {
-    test.fixme(true, QUERY_NAV_REASON);
-    await page.goto("/products");
+    await page.goto("/products"); // one click on a fresh page: this first navigation used to stall (NavCommitWatchdog)
     const chip = page.getByRole("navigation", { name: "Filter products" }).getByRole("link").nth(2); // 0 = Verified toggle, 1 = All
     await chip.click();
     await expect(page).toHaveURL(/category=/);
