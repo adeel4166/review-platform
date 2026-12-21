@@ -3,7 +3,7 @@ import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { axe, toHaveNoViolations } from "jest-axe";
 import { describe, expect, it, vi } from "vitest";
-import Home from "@/app/page";
+import { GuestHero } from "@/components/home/HomeGate";
 import { AppTopBar as SiteHeader } from "@/components/shell/AppTopBar";
 import { SiteFooter } from "@/components/SiteFooter";
 import { ReviewForm } from "@/components/ReviewForm";
@@ -27,7 +27,7 @@ const review: PublicReview = { id: "r1", rating: 4, title: "Solid", body: "Good.
 
 describe("UI v2 a11y (axe)", () => {
   it("home page (hero, trust steps, CTA) has no violations", async () => {
-    document.body.innerHTML = renderToStaticMarkup(createElement(SiteHeader)) + renderToStaticMarkup(createElement(Home)) + renderToStaticMarkup(await SiteFooter());
+    document.body.innerHTML = renderToStaticMarkup(createElement(SiteHeader)) + `<main>${renderToStaticMarkup(await GuestHero())}</main>` + renderToStaticMarkup(await SiteFooter());
     const r = await axe(document.body, { rules: { region: { enabled: false } } });
     expect(r).toHaveNoViolations();
   });
