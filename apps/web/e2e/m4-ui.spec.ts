@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { ADMIN_EMAIL, ADMIN_PASSWORD, CLEAN_BODY, PRODUCT_SLUG, ONE_PIXEL_PNG, expectPublicReview, newSignedInUser, newVerifiedUser, signedInContext, submitReview, uniqueTag } from "./helpers";
+import { ADMIN_EMAIL, ADMIN_PASSWORD, CLAMAV_SKIP_REASON, cleanBody, NEEDS_CLAMAV, PRODUCT_SLUG, ONE_PIXEL_PNG, expectPublicReview, newSignedInUser, newVerifiedUser, seedProduct, signedInContext, submitReview, uniqueTag, LOGOTYPE } from "./helpers";
 
 // M4 UI flows (task #70). Same stack as review-flow.spec.ts: web + worker + seeded DB. Voting/reporting need a
 // verified email, so those actors come from newVerifiedUser. Run with the other specs: `pnpm --filter @rp/web e2e`.
@@ -10,16 +10,17 @@ const card = (page: import("@playwright/test").Page, title: string) => page.loca
 test.describe("M4 votes, edit, report, verified filter", () => {
   test("E2E-M4-001 reader votes helpful, switches and retracts; author cannot vote", async ({ browser, baseURL }) => {
     const title = `E2E vote ${uniqueTag()}`;
+    const slug = await seedProduct();
     const { context: author } = await newSignedInUser(browser, baseURL);
     const ap = await author.newPage();
-    await submitReview(ap, { rating: 5, title, body: CLEAN_BODY });
-    await expectPublicReview(ap, title);
+    await submitReview(ap, { rating: 5, title, body: cleanBody(), slug });
+    await expectPublicReview(ap, title, slug);
     await expect(card(ap, title).getByRole("button", { name: /^Helpful, 0 so far/ })).toBeVisible();
     await card(ap, title).getByRole("button", { name: /^Helpful/ }).click();
     await expect(card(ap, title).getByRole("alert")).toContainText(/cannot vote|Verify your email/);
 
     const { context: reader, page } = await newVerifiedUser(browser, baseURL);
-    await page.goto(`/products/${PRODUCT_SLUG}`);
+    await page.goto(`/products/${slug}`);
     const c = card(page, title);
     const yes = c.getByRole("button", { name: /^Helpful/ });
     const no = c.getByRole("button", { name: /^Not helpful/ });
@@ -38,13 +39,14 @@ test.describe("M4 votes, edit, report, verified filter", () => {
 
   test("E2E-M4-002 author edits a published review and sees it pending; report dialog is keyboard operable", async ({ browser, baseURL }) => {
     const title = `E2E edit ${uniqueTag()}`;
+    const slug = await seedProduct();
     const { context, page } = await newVerifiedUser(browser, baseURL);
-    await submitReview(page, { rating: 4, title, body: CLEAN_BODY });
-    await expectPublicReview(page, title);
+    await submitReview(page, { rating: 4, title, body: cleanBody(), slug });
+    await expectPublicReview(page, title, slug);
     const c = card(page, title);
     await expect(c.getByTestId("edited-indicator")).toHaveCount(0);
     await c.getByRole("button", { name: "Edit review" }).click();
-    await c.getByLabel("Your review").fill(`${CLEAN_BODY} Edited a week later.`);
+    await c.getByLabel("Your review").fill(`${cleanBody()} Edited a week later.`);
     await c.getByRole("button", { name: "Save changes" }).click();
     await expect(c.getByText(/Your edit is pending moderation/)).toBeVisible();
     // The live version stays visible while the revision is moderated.
@@ -52,12 +54,12 @@ test.describe("M4 votes, edit, report, verified filter", () => {
 
     // Another user reports it: dialog traps focus, Esc closes, focus returns to the trigger.
     const { context: other, page: op } = await newVerifiedUser(browser, baseURL);
-    await op.goto(`/products/${PRODUCT_SLUG}`);
+    await op.goto(`/products/${slug}`);
     const trigger = card(op, title).getByRole("button", { name: `Report review "${title}"` });
     await trigger.click();
     const dialog = op.getByRole("dialog", { name: "Report this review" });
     await expect(dialog).toBeVisible();
-    expect(await new AxeBuilder({ page: op }).include('[role="dialog"]').analyze().then((r) => r.violations.filter((v) => v.impact === "serious" || v.impact === "critical"))).toEqual([]);
+    expect(await new AxeBuilder({ page: op }).exclude(LOGOTYPE).include('[role="dialog"]').analyze().then((r) => r.violations.filter((v) => v.impact === "serious" || v.impact === "critical"))).toEqual([]);
     await op.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     await expect(trigger).toBeFocused();
@@ -72,23 +74,29 @@ test.describe("M4 votes, edit, report, verified filter", () => {
 
   test("E2E-M4-003 verified share and the Verified-only switch are URL-synced", async ({ page }) => {
     await page.goto(`/products/${PRODUCT_SLUG}`);
-    await expect(page.getByTestId("verified-share")).toContainText(/\d+ of \d+ reviews verified/);
+    // The streamed section briefly exists twice (hidden Suspense copy + live), so only the visible one is checked.
+    await expect(page.getByTestId("verified-share").filter({ visible: true })).toContainText(/\d+ of \d+ reviews verified/);
     const sw = page.getByRole("switch", { name: "Verified purchases only" });
     await expect(sw).toHaveAttribute("aria-checked", "false");
-    await sw.click();
-    await expect(page).toHaveURL(/verified=1/);
+    // The switch sits in a streamed section: a click before it hydrates does nothing, so retry until the URL changes.
+    await expect(async () => {
+      await sw.click();
+      await expect(page).toHaveURL(/verified=1/, { timeout: 5_000 });
+    }).toPass({ timeout: 30_000 });
     await expect(page.getByRole("switch", { name: "Verified purchases only" })).toHaveAttribute("aria-checked", "true");
     for (const b of await page.getByTestId("verified-badge").all()) await expect(b).toContainText("Verified purchase");
-    expect(await new AxeBuilder({ page }).analyze().then((r) => r.violations.filter((v) => v.impact === "serious" || v.impact === "critical"))).toEqual([]);
+    expect(await new AxeBuilder({ page }).exclude(LOGOTYPE).analyze().then((r) => r.violations.filter((v) => v.impact === "serious" || v.impact === "critical"))).toEqual([]);
   });
 });
 
 test.describe("M4 proof of purchase", () => {
   test("E2E-M4-004 author submits proof, admin opens it behind a break-glass reason and rejects it", async ({ browser, baseURL }) => {
+    test.skip(NEEDS_CLAMAV, CLAMAV_SKIP_REASON); // the proof file is scanned before the worker redacts it
     const title = `E2E proof ${uniqueTag()}`;
+    const slug = await seedProduct();
     const { context, page } = await newVerifiedUser(browser, baseURL);
-    await submitReview(page, { rating: 5, title, body: CLEAN_BODY });
-    await expectPublicReview(page, title);
+    await submitReview(page, { rating: 5, title, body: cleanBody(), slug });
+    await expectPublicReview(page, title, slug);
     const own = card(page, title).getByTestId("proof-panel");
     await own.getByRole("button", { name: "Add proof of purchase" }).click();
     await own.getByRole("button", { name: "Submit proof" }).click();

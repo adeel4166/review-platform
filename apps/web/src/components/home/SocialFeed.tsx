@@ -133,7 +133,8 @@ export async function SocialFeed({
                 <article key={`post-${p.id}`} className="overflow-hidden rounded-lg bg-surface pb-1 shadow-sm">
                   <div className="flex items-center justify-between gap-3 px-4 pb-3.5 pt-4 sm:px-6 sm:pb-4 sm:pt-6">
                     <div className="flex min-w-0 items-center gap-3">
-                      <Link href={`/u/${p.author.handle}`} className={`shrink-0 rounded-full p-[2px] ${hasTrustRing ? "apx-story-ring" : "bg-transparent"}`}>
+                      {/* Same target as the @handle link next to it: kept out of the tab order and the accessibility tree (WCAG 2.4.4). */}
+                      <Link href={`/u/${p.author.handle}`} aria-hidden="true" tabIndex={-1} className={`shrink-0 rounded-full p-[2px] ${hasTrustRing ? "apx-story-ring" : "bg-transparent"}`}>
                         <span className="block rounded-full border-2 border-surface">
                           <Avatar name={p.author.displayName} size="sm" />
                         </span>
@@ -209,7 +210,7 @@ export async function SocialFeed({
                 {/* Post Header */}
                 <div className="flex items-center justify-between gap-3 px-4 pb-3.5 pt-4 sm:px-6 sm:pb-4 sm:pt-6">
                   <div className="flex min-w-0 items-center gap-3">
-                    <Link href={`/u/${r.author.handle}`} className={`shrink-0 rounded-full p-[2px] ${hasTrustRing ? "apx-story-ring" : "bg-transparent"}`}>
+                    <Link href={`/u/${r.author.handle}`} aria-hidden="true" tabIndex={-1} className={`shrink-0 rounded-full p-[2px] ${hasTrustRing ? "apx-story-ring" : "bg-transparent"}`}>
                       <span className="block rounded-full border-2 border-surface">
                         <Avatar name={r.author.displayName} size="sm" />
                       </span>

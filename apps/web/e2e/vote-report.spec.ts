@@ -8,7 +8,7 @@ test.describe("vote and report (DEF-LIVE-03)", () => {
   test("E2E-VOTE-1 a verified reader votes helpful, the count updates, and pressing again retracts it", async ({ browser, baseURL }) => {
     const r = await seedPublishedReview();
     const { context, user } = await newSignedInUser(browser, baseURL);
-    await verifyEmailInDb(user.email);
+    await verifyEmailInDb(user.email, context);
     const page = await context.newPage();
     await page.goto(`/products/${PRODUCT_SLUG}`);
     const card = page.locator("article, li").filter({ has: page.getByRole("heading", { level: 3, name: r.title, exact: true }) }).last();
@@ -26,7 +26,7 @@ test.describe("vote and report (DEF-LIVE-03)", () => {
 
   test("E2E-VOTE-2 voting on your own review is refused (SELF_VOTE) with a visible message", async ({ browser, baseURL }) => {
     const { context, user } = await newSignedInUser(browser, baseURL);
-    const me = await verifyEmailInDb(user.email);
+    const me = await verifyEmailInDb(user.email, context);
     const { prisma } = await import("@rp/db");
     const product = await prisma.product.findFirstOrThrow({ where: { slug: PRODUCT_SLUG }, select: { id: true } });
     const title = `Own review ${me.id.slice(-6)}`;
@@ -43,7 +43,7 @@ test.describe("vote and report (DEF-LIVE-03)", () => {
   test("E2E-RPT-1 a reader reports a review and it appears in the staff moderation queue", async ({ browser, baseURL }) => {
     const r = await seedPublishedReview();
     const { context, user } = await newSignedInUser(browser, baseURL);
-    await verifyEmailInDb(user.email);
+    await verifyEmailInDb(user.email, context);
     const page = await context.newPage();
     await page.goto(`/products/${PRODUCT_SLUG}`);
     await page.getByRole("button", { name: `Report review "${r.title}"` }).click();

@@ -1,6 +1,7 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { prisma } from "@rp/db";
 import { expect, request as playwrightRequest, test, type Browser, type BrowserContext, type APIRequestContext, type Page } from "@playwright/test";
 
 /** Seeded admin (packages/db/prisma/seed.ts). The password must match SEED_ADMIN_PASSWORD used when seeding. */
@@ -17,6 +18,17 @@ export const REVIEW_PATH = `/products/${PRODUCT_SLUG}/review`;
 // clean text (>= 20 chars, no blocklist words) -> APPROVED; one blocklist word -> NEEDS_HUMAN;
 // two blocklist words -> REJECTED.
 export const CLEAN_BODY = "Comfortable for long flights and the noise cancelling blocks the engine hum well.";
+/**
+ * A clean review text that no other review shares. The worker holds a review from a new account when its text is close to any
+ * earlier review (NEAR_DUPLICATE, Jaccard >= 0.4 on word shingles), so a spec that expects auto-approval cannot reuse CLEAN_BODY.
+ */
+export function cleanBody(): string {
+  const words = ["comfortable", "battery", "lasted", "weekend", "trip", "cushions", "soft", "travel", "case", "sturdy", "sound",
+    "balanced", "bass", "clear", "calls", "office", "quiet", "commute", "train", "charging", "quick", "cable", "fold", "light",
+    "pairing", "phone", "laptop", "music", "podcasts", "evening", "walks", "fit", "glasses", "volume", "buttons", "simple", "worth"];
+  const pick = Array.from({ length: 24 }, () => words[randomBytes(1)[0]! % words.length]);
+  return `Overall I liked it: ${pick.join(" ")}.`;
+}
 export const UNSURE_BODY = "Honestly this feels like a scam next to the brand's own site, but the sound is decent.";
 export const REJECT_BODY = "Total scam and fraud from start to finish, do not buy.";
 
@@ -25,6 +37,17 @@ export function requiredEnv(name: string): string {
   if (!v) throw new Error(`Missing ${name}: set it to the password used when seeding (see docs in e2e/README.md)`);
   return v;
 }
+
+/**
+ * Media and proof files are virus-scanned by clamd before the worker accepts them. CI does not run ClamAV (its signature
+ * download is large and rate-limited), so specs that need a finished scan are skipped there. Set E2E_CLAMAV=1 to run them
+ * against a stack with clamd (CLAMD_HOST/CLAMD_PORT for the worker).
+ */
+export const NEEDS_CLAMAV = !!process.env.CI && process.env.E2E_CLAMAV !== "1";
+export const CLAMAV_SKIP_REASON = "needs ClamAV (clamd) for the worker's file scan; CI does not run it (set E2E_CLAMAV=1 where it does)";
+
+/** The brand wordmark in links to "/". It is a logotype, which WCAG 1.4.3 exempts from the contrast minimum, so axe scans leave it out. */
+export const LOGOTYPE = 'a[href="/"] span[dir="ltr"]';
 
 /** Unique suffix so parallel tests never share users, emails or review titles. */
 export function uniqueTag(): string {
@@ -110,15 +133,29 @@ export async function newSignedInUser(browser: Browser, baseURL: string | undefi
 }
 
 /**
+ * A fresh published product (a copy of the seeded one, own slug) for a spec that sends reviews through moderation. The worker
+ * holds every review on a product that gets more than 5 reviews from new accounts in an hour (PRODUCT_BURST, core/trust/burst.ts),
+ * and the suite writes far more than that, so each such spec reviews its own product. Returns the slug.
+ */
+export async function seedProduct(): Promise<string> {
+  const base = await prisma.product.findFirstOrThrow({ where: { slug: PRODUCT_SLUG }, select: { name: true, brandName: true, description: true, categoryId: true, createdById: true, status: true } });
+  const tag = uniqueTag();
+  // Own name and brand, so these copies never match the searches and compare picks in search-compare.spec.ts.
+  const p = await prisma.product.create({ data: { ...base, slug: `e2e-product-${tag}`, name: `E2E test item ${tag}`, brandName: "E2E" }, select: { slug: true } });
+  return p.slug;
+}
+
+/**
  * Fills in and submits the review form. Optionally attaches one small PNG.
  * Returns the id of the created review (taken from the API response).
  */
 export async function submitReview(
   page: Page,
-  review: { rating: number; title: string; body: string; photo?: boolean },
+  review: { rating: number; title: string; body: string; photo?: boolean; slug?: string },
 ): Promise<string> {
-  await page.goto(REVIEW_PATH);
-  await page.getByRole("radio", { name: `${review.rating} star${review.rating === 1 ? "" : "s"}` }).check();
+  await page.goto(`/products/${review.slug ?? PRODUCT_SLUG}/review`);
+  // The radio is visually hidden under its star icon, so the click goes to the input directly.
+  await page.getByRole("radio", { name: `${review.rating} star${review.rating === 1 ? "" : "s"}` }).check({ force: true });
   await page.getByLabel("Title").fill(review.title);
   await page.getByLabel("Your review").fill(review.body);
   if (review.photo) {
@@ -140,16 +177,16 @@ export const ONE_PIXEL_PNG = Buffer.from(
 );
 
 /** Public product page shows the review title once it is PUBLISHED. Reloads until it appears or the timeout hits. */
-export async function expectPublicReview(page: Page, title: string): Promise<void> {
+export async function expectPublicReview(page: Page, title: string, slug = PRODUCT_SLUG): Promise<void> {
   await expect(async () => {
-    await page.goto(`/products/${PRODUCT_SLUG}`);
+    await page.goto(`/products/${slug}`);
     await expect(page.getByRole("heading", { level: 3, name: title, exact: true })).toBeVisible({ timeout: 3_000 });
   }).toPass({ timeout: 90_000, intervals: [2_000, 3_000, 5_000] });
 }
 
 /** A review must not be visible on the public product page. Checked after the moderation queue has drained. */
-export async function expectNotPublic(page: Page, title: string): Promise<void> {
-  await page.goto(`/products/${PRODUCT_SLUG}`);
+export async function expectNotPublic(page: Page, title: string, slug = PRODUCT_SLUG): Promise<void> {
+  await page.goto(`/products/${slug}`);
   await expect(page.getByRole("heading", { name: title, exact: true })).toHaveCount(0);
 }
 
@@ -198,7 +235,7 @@ export async function newVerifiedUser(browser: Browser, baseURL: string | undefi
   const page = await context.newPage();
   await page.goto(link);
   // T-02: confirming the email forces a new password; the account's password becomes USER_PASSWORD.
-  await page.getByLabel("Choose a new password").fill(user.password);
+  await page.getByLabel("Set your password").fill(user.password);
   await page.getByRole("button", { name: "Confirm email" }).click();
   await expect(page.getByText("Your email is confirmed.")).toBeVisible();
   await signInInContext(context, user.email, user.password);
@@ -208,8 +245,8 @@ export async function newVerifiedUser(browser: Browser, baseURL: string | undefi
 /** Creates a seller through the /sellers/new form; returns its id (from the dashboard URL). */
 export async function createSellerViaUi(page: Page, name: string): Promise<string> {
   await page.goto("/sellers/new");
-  await page.getByLabel(/Seller name/).fill(name);
-  await page.getByRole("button", { name: "Create seller" }).click();
+  await page.getByLabel(/Brand \/ Business name/).fill(name);
+  await page.getByRole("button", { name: "Create Seller Account" }).click();
   await page.waitForURL(/\/seller\/[^/]+$/);
   return new URL(page.url()).pathname.split("/").pop()!;
 }

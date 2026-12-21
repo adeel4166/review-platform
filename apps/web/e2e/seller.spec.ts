@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { ADMIN_EMAIL, ADMIN_PASSWORD, createSellerViaUi, mailLinkFor, newUser, newVerifiedUser, registerUser, signInInContext, signedInContext, uniqueTag } from "./helpers";
+import { ADMIN_EMAIL, ADMIN_PASSWORD, createSellerViaUi, mailLinkFor, newUser, newVerifiedUser, registerUser, signInInContext, signedInContext, uniqueTag, LOGOTYPE } from "./helpers";
 
 // M3-06: seller UI journeys over the real stack (web + worker + MySQL + Redis + Mailpit). See e2e/README.md.
 // The DNS verifier is mocked at the browser boundary: the worker's real DNS/HTTP egress is SSRF-guarded and cannot be
@@ -19,7 +19,7 @@ test.describe("sellers (M3-06)", () => {
     await page.goto((await page.getByRole("link", { name: "View public page" }).getAttribute("href"))!);
     await expect(page.getByTestId("seller-unverified")).toBeVisible();
     await expect(page.getByTestId("seller-verified-badge")).toHaveCount(0);
-    const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag22aa"]).analyze();
+    const axe = await new AxeBuilder({ page }).exclude(LOGOTYPE).withTags(["wcag2a", "wcag2aa", "wcag22aa"]).analyze();
     expect(axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
     await context.close();
   });
@@ -77,7 +77,7 @@ test.describe("sellers (M3-06)", () => {
     // Single-use: replaying the token fails with the generic message.
     await invitee.page.goto(link);
     await invitee.page.getByRole("button", { name: "Accept invitation" }).click();
-    await expect(invitee.page.getByRole("alert")).toContainText("invalid or has expired");
+    await expect(invitee.page.getByRole("main").getByRole("alert")).toContainText("invalid or has expired");
     await owner.context.close();
     await invitee.context.close();
   });

@@ -6,8 +6,9 @@ import { PRODUCT_SLUG } from "./helpers";
 test.describe("product search and compare (DEF-LIVE-03)", () => {
   test("E2E-SRCH-1 search finds a seeded product, a nonsense query shows the empty state", async ({ page }) => {
     await page.goto("/products");
-    await page.getByRole("searchbox").fill("Espresso");
-    await page.getByRole("button", { name: "Search" }).click();
+    // The header has its own search box: use the one on the products page.
+    await page.getByRole("main").getByRole("searchbox").fill("Espresso");
+    await page.getByRole("main").getByRole("button", { name: "Search" }).click();
     await expect(page).toHaveURL(/q=Espresso/);
     await expect(page.getByRole("link", { name: /Acme Espresso Maker/ }).first()).toBeVisible();
     await expect(page.getByRole("link", { name: /Noise-Cancelling Headphones/ })).toHaveCount(0);
@@ -32,7 +33,7 @@ test.describe("product search and compare (DEF-LIVE-03)", () => {
 
   test("E2E-CMP-2 comparing one product, or the same product twice, is refused with a message", async ({ page }) => {
     await page.goto("/compare?ids=");
-    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(page.getByRole("main").getByRole("alert")).toBeVisible(); // not the route announcer
     await expect(page.getByRole("table")).toHaveCount(0);
   });
 });

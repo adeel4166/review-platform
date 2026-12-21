@@ -28,6 +28,9 @@ export async function handleNotificationRequested(db: any, ports: NotificationPo
   else if (p.targetType === "USER" && type === "NEW_FOLLOWER" && p.targetId) recipientId = (await db.user.findFirst({ where: { id: p.targetId, status: "ACTIVE" }, select: { id: true } }))?.id ?? null;
   if (!recipientId) return "SKIPPED";
   const isUser = p.targetType === "USER";
-  const r = await dispatch(ports, { eventId, type, recipientId, actorId: isUser ? p.actorId ?? null : undefined, entityType: isUser ? "User" : p.targetType === "REVIEW" ? "Review" : "SellerReply", entityId: p.targetId ?? undefined, at: clock.now() });
+  // NEW_FOLLOWER: the web app writes the in-app row itself when the follow is created (server/social.ts, with the follower's
+  // name and the block check). A second row here showed every follow twice, so this path only sends the (daily grouped) e-mail.
+  const via: NotificationPorts = type === "NEW_FOLLOWER" ? { ...ports, insertInApp: async () => true } : ports;
+  const r = await dispatch(via, { eventId, type, recipientId, actorId: isUser ? p.actorId ?? null : undefined, entityType: isUser ? "User" : p.targetType === "REVIEW" ? "Review" : "SellerReply", entityId: p.targetId ?? undefined, at: clock.now() });
   return r.duplicate ? "DUPLICATE" : "DELIVERED";
 }

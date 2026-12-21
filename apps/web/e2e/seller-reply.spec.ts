@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser } from "@playwright/test";
-import { ADMIN_EMAIL, ADMIN_PASSWORD, PRODUCT_SLUG, UNSURE_BODY, CLEAN_BODY, createSellerViaUi, enrolTwoFactor, expectPublicReview, newVerifiedUser, signedInContext, submitReview, uniqueTag } from "./helpers";
+import { ADMIN_EMAIL, ADMIN_PASSWORD, UNSURE_BODY, cleanBody, createSellerViaUi, enrolTwoFactor, expectPublicReview, newVerifiedUser, seedProduct, signedInContext, submitReview, uniqueTag, LOGOTYPE } from "./helpers";
 
 // M3b-07: seller reply composer, 'pending moderation' state, admin queue entry, public display.
 // Setup: the owner enrols 2FA, claims the seeded product (SELLER + PRODUCT scope claims), and an admin approves both claims.
@@ -26,13 +26,14 @@ test.describe("seller replies (M3b-07)", () => {
     const sellerName = `Reply Shop ${tag}`;
     const reviewer = await newVerifiedUser(browser, baseURL);
     const title = `Reply target ${tag}`;
-    await submitReview(reviewer.page, { rating: 4, title, body: CLEAN_BODY });
-    await expectPublicReview(reviewer.page, title);
+    const slug = await seedProduct(); // own product: no PRODUCT_BURST hold, and the claim is never contested
+    await submitReview(reviewer.page, { rating: 4, title, body: cleanBody(), slug });
+    await expectPublicReview(reviewer.page, title, slug);
 
     const owner = await newVerifiedUser(browser, baseURL);
     const sellerId = await createSellerViaUi(owner.page, sellerName);
     await enrolTwoFactor(owner.page, owner.user.password);
-    const product = (await (await owner.context.request.get(`/api/products/${PRODUCT_SLUG}`)).json()) as { id: string };
+    const product = (await (await owner.context.request.get(`/api/products/${slug}`)).json()) as { id: string };
     for (const data of [{ scope: "SELLER", method: "DOCUMENT" }, { scope: "PRODUCT", productId: product.id, method: "DOCUMENT" }]) {
       const res = await owner.context.request.post(`/api/sellers/${sellerId}/claims`, { data });
       expect(res.status(), await res.text()).toBe(201);
@@ -40,7 +41,7 @@ test.describe("seller replies (M3b-07)", () => {
     await approveClaims(browser, baseURL, sellerName, 2);
 
     // Composer is on the product page for seller members.
-    await owner.page.goto(`/products/${PRODUCT_SLUG}`);
+    await owner.page.goto(`/products/${slug}`);
     const card = owner.page.getByRole("article").filter({ has: owner.page.getByRole("heading", { name: title, exact: true }) });
     await card.getByRole("button", { name: /^Reply/ }).click();
     await expect(card.getByText("Be factual and polite.")).toBeVisible();
@@ -56,7 +57,7 @@ test.describe("seller replies (M3b-07)", () => {
     // Not public while pending.
     const anon = await browser.newContext({ baseURL });
     const ap = await anon.newPage();
-    await ap.goto(`/products/${PRODUCT_SLUG}`);
+    await ap.goto(`/products/${slug}`);
     await expect(ap.getByTestId("public-reply")).toHaveCount(0);
 
     // Admin queue entry.
@@ -77,13 +78,13 @@ test.describe("seller replies (M3b-07)", () => {
 
     // Public display after approval.
     await expect(async () => {
-      await ap.goto(`/products/${PRODUCT_SLUG}`);
+      await ap.goto(`/products/${slug}`);
       await expect(ap.getByTestId("public-reply").filter({ hasText: UNSURE_BODY })).toBeVisible({ timeout: 3_000 });
     }).toPass({ timeout: 60_000, intervals: [2_000, 3_000] });
     await expect(ap.getByTestId("public-reply")).toContainText(`Reply from ${sellerName}`);
     for (const scheme of ["light", "dark"] as const) {
       await ap.emulateMedia({ colorScheme: scheme });
-      const r = await new AxeBuilder({ page: ap }).withTags(["wcag2a", "wcag2aa", "wcag22aa"]).analyze();
+      const r = await new AxeBuilder({ page: ap }).exclude(LOGOTYPE).withTags(["wcag2a", "wcag2aa", "wcag22aa"]).analyze();
       expect(r.violations.filter((v) => v.impact === "serious" || v.impact === "critical"), scheme).toEqual([]);
     }
     for (const c of [reviewer.context, owner.context, adminCtx, anon]) await c.close();

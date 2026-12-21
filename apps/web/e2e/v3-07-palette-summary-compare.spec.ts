@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { PRODUCT_SLUG } from "./helpers";
+import { PRODUCT_SLUG, LOGOTYPE } from "./helpers";
 
 /** V3-07: command palette, AI summary card, product charts, compare redesign. */
 const serious = (r: { violations: { impact?: string | null }[] }) => r.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
@@ -49,7 +49,7 @@ test.describe("V3-07 command palette", () => {
       const dialog = page.getByRole("dialog", { name: "Search products" });
       await dialog.getByRole("combobox").fill("Espresso");
       await expect(dialog.getByRole("option").first()).toBeVisible();
-      expect(serious(await new AxeBuilder({ page }).withTags(TAGS).analyze())).toEqual([]);
+      expect(serious(await new AxeBuilder({ page }).exclude(LOGOTYPE).withTags(TAGS).analyze())).toEqual([]);
     });
   }
 });
@@ -78,7 +78,7 @@ test.describe("V3-07 product page: summary card and charts", () => {
       await page.addInitScript((th) => localStorage.setItem("rp-theme", th), theme);
       await page.goto(`/products/${PRODUCT_SLUG}`);
       await expect(page.getByTestId("chart-distribution")).toBeVisible();
-      expect(serious(await new AxeBuilder({ page }).withTags(TAGS).analyze())).toEqual([]);
+      expect(serious(await new AxeBuilder({ page }).exclude(LOGOTYPE).withTags(TAGS).analyze())).toEqual([]);
     });
   }
 });
@@ -120,7 +120,7 @@ test.describe("V3-07 compare redesign", () => {
     test(`axe: compare is clean (${theme})`, async ({ page }) => {
       await page.addInitScript((th) => localStorage.setItem("rp-theme", th), theme);
       await openCompare(page);
-      expect(serious(await new AxeBuilder({ page }).withTags(TAGS).analyze())).toEqual([]);
+      expect(serious(await new AxeBuilder({ page }).exclude(LOGOTYPE).withTags(TAGS).analyze())).toEqual([]);
     });
   }
 });

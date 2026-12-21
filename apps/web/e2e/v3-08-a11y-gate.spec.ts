@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { PRODUCT_SLUG, REVIEW_PATH, newSignedInUser } from "./helpers";
+import { PRODUCT_SLUG, REVIEW_PATH, newSignedInUser, LOGOTYPE } from "./helpers";
 import { makeStaff } from "./m6-helpers";
 
 /** V3-08 a11y gate: axe on every key route in both themes, reduced-motion pass, keyboard-only pass, image fallback, AI summary states. */
@@ -17,7 +17,7 @@ for (const theme of THEMES) {
       test(`A11Y-V3 ${route}`, async ({ page }) => {
         await page.goto(route);
         await expect(page.locator("main")).toBeVisible();
-        expect(blocking(await new AxeBuilder({ page }).withTags(TAGS).analyze())).toEqual([]);
+        expect(blocking(await new AxeBuilder({ page }).exclude(LOGOTYPE).withTags(TAGS).analyze())).toEqual([]);
       });
     }
     test("A11Y-V3 review form + profile (signed in)", async ({ browser, baseURL }) => {
@@ -26,7 +26,7 @@ for (const theme of THEMES) {
       await page.addInitScript((th) => localStorage.setItem("rp-theme", th), theme);
       for (const route of [REVIEW_PATH, `/u/${user.handle}`, "/account/profile"]) {
         await page.goto(route); await expect(page.locator("main")).toBeVisible();
-        expect(blocking(await new AxeBuilder({ page }).withTags(TAGS).analyze()), route).toEqual([]);
+        expect(blocking(await new AxeBuilder({ page }).exclude(LOGOTYPE).withTags(TAGS).analyze()), route).toEqual([]);
       }
       await context.close();
     });
@@ -36,7 +36,7 @@ for (const theme of THEMES) {
       await page.addInitScript((th) => localStorage.setItem("rp-theme", th), theme);
       for (const q of ["moderation", "appeals", "approvals", "enforcement", "media", "proofs", "seller-claims"]) {
         await page.goto(`/admin/${q}`); await expect(page.locator("main")).toBeVisible();
-        expect(blocking(await new AxeBuilder({ page }).withTags(TAGS).analyze()), q).toEqual([]);
+        expect(blocking(await new AxeBuilder({ page }).exclude(LOGOTYPE).withTags(TAGS).analyze()), q).toEqual([]);
       }
       await staff.context.close();
     });

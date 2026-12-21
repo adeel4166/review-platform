@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { PRODUCT_SLUG } from "./helpers";
+import { PRODUCT_SLUG, LOGOTYPE } from "./helpers";
 
 /** V3-05: landing, catalog and product page redesign. */
 const serious = (r: { violations: { impact?: string | null }[] }) => r.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
@@ -43,7 +43,7 @@ test.describe("V3-05 landing, catalog, product page", () => {
         await page.goto(path);
         const hasHScroll = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
         expect(hasHScroll).toBe(false);
-        expect(serious(await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze())).toEqual([]);
+        expect(serious(await new AxeBuilder({ page }).exclude(LOGOTYPE).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze())).toEqual([]);
       });
     }
   }

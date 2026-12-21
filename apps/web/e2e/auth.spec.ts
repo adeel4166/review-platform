@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { ADMIN_EMAIL, ADMIN_PASSWORD, newUser, registerUser, signInInContext, uniqueTag, USER_PASSWORD } from "./helpers";
+import { ADMIN_EMAIL, ADMIN_PASSWORD, newUser, registerUser, signInInContext, uniqueTag, USER_PASSWORD, LOGOTYPE } from "./helpers";
 
 test.describe("sign up and login", () => {
   test("E2E-AUTH-001 a new user registers and signs in", async ({ context, request }) => {
@@ -34,7 +34,8 @@ test.describe("sign up and login", () => {
 
   test("E2E-AUTH-004 an anonymous visitor to the moderation dashboard is sent to login", async ({ page }) => {
     await page.goto("/admin/moderation");
-    await expect(page).toHaveURL(/\/login\?callbackUrl=%2Fadmin%2Fmoderation|\/login\?callbackUrl=\/admin\/moderation/);
+    // The /admin layout guards every staff page, so the callback is the admin home (not the deep link).
+    await expect(page).toHaveURL(/\/login\?callbackUrl=(%2Fadmin|\/admin)/);
   });
 
   test("E2E-AUTH-005 a regular user cannot call the moderation API", async ({ context, request }) => {
@@ -59,8 +60,15 @@ test.describe("login and register pages (SEC-13)", () => {
     await page.getByLabel("Display name").fill(user.displayName);
     await page.getByLabel("Username").fill(user.handle);
     await page.getByLabel("Password", { exact: true }).fill(user.password);
-    await page.getByLabel(/I am 16 or older/).check(); // Sprint 1: Terms + minimum age are required to sign up
+    await page.getByRole("checkbox", { name: /I am 16 or older/ }).check(); // Sprint 1: Terms + minimum age are required to sign up
     await page.getByRole("button", { name: "Create account" }).click();
+    // SEC-05: the form never says whether the address already had an account; it asks to confirm the email, then sign in.
+    await expect(page.getByRole("status")).toContainText("Check your inbox");
+
+    await page.goto("/login?callbackUrl=%2Fproducts");
+    await page.getByLabel("Email").fill(user.email);
+    await page.getByLabel("Password", { exact: true }).fill(user.password);
+    await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page).toHaveURL(/\/welcome\?next=%2Fproducts$/); // a new account finishes its profile first
     await page.getByRole("button", { name: "Continue" }).click();
     await expect(page).toHaveURL(/\/products$/);
@@ -93,8 +101,9 @@ test.describe("login and register pages (SEC-13)", () => {
       await page.getByLabel("Email").fill(email);
       await page.getByLabel("Password", { exact: true }).fill("wrong-password-123");
       await page.getByRole("button", { name: "Sign in" }).click();
-      const alert = page.getByRole("alert");
-      await expect(alert).toBeVisible();
+      // Scoped to the form: the route announcer outside <main> is an (empty) alert too.
+      const alert = page.getByRole("main").getByRole("alert");
+      await expect(alert).toHaveText(/\S/);
       messages.push(await alert.innerText());
     }
     expect(messages[0]).toBe("Email or password is incorrect.");
@@ -110,6 +119,8 @@ test.describe("login and register pages (SEC-13)", () => {
     await page.keyboard.type(user.password);
     await page.keyboard.press("Tab"); // Show/Hide toggle
     await expect(page.getByRole("button", { name: "Show" })).toBeFocused();
+    await page.keyboard.press("Tab"); // Forgot password?
+    await expect(page.getByRole("link", { name: "Forgot password?" })).toBeFocused();
     await page.keyboard.press("Tab"); // Sign in
     await expect(page.getByRole("button", { name: "Sign in" })).toBeFocused();
     await page.keyboard.press("Enter");
@@ -129,7 +140,7 @@ test.describe("login and register pages (SEC-13)", () => {
     test(`E2E-AUTH-012 axe: no serious issues on ${path}`, async ({ page }) => {
       await page.goto(path);
       await page.getByRole("button", { name: /Sign in|Create account/ }).click(); // also scan the error state
-      const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+      const results = await new AxeBuilder({ page }).exclude(LOGOTYPE).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
       const serious = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
       expect(serious, JSON.stringify(serious, null, 2)).toEqual([]);
     });

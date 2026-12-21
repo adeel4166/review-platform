@@ -103,6 +103,8 @@ jobs:
       RATE_REGISTER_PER_HOUR: "1000"
       RATE_LOGIN_PER_MIN: "500"
       RATE_LOGIN_PER_HOUR: "5000"
+      RATE_LOGIN_IP_PER_HOUR: "5000" # production 100/h per IP: every spec signs in from 127.0.0.1
+      RATE_LOGIN_EMAIL_PER_HOUR: "500"
       RATE_REVIEW_USER_PER_HOUR: "500"
       RATE_REVIEW_USER_PER_DAY: "1000"
       RATE_REVIEW_IP_PER_HOUR: "1000"
@@ -137,8 +139,21 @@ jobs:
         run: pnpm --filter @rp/db migrate:deploy && pnpm --filter @rp/db seed
       - name: Build web app
         run: pnpm build
+      - name: Media sandbox prerequisites (bwrap, prlimit, exiftool, poppler)
+        # With CI=true the worker refuses to start unless its media sandbox self-test passes (MED-047). Without this step the
+        # worker exited at boot, so no mail, moderation or media job ever ran and most specs timed out. Ubuntu 24.04 runners
+        # block unprivileged user namespaces through AppArmor, which bwrap needs.
+        run: |
+          grep -rl "packages.microsoft.com" /etc/apt/sources.list.d | xargs -r sudo rm -f
+          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends bubblewrap util-linux poppler-utils libimage-exiftool-perl
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          bwrap --unshare-all --ro-bind / / true
       - name: Start worker (AI moderation, outbox relay)
-        run: nohup pnpm --filter @rp/worker start > worker.log 2>&1 &
+        run: |
+          nohup pnpm --filter @rp/worker start > worker.log 2>&1 &
+          # Fail here (not 20 minutes later in the specs) when the worker refuses to boot.
+          for i in $(seq 1 30); do grep -q '"worker.started"' worker.log && break; if grep -q 'worker.startup.refused' worker.log; then cat worker.log; exit 1; fi; sleep 2; done
+          grep -q '"worker.started"' worker.log || { cat worker.log; exit 1; }
       - name: Install Playwright browser
         # The runner image ships Microsoft's apt source, which can answer 403 and fail `apt-get update`; Chromium needs nothing from it.
         run: |
@@ -223,6 +238,8 @@ jobs:
       RATE_REGISTER_PER_HOUR: "1000"
       RATE_LOGIN_PER_MIN: "500"
       RATE_LOGIN_PER_HOUR: "5000"
+      RATE_LOGIN_IP_PER_HOUR: "5000" # production 100/h per IP: every spec signs in from 127.0.0.1
+      RATE_LOGIN_EMAIL_PER_HOUR: "500"
       RATE_REVIEW_USER_PER_HOUR: "500"
       RATE_REVIEW_USER_PER_DAY: "1000"
       RATE_REVIEW_IP_PER_HOUR: "1000"
@@ -323,6 +340,8 @@ jobs:
       RATE_REGISTER_PER_HOUR: "1000"
       RATE_LOGIN_PER_MIN: "500"
       RATE_LOGIN_PER_HOUR: "5000"
+      RATE_LOGIN_IP_PER_HOUR: "5000" # production 100/h per IP: every spec signs in from 127.0.0.1
+      RATE_LOGIN_EMAIL_PER_HOUR: "500"
       RATE_REVIEW_USER_PER_HOUR: "500"
       RATE_REVIEW_USER_PER_DAY: "1000"
       RATE_REVIEW_IP_PER_HOUR: "1000"
