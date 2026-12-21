@@ -76,7 +76,9 @@ test.describe("M4 votes, edit, report, verified filter", () => {
   test("E2E-M4-003 verified share and the Verified-only switch are URL-synced", async ({ page }) => {
     // Was skipped: the first navigation on a fresh page could stall (React bug, see components/shell/NavCommitWatchdog.tsx).
     // seedRatedProduct has no verified review yet (that needs a purchase proof row), so the badge loop may check nothing.
-    await page.goto(`/products/${await seedRatedProduct()}`); // two published reviews, one verified
+    // Tall window: scrolling down to the switch would open the guest sign-in wall (SoftWall), which covers the page.
+    await page.setViewportSize({ width: 1280, height: 2000 });
+    await page.goto(`/products/${await seedRatedProduct()}`); // two published reviews (no verified one yet, see above)
     // The streamed section briefly exists twice (hidden Suspense copy + live), so only the visible one is checked.
     await expect(page.getByTestId("verified-share").filter({ visible: true })).toContainText(/\d+ of \d+ reviews verified/);
     const sw = page.getByRole("switch", { name: "Verified purchases only" });
