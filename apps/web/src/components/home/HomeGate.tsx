@@ -42,6 +42,32 @@ export async function GuestHero() {
   );
 }
 
+/** "Suggested creators" list for the members' right rail. */
+async function SuggestedCreatorsList({ viewerId, followedIds }: { viewerId: string; followedIds: string[] }) {
+  const t = await getT();
+  const suggestedCreators = await listSuggestedCreators(db, viewerId, followedIds);
+  return suggestedCreators.length === 0 ? (
+    <p className="mt-3 text-sm text-text-muted">{t("home.suggested.none")}</p>
+  ) : (
+    <ul className="mt-4 space-y-4">
+      {suggestedCreators.map((c) => (
+        <li key={c.id} className="flex items-center justify-between gap-2.5">
+          <Link href={`/u/${c.handle}`} className="flex min-w-0 items-center gap-3">
+            <Avatar name={c.displayName} size="md" />
+            <div className="min-w-0">
+              <p className="truncate text-[0.9rem] font-semibold text-text hover:text-link">{c.displayName}</p>
+              <p className="truncate text-xs text-text-muted">
+                @{c.handle} · {t("home.suggested.posts", { count: c._count.socialPosts })}
+              </p>
+            </div>
+          </Link>
+          <PostFollowButton authorId={c.id} initialFollowId={null} signedIn />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 const widget = "rounded-lg bg-surface p-5 shadow-sm";
 const widgetTitle = "text-[1.05rem] font-bold text-text";
 
@@ -83,8 +109,6 @@ export async function HomeGate({ searchParams }: { searchParams?: Promise<{ feed
   ]);
 
   const followedIds = myFollows.map((f) => f.followedUserId).filter((id): id is string => !!id);
-  const suggestedCreators = await listSuggestedCreators(db, viewerId, followedIds);
-
   const viewerName = viewerRow?.displayName ?? session.user.name ?? "Me";
 
   return (
@@ -108,26 +132,10 @@ export async function HomeGate({ searchParams }: { searchParams?: Promise<{ feed
               <h2 className={widgetTitle}>{t("home.suggested")}</h2>
               <Link href="/search?tab=people" className="text-[0.85rem] font-semibold text-link underline underline-offset-4 hover:text-primary-hover">{t("home.seeAll")}</Link>
             </div>
-            {suggestedCreators.length === 0 ? (
-              <p className="mt-3 text-sm text-text-muted">{t("home.suggested.none")}</p>
-            ) : (
-              <ul className="mt-4 space-y-4">
-                {suggestedCreators.map((c) => (
-                  <li key={c.id} className="flex items-center justify-between gap-2.5">
-                    <Link href={`/u/${c.handle}`} className="flex min-w-0 items-center gap-3">
-                      <Avatar name={c.displayName} size="md" />
-                      <div className="min-w-0">
-                        <p className="truncate text-[0.9rem] font-semibold text-text hover:text-link">{c.displayName}</p>
-                        <p className="truncate text-xs text-text-muted">
-                          @{c.handle} · {t("home.suggested.posts", { count: c._count.socialPosts })}
-                        </p>
-                      </div>
-                    </Link>
-                    <PostFollowButton authorId={c.id} initialFollowId={null} signedIn />
-                  </li>
-                ))}
-              </ul>
-            )}
+            {/* Desktop-only rail: it streams on its own, so the feed never waits for this query. */}
+            <Suspense fallback={<div aria-hidden="true" className="mt-4 h-40" />}>
+              <SuggestedCreatorsList viewerId={viewerId} followedIds={followedIds} />
+            </Suspense>
           </section>
         </aside>
       </div>
