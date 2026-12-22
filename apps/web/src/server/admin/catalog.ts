@@ -1,9 +1,10 @@
 import { z } from "zod";
-import { aggregate, systemClock } from "@rp/core";
+import { aggregate, productImageUrl, systemClock } from "@rp/core";
 import type { Db } from "../db";
 import { HttpError } from "../http";
 import type { Actor } from "../session";
 import { safeStoreUrl } from "../outbound";
+import { getImageResolver } from "../storage";
 import { optText, pageNo, staffAudit } from "./common";
 
 const slug = z.string().trim().toLowerCase().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, numbers and dashes").min(2).max(80);
@@ -114,11 +115,21 @@ export async function searchProducts(db: Db, q: z.infer<typeof productSearchQuer
   const [items, total] = await Promise.all([
     db.product.findMany({
       where, orderBy: { createdAt: "desc" }, skip: (q.page - 1) * PAGE, take: PAGE,
-      select: { id: true, slug: true, name: true, brandName: true, purchaseUrl: true, priceLabel: true, status: true, mergedIntoId: true, reviewCount: true, ratingAverage: true, categoryId: true, createdAt: true, category: { select: { name: true } }, seller: { select: { name: true, slug: true } } },
+      select: { id: true, slug: true, name: true, brandName: true, purchaseUrl: true, priceLabel: true, status: true, mergedIntoId: true, reviewCount: true, ratingAverage: true, categoryId: true, createdAt: true, category: { select: { name: true } }, seller: { select: { name: true, slug: true } }, images: { orderBy: [{ isPrimary: "desc" }, { position: "asc" }], take: 1, select: { publicId: true, format: true } } },
     }),
     db.product.count({ where }),
   ]);
-  return { items: items.map((p) => ({ ...p, ratingAverage: p.ratingAverage === null ? null : Number(p.ratingAverage) })), total, page: q.page, pageSize: PAGE };
+  const resolver = getImageResolver();
+  return {
+    items: items.map(({ images, ...p }) => ({
+      ...p,
+      ratingAverage: p.ratingAverage === null ? null : Number(p.ratingAverage),
+      imageUrl: images[0]?.publicId ? productImageUrl(images[0].publicId, images[0].format ?? "webp", resolver) : null,
+    })),
+    total,
+    page: q.page,
+    pageSize: PAGE,
+  };
 }
 
 export async function updateProduct(db: Db, actor: Actor, id: string, input: z.infer<typeof productPatch>, now = systemClock.now()) {

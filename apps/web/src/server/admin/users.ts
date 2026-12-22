@@ -2,6 +2,7 @@ import { z } from "zod";
 import { addMs, systemClock } from "@rp/core";
 import type { Db } from "../db";
 import { HttpError } from "../http";
+import { mediaUrlFor } from "../feed";
 import type { Actor } from "../session";
 import { DAY_MS, optText, pageNo, staffAudit } from "./common";
 
@@ -29,11 +30,11 @@ export async function searchUsers(db: Db, q: z.infer<typeof userSearchQuery>) {
   const [items, total] = await Promise.all([
     db.user.findMany({
       where, orderBy: { createdAt: "desc" }, skip: (q.page - 1) * PAGE_SIZE, take: PAGE_SIZE,
-      select: { id: true, email: true, handle: true, displayName: true, status: true, trustBand: true, createdAt: true, lastLoginAt: true, roles: { select: { role: true } } },
+      select: { id: true, email: true, handle: true, displayName: true, avatarKey: true, status: true, trustBand: true, createdAt: true, lastLoginAt: true, roles: { select: { role: true } } },
     }),
     db.user.count({ where }),
   ]);
-  return { items, total, page: q.page, pageSize: PAGE_SIZE };
+  return { items: items.map(({ avatarKey, ...u }) => ({ ...u, avatarUrl: mediaUrlFor(avatarKey) })), total, page: q.page, pageSize: PAGE_SIZE };
 }
 
 /** Everything an admin needs to judge one account: activity, reports both ways, sessions and accounts sharing its IPs. */
