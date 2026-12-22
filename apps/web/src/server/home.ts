@@ -1,4 +1,5 @@
 import type { Db } from "./db";
+import { mediaUrlFor } from "./feed";
 import { getHomeStats, listCategoryCounts } from "./home-stats";
 import { listProducts } from "./products";
 import { getImageResolver } from "./storage";
@@ -11,7 +12,7 @@ export async function listSuggestedCreators(db: Db, viewerId: string, followedId
       where: { status: "ACTIVE", id: { notIn: [viewerId, ...followedIds] } },
       orderBy: { createdAt: "desc" },
       take: 5,
-      select: { id: true, handle: true, displayName: true, _count: { select: { socialPosts: true, reviews: true } } },
+      select: { id: true, handle: true, displayName: true, avatarKey: true, _count: { select: { socialPosts: true, reviews: true } } },
     })
     .catch(() => []);
 }
@@ -32,6 +33,6 @@ export async function loadHome(db: Db, viewerId: string | null) {
     categories,
     trending: trending.items,
     stats,
-    suggestedCreators: suggestedCreators.map((c) => ({ id: c.id, handle: c.handle, displayName: c.displayName, postsCount: c._count.socialPosts, reviewsCount: c._count.reviews })),
+    suggestedCreators: suggestedCreators.map((c) => ({ id: c.id, handle: c.handle, displayName: c.displayName, avatarUrl: mediaUrlFor(c.avatarKey), postsCount: c._count.socialPosts, reviewsCount: c._count.reviews })),
   };
 }

@@ -30,7 +30,7 @@ describe("loadHome (GET /api/home)", () => {
     const db = { user: { findMany: userFind }, follow: { findMany: vi.fn(async () => [{ followedUserId: "u2" }]) } } as unknown as Db;
     const out = await loadHome(db, "u1");
     expect(userFind.mock.calls[0]![0]).toMatchObject({ where: { status: "ACTIVE", id: { notIn: ["u1", "u2"] } }, take: 5 });
-    expect(out.suggestedCreators).toEqual([{ id: "u9", handle: "sara", displayName: "Sara", postsCount: 4, reviewsCount: 2 }]);
+    expect(out.suggestedCreators).toEqual([{ id: "u9", handle: "sara", displayName: "Sara", avatarUrl: null, postsCount: 4, reviewsCount: 2 }]);
   });
 });
 
